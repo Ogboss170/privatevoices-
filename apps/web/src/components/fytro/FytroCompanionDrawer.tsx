@@ -482,12 +482,23 @@ export default function FytroCompanionDrawer({
               <ImageIcon size={18} />
             </button>
 
-            <input
-              type="text"
+            {/* Auto-growing Textarea */}
+            <textarea
+              rows={1}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                setInput(e.target.value)
+                e.target.style.height = 'auto'
+                e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  handleSendMessage()
+                }
+              }}
               placeholder={selectedImage ? 'Ask about this image...' : 'Ask Fytro or speak a thought...'}
-              className="flex-1 bg-transparent px-2 py-2 text-sm text-gray-900 dark:text-white outline-none"
+              className="flex-1 bg-transparent px-2 py-1.5 text-sm text-gray-900 dark:text-white outline-none resize-none max-h-28 overflow-y-auto leading-relaxed"
             />
 
             {/* Speech to text mic */}

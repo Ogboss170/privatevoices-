@@ -1194,10 +1194,21 @@ export default function FytroPage(): React.JSX.Element {
             <ImageIcon size={18} />
           </button>
 
-          <input
-            type="text"
+          {/* Auto-growing Textarea */}
+          <textarea
+            rows={1}
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              setInput(e.target.value)
+              e.target.style.height = 'auto'
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                handleSend()
+              }
+            }}
             placeholder={
               selectedImage
                 ? 'Ask Fytro about this image...'
@@ -1205,7 +1216,7 @@ export default function FytroPage(): React.JSX.Element {
                 ? 'Listening to your voice...'
                 : 'Ask Fytro, test an idea, or untangle a dilemma...'
             }
-            className="flex-1 bg-transparent py-1.5 px-1 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-none"
+            className="flex-1 bg-transparent py-1.5 px-1 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-none resize-none max-h-28 overflow-y-auto leading-relaxed"
           />
           {speechSupported && (
             <button
