@@ -136,9 +136,9 @@ export async function POST(req: NextRequest) {
 
     // ── Tier 1: Groq Engine (Ultra-fast LPUs, Qwen / Llama models) ──
     if (GROQ_KEY) {
-      // If messages contain image, use vision-capable models (e.g. llama-3.2-11b-vision-preview or meta-llama/llama-4-scout-vision)
+      // Prioritize qwen/qwen3.8-27b which has native multimodal image understanding & fast text reasoning
       const groqModels = hasImages
-        ? ['llama-3.2-11b-vision-preview', 'llama-3.2-90b-vision-preview']
+        ? ['qwen/qwen3.8-27b']
         : ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
 
       for (const groqModel of groqModels) {
@@ -147,7 +147,7 @@ export async function POST(req: NextRequest) {
             model: groqModel,
             messages: groqMessages,
             temperature: mode === 'creative' ? 0.7 : mode === 'challenger' ? 0.4 : 0.2,
-            max_tokens: 2000,
+            max_tokens: hasImages ? 800 : 2000,
             stream: true,
           }
 
@@ -219,7 +219,7 @@ export async function POST(req: NextRequest) {
     // ── Tier 1B: If streaming attempt was not returned, try fast direct completion ──
     if (GROQ_KEY) {
       const fallbackGroqModels = hasImages
-        ? ['llama-3.2-11b-vision-preview', 'llama-3.2-90b-vision-preview']
+        ? ['qwen/qwen3.8-27b']
         : ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
       for (const groqModel of fallbackGroqModels) {
         try {
@@ -227,7 +227,7 @@ export async function POST(req: NextRequest) {
             model: groqModel,
             messages: groqMessages,
             temperature: mode === 'creative' ? 0.7 : 0.2,
-            max_tokens: 1500,
+            max_tokens: hasImages ? 800 : 1500,
           })
           if (directText && directText.trim()) {
             const encoder = new TextEncoder()

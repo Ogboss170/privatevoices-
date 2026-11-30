@@ -374,21 +374,46 @@ export default function FytroPage(): React.JSX.Element {
   }
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
+    supabase.auth.getUser().then(async ({ data }) => {
       if (data.user) {
         setCurrentUserId(data.user.id)
-        const name =
-          data.user.user_metadata?.full_name ||
-          data.user.user_metadata?.display_name ||
-          data.user.user_metadata?.username ||
-          data.user.email?.split('@')[0] ||
-          ''
-        if (name) {
-          // Capitalize first letter
-          setUserName(name.charAt(0).toUpperCase() + name.slice(1))
+        
+        // Fetch current profile to get exact display_name or username
+        let resolvedName = ''
+        try {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('display_name, username')
+            .eq('id', data.user.id)
+            .maybeSingle()
+
+          if (profile?.display_name?.trim()) {
+            resolvedName = profile.display_name.trim()
+          } else if (profile?.username?.trim()) {
+            resolvedName = profile.username.trim()
+          }
+        } catch {}
+
+        if (!resolvedName) {
+          resolvedName =
+            data.user.user_metadata?.full_name ||
+            data.user.user_metadata?.display_name ||
+            data.user.user_metadata?.username ||
+            data.user.email?.split('@')[0] ||
+            ''
         }
+
+        if (resolvedName) {
+          setUserName(resolvedName.charAt(0).toUpperCase() + resolvedName.slice(1))
+        } else {
+          setUserName('')
+        }
+
         loadMemories()
         loadSessions()
+      } else {
+        setUserName('')
+        setCurrentUserId(null)
       }
     })
   }, [supabase])
