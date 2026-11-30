@@ -301,18 +301,6 @@ export default function AppShell({
         onClose={() => setFytroDrawerOpen(false)}
       />
 
-      {/* Floating Fytro Quick Action Button (Desktop & Mobile) */}
-      {!fytroDrawerOpen && (
-        <button
-          onClick={() => setFytroDrawerOpen(true)}
-          title="Open Fytro AI Companion"
-          className="fixed bottom-20 md:bottom-6 right-5 z-30 p-3.5 bg-gradient-to-tr from-purple-600 to-indigo-600 text-white rounded-full shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center gap-2 group ring-2 ring-white dark:ring-slate-900"
-        >
-          <Sparkles size={22} className="group-hover:rotate-12 transition-transform" />
-          <span className="hidden lg:inline text-xs font-bold tracking-wide pr-1">Ask Fytro</span>
-        </button>
-      )}
-
         {/* ── Bottom tab bar (mobile view: fixed icon dock) ── */}
       <nav
         aria-label="Mobile Navigation"
