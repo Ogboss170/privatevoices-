@@ -31,6 +31,7 @@ import {
   Scale,
   Shield,
   Zap,
+  Image as ImageIcon,
 } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import type {
@@ -47,6 +48,7 @@ interface Message {
   role: 'user' | 'assistant'
   content: string
   timestamp: string
+  imageUrl?: string
 }
 
 interface FytroSession {
@@ -130,6 +132,8 @@ export default function FytroPage(): React.JSX.Element {
   const [speechSupported, setSpeechSupported] = useState(false)
   const [selectedVoice, setSelectedVoice] = useState<FytroVoiceId>('serene')
   const [showVoiceMenu, setShowVoiceMenu] = useState(false)
+  const [selectedImage, setSelectedImage] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const recognitionRef = useRef<any>(null)
 
   useEffect(() => {
@@ -438,15 +442,33 @@ export default function FytroPage(): React.JSX.Element {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
+  function handleImageSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      alert('Please select an image file (PNG, JPG, WEBP).')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      setSelectedImage(reader.result as string)
+    }
+    reader.readAsDataURL(file)
+  }
+
   const handleSend = async (textToSend?: string) => {
-    const text = textToSend || input.trim()
-    if (!text || thinking) return
+    const text = (textToSend || input).trim()
+    const imagePayload = selectedImage
+    if ((!text && !imagePayload) || thinking) return
+
+    setInput('')
+    setSelectedImage(null)
 
     // Auto-create session if not yet existing
     let activeSid = currentSessionId
     if (!activeSid && currentUserId) {
       try {
-        const titleSnippet = text.length > 30 ? text.slice(0, 30) + '...' : text
+        const titleSnippet = (text || 'Image interaction').length > 30 ? (text || 'Image interaction').slice(0, 30) + '...' : (text || 'Image interaction')
         const sRes = await fetch('/api/fytro/sessions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -469,8 +491,9 @@ export default function FytroPage(): React.JSX.Element {
     const userMsg: Message = {
       id: `u-${Date.now()}`,
       role: 'user',
-      content: text,
+      content: text || (imagePayload ? 'Describe and interact with this image.' : ''),
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      imageUrl: imagePayload || undefined,
     }
 
     const updatedMessages = [...messages, userMsg]
@@ -504,6 +527,7 @@ export default function FytroPage(): React.JSX.Element {
           messages: updatedMessages.map((m) => ({
             role: m.role,
             content: m.content,
+            imageUrl: m.imageUrl,
           })),
           mode: activeMode,
           memories: memories.map((m) => ({
@@ -1091,6 +1115,16 @@ export default function FytroPage(): React.JSX.Element {
                       : 'bg-gray-100 dark:bg-slate-800/80 text-gray-800 dark:text-gray-100 rounded-bl-xs border border-gray-200/50 dark:border-slate-700/50'
                   }`}
                 >
+                  {m.imageUrl && (
+                    <div className="mb-2 overflow-hidden rounded-xl border border-white/20 dark:border-slate-700/60 max-w-xs">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={m.imageUrl}
+                        alt="Uploaded context"
+                        className="w-full h-auto max-h-56 object-cover rounded-lg"
+                      />
+                    </div>
+                  )}
                   <div className="whitespace-pre-wrap">{m.content}</div>
                   <div
                     className={`text-[9px] mt-1.5 flex items-center justify-between ${
@@ -1144,22 +1178,64 @@ export default function FytroPage(): React.JSX.Element {
 
       {/* Input Tray */}
       <div className="p-3 border-t border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900">
+        {/* Selected Image Preview */}
+        {selectedImage && (
+          <div className="mb-2 relative inline-block group px-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={selectedImage}
+              alt="Selected preview"
+              className="w-16 h-16 object-cover rounded-xl border border-purple-500 shadow-sm"
+            />
+            <button
+              type="button"
+              onClick={() => setSelectedImage(null)}
+              className="absolute -top-1.5 -right-1.5 bg-gray-900/90 text-white rounded-full p-1 hover:bg-black transition-all"
+              title="Remove image"
+            >
+              <X size={12} />
+            </button>
+          </div>
+        )}
+
         <form
           onSubmit={(e) => {
             e.preventDefault()
             handleSend()
           }}
-          className="flex items-center gap-2 bg-gray-50/90 dark:bg-slate-800/90 rounded-2xl px-4 py-2 border border-gray-200/80 dark:border-slate-700/80 focus-within:ring-2 focus-within:ring-purple-500/40 focus-within:border-purple-500/80 shadow-xs transition-all"
+          className="flex items-center gap-2 bg-gray-50/90 dark:bg-slate-800/90 rounded-2xl px-3 py-2 border border-gray-200/80 dark:border-slate-700/80 focus-within:ring-2 focus-within:ring-purple-500/40 focus-within:border-purple-500/80 shadow-xs transition-all"
         >
-          <div className="p-1.5 rounded-lg bg-gradient-to-tr from-purple-500/20 to-indigo-500/20 text-purple-600 dark:text-purple-400 shrink-0">
-            <Sparkles size={16} />
-          </div>
+          {/* Hidden File Input */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleImageSelect}
+            className="hidden"
+          />
+
+          {/* Add Image Button */}
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="p-1.5 rounded-lg text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-purple-50 dark:hover:bg-slate-700/50 transition-colors shrink-0"
+            title="Attach image"
+          >
+            <ImageIcon size={18} />
+          </button>
+
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={isListening ? 'Listening to your voice...' : "Ask Fytro, test an idea, or untangle a dilemma..."}
-            className="flex-1 bg-transparent py-1.5 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-none"
+            placeholder={
+              selectedImage
+                ? 'Ask Fytro about this image...'
+                : isListening
+                ? 'Listening to your voice...'
+                : 'Ask Fytro, test an idea, or untangle a dilemma...'
+            }
+            className="flex-1 bg-transparent py-1.5 px-1 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-none"
           />
           {speechSupported && (
             <button

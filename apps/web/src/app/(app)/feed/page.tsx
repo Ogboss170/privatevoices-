@@ -419,12 +419,12 @@ export default function FeedPage() {
                   className="flex items-center justify-between px-3.5 py-2.5 mx-1.5 rounded-xl text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-slate-800/70 transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-purple-600 via-indigo-600 to-rose-500 text-white flex items-center justify-center shrink-0 shadow-xs">
                       <Sparkles size={17} strokeWidth={2.2} />
                     </div>
-                    <span>Fytro</span>
+                    <span>Fytro Companion</span>
                   </div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
                     AI
                   </span>
                 </Link>
