@@ -50,6 +50,7 @@ import PostCard from '@/components/feed/PostCard'
 import { CommunityRoleBadge } from '@/components/common/PlatformBadge'
 import CommunityChannelsChat from '@/components/community/CommunityChannelsChat'
 import CommunityEventsManager from '@/components/community/CommunityEventsManager'
+import CommunityVoiceStage from '@/components/community/CommunityVoiceStage'
 import CommunityRulesModal from '@/components/community/CommunityRulesModal'
 import type { Post } from '@private-voices/shared'
 
@@ -60,7 +61,7 @@ export default function CommunityDetailPage(): React.JSX.Element {
   const supabase = createSupabaseBrowserClient()
 
   const [community, setCommunity] = useState<any | null>(null)
-  const [activeTab, setActiveTab] = useState<'posts' | 'chat' | 'events' | 'about' | 'members' | 'manage'>('posts')
+  const [activeTab, setActiveTab] = useState<'posts' | 'chat' | 'stages' | 'events' | 'about' | 'members' | 'manage'>('posts')
   const [members, setMembers] = useState<any[]>([])
   const [posts, setPosts] = useState<Post[]>([])
   const [loading, setLoading] = useState(true)
@@ -806,6 +807,15 @@ export default function CommunityDetailPage(): React.JSX.Element {
           <span>Chat Rooms</span>
         </button>
         <button
+          onClick={() => setActiveTab('stages')}
+          className={`flex-1 py-2 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+            activeTab === 'stages' ? 'bg-brand-600 text-white shadow-sm' : 'text-gray-500 hover:text-gray-900'
+          }`}
+        >
+          <Radio size={14} className={activeTab === 'stages' ? 'text-white' : 'text-purple-600'} />
+          <span>Voice Stages</span>
+        </button>
+        <button
           onClick={() => setActiveTab('events')}
           className={`flex-1 py-2 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
             activeTab === 'events' ? 'bg-brand-600 text-white shadow-sm' : 'text-gray-500 hover:text-gray-900'
@@ -988,6 +998,16 @@ export default function CommunityDetailPage(): React.JSX.Element {
       {activeTab === 'chat' && (
         <CommunityChannelsChat
           communityId={community.id}
+          currentUserId={currentUserId}
+          userRole={userRole}
+          isMember={membershipStatus === 'member'}
+        />
+      )}
+
+      {activeTab === 'stages' && (
+        <CommunityVoiceStage
+          communityId={community.id}
+          communityName={community.name}
           currentUserId={currentUserId}
           userRole={userRole}
           isMember={membershipStatus === 'member'}
