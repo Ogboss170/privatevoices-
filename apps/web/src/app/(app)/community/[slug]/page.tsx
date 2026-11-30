@@ -50,6 +50,7 @@ import PostCard from '@/components/feed/PostCard'
 import { CommunityRoleBadge } from '@/components/common/PlatformBadge'
 import CommunityChannelsChat from '@/components/community/CommunityChannelsChat'
 import CommunityEventsManager from '@/components/community/CommunityEventsManager'
+import CommunityRulesModal from '@/components/community/CommunityRulesModal'
 import type { Post } from '@private-voices/shared'
 
 export default function CommunityDetailPage(): React.JSX.Element {
@@ -99,9 +100,11 @@ export default function CommunityDetailPage(): React.JSX.Element {
   const [activeFlairFilter, setActiveFlairFilter] = useState<string>('all')
   const [posting, setPosting] = useState(false)
 
-  // Rules editor state
+  // Rules editor & agreement gate state
   const [editingRules, setEditingRules] = useState<any[]>([])
   const [savingRules, setSavingRules] = useState(false)
+  const [showRulesModal, setShowRulesModal] = useState(false)
+  const [joiningWithRules, setJoiningWithRules] = useState(false)
 
   // Community Mutes state
   const [mutes, setMutes] = useState<any[]>([])
@@ -293,7 +296,15 @@ export default function CommunityDetailPage(): React.JSX.Element {
       setMembershipStatus('none')
       setUserRole(null)
     } else {
-      // Join
+      // Show Community Rules & Agreement Gate before completing join
+      setShowRulesModal(true)
+    }
+  }
+
+  async function handleConfirmRulesAndJoin() {
+    if (!currentUserId || !community) return
+    setJoiningWithRules(true)
+    try {
       const status = community.privacy === 'private' ? 'pending' : 'member'
       const { error } = await supabase
         .from('community_members')
@@ -314,6 +325,9 @@ export default function CommunityDetailPage(): React.JSX.Element {
 
       setMembershipStatus(status === 'pending' ? 'pending' : 'member')
       if (status === 'member') setUserRole('member')
+      setShowRulesModal(false)
+    } finally {
+      setJoiningWithRules(false)
     }
   }
 
@@ -1966,6 +1980,16 @@ export default function CommunityDetailPage(): React.JSX.Element {
           </div>
         </div>
       )}
+
+      {/* Community Rules & Agreement Gate Modal */}
+      <CommunityRulesModal
+        isOpen={showRulesModal}
+        communityName={community.name}
+        rules={rules}
+        onClose={() => setShowRulesModal(false)}
+        onAgreeAndJoin={handleConfirmRulesAndJoin}
+        isSubmitting={joiningWithRules}
+      />
     </div>
   )
 }
