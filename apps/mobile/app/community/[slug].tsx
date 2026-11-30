@@ -55,6 +55,7 @@ import { colors } from '../../constants/colors'
 import { MobilePostCard } from '../../components/MobilePostCard'
 import { PublicProfileModal } from '../../components/PublicProfileModal'
 import { CommunityRoleBadge } from '../../components/PlatformBadge'
+import { MobileCommunityChannels } from '../../components/MobileCommunityChannels'
 import type { Post } from '@private-voices/shared'
 
 // ─── Settings sheet options ──────────────────────────────────────────────────
@@ -75,7 +76,7 @@ export default function CommunityDetailScreen() {
   const router = useRouter()
 
   const [community, setCommunity]           = useState<any | null>(null)
-  const [activeTab, setActiveTab]           = useState<'posts' | 'about' | 'members' | 'manage'>('posts')
+  const [activeTab, setActiveTab]           = useState<'posts' | 'chat' | 'about' | 'members' | 'manage'>('posts')
   const [members, setMembers]               = useState<any[]>([])
   const [posts, setPosts]                   = useState<Post[]>([])
   const [loading, setLoading]               = useState(true)
@@ -565,17 +566,36 @@ export default function CommunityDetailScreen() {
 
         {/* ── Tab row ─────────────────────────────────────────────────────── */}
         <View style={styles.tabRow}>
-          {(['posts', 'about', 'members'] as const).map((tab) => (
-            <TouchableOpacity
-              key={tab}
-              style={[styles.tab, activeTab === tab && styles.tabActive]}
-              onPress={() => setActiveTab(tab)}
-            >
-              <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
-                {tab === 'members' ? `Members (${members.length})` : tab.charAt(0).toUpperCase() + tab.slice(1)}
-              </Text>
-            </TouchableOpacity>
-          ))}
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'posts' && styles.tabActive]}
+            onPress={() => setActiveTab('posts')}
+          >
+            <Text style={[styles.tabText, activeTab === 'posts' && styles.tabTextActive]}>Posts</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'chat' && styles.tabActive]}
+            onPress={() => setActiveTab('chat')}
+          >
+            <Text style={[styles.tabText, activeTab === 'chat' && styles.tabTextActive]}>💬 Chat Rooms</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'about' && styles.tabActive]}
+            onPress={() => setActiveTab('about')}
+          >
+            <Text style={[styles.tabText, activeTab === 'about' && styles.tabTextActive]}>About</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'members' && styles.tabActive]}
+            onPress={() => setActiveTab('members')}
+          >
+            <Text style={[styles.tabText, activeTab === 'members' && styles.tabTextActive]}>
+              Members ({members.length})
+            </Text>
+          </TouchableOpacity>
+
           {(userRole === 'owner' || userRole === 'moderator') && (
             <TouchableOpacity
               style={[styles.tab, activeTab === 'manage' && styles.tabActive]}
@@ -706,6 +726,16 @@ export default function CommunityDetailScreen() {
               ))
             )}
           </View>
+        )}
+
+        {/* ── Tab: Live Chat Rooms ────────────────────────────────────────── */}
+        {activeTab === 'chat' && (
+          <MobileCommunityChannels
+            communityId={community.id}
+            currentUserId={currentUserId}
+            userRole={userRole}
+            isMember={membershipStatus === 'member'}
+          />
         )}
 
         {/* ── Tab: About ──────────────────────────────────────────────────── */}
