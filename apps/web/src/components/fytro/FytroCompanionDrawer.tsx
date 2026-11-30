@@ -365,7 +365,22 @@ export default function FytroCompanionDrawer({
                       />
                     </div>
                   )}
-                  <p className="whitespace-pre-wrap">{msg.content || (thinking && 'Thinking...')}</p>
+                  {/* Formatted message content */}
+                  <div className="space-y-2 text-sm leading-relaxed">
+                    {msg.content ? (
+                      msg.content
+                        .replace(/^#{1,6}\s+/gm, '') // Strip raw markdown headers (#, ##, ###)
+                        .replace(/\n{3,}/g, '\n\n')  // Normalize excessive line breaks
+                        .split('\n\n')
+                        .map((paragraph, idx) => (
+                          <p key={idx} className="whitespace-pre-wrap">
+                            {paragraph.trim()}
+                          </p>
+                        ))
+                    ) : (
+                      thinking && <p className="italic opacity-70">Thinking...</p>
+                    )}
+                  </div>
                 </div>
 
                 {/* Message footer actions */}

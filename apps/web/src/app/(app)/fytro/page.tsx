@@ -1095,7 +1095,22 @@ export default function FytroPage(): React.JSX.Element {
                       />
                     </div>
                   )}
-                  <div className="whitespace-pre-wrap">{m.content}</div>
+                  {/* Formatted message content */}
+                  <div className="space-y-2 leading-relaxed">
+                    {m.content ? (
+                      m.content
+                        .replace(/^#{1,6}\s+/gm, '') // Strip raw markdown headers (#, ##, ###)
+                        .replace(/\n{3,}/g, '\n\n')  // Normalize excessive line breaks
+                        .split('\n\n')
+                        .map((paragraph, idx) => (
+                          <p key={idx} className="whitespace-pre-wrap">
+                            {paragraph.trim()}
+                          </p>
+                        ))
+                    ) : (
+                      <p className="italic opacity-70">Thinking...</p>
+                    )}
+                  </div>
                   <div
                     className={`text-[9px] mt-1.5 flex items-center justify-between ${
                       isUser ? 'text-purple-200' : 'text-gray-400'
