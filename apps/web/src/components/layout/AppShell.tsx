@@ -8,6 +8,7 @@ import RightSidebar from '@/components/layout/RightSidebar'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { useWebTheme } from '@/context/WebThemeContext'
 import GuestAuthModal from '@/components/auth/GuestAuthModal'
+import FytroCompanionDrawer from '@/components/fytro/FytroCompanionDrawer'
 
 export default function AppShell({ 
   children, 
@@ -23,6 +24,7 @@ export default function AppShell({
   const [unreadMessages, setUnreadMessages] = useState(0)
   const [guestAuthOpen, setGuestAuthOpen] = useState(false)
   const [guestModalContext, setGuestModalContext] = useState({ title: '', desc: '' })
+  const [fytroDrawerOpen, setFytroDrawerOpen] = useState(false)
 
   const desktopNavItems = [
     { href: '/feed',          label: t.home,          Icon: Home, protected: false },
@@ -166,6 +168,28 @@ export default function AppShell({
                 )
               }
 
+              if (href === '/fytro') {
+                return (
+                  <button
+                    key={href}
+                    onClick={() => setFytroDrawerOpen(true)}
+                    className={`w-full flex items-center justify-between px-4 py-3 rounded-full text-[15px] font-semibold transition-all group ${
+                      fytroDrawerOpen || isActive
+                        ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 font-bold ring-1 ring-purple-300/40'
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-purple-50/70 dark:hover:bg-purple-950/30 hover:text-purple-700 dark:hover:text-purple-300'
+                    }`}
+                  >
+                    <div className="flex items-center gap-4">
+                      <Icon size={22} strokeWidth={fytroDrawerOpen || isActive ? 2.6 : 2} className="text-purple-600 dark:text-purple-400 transition-transform group-hover:scale-110" />
+                      <span>{label}</span>
+                    </div>
+                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300">
+                      Companion
+                    </span>
+                  </button>
+                )
+              }
+
               return (
                 <Link
                   key={href}
@@ -270,6 +294,24 @@ export default function AppShell({
         actionTitle={guestModalContext.title}
         actionDescription={guestModalContext.desc}
       />
+
+      {/* Fytro Ambient Companion Sliding Drawer */}
+      <FytroCompanionDrawer
+        isOpen={fytroDrawerOpen}
+        onClose={() => setFytroDrawerOpen(false)}
+      />
+
+      {/* Floating Fytro Quick Action Button (Desktop & Mobile) */}
+      {!fytroDrawerOpen && (
+        <button
+          onClick={() => setFytroDrawerOpen(true)}
+          title="Open Fytro AI Companion"
+          className="fixed bottom-20 md:bottom-6 right-5 z-30 p-3.5 bg-gradient-to-tr from-purple-600 to-indigo-600 text-white rounded-full shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center gap-2 group ring-2 ring-white dark:ring-slate-900"
+        >
+          <Sparkles size={22} className="group-hover:rotate-12 transition-transform" />
+          <span className="hidden lg:inline text-xs font-bold tracking-wide pr-1">Ask Fytro</span>
+        </button>
+      )}
 
         {/* ── Bottom tab bar (mobile view: fixed icon dock) ── */}
       <nav
