@@ -18,6 +18,7 @@ import {
   Plus,
   MessageSquare,
   Bot,
+  Image as ImageIcon,
 } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { FYTRO_VOICE_OPTIONS, FytroVoiceId } from '@private-voices/shared'
@@ -28,6 +29,7 @@ interface Message {
   role: 'user' | 'assistant'
   content: string
   timestamp: string
+  imageUrl?: string
 }
 
 interface FytroCompanionDrawerProps {
@@ -59,6 +61,8 @@ export default function FytroCompanionDrawer({
   const [showVoicePicker, setShowVoicePicker] = useState(false)
   const [showMoodChips, setShowMoodChips] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [selectedImage, setSelectedImage] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Speech Recognition state
   const [isListening, setIsListening] = useState(false)
@@ -144,17 +148,39 @@ export default function FytroCompanionDrawer({
     window.speechSynthesis.speak(utterance)
   }
 
+  function handleImageSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      alert('Please upload an image file (PNG, JPG, WEBP).')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      setSelectedImage(reader.result as string)
+    }
+    reader.readAsDataURL(file)
+  }
+
   async function handleSendMessage(textToSend?: string) {
     const content = (textToSend || input).trim()
-    if (!content || thinking) return
+    const imagePayload = selectedImage
+    if ((!content && !imagePayload) || thinking) return
 
     setInput('')
+    setSelectedImage(null)
     const userMsgId = `user-${Date.now()}`
     const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
-    const updatedMessages = [
+    const updatedMessages: Message[] = [
       ...messages,
-      { id: userMsgId, role: 'user' as const, content, timestamp },
+      {
+        id: userMsgId,
+        role: 'user' as const,
+        content: content || (imagePayload ? 'Describe and interact with this image.' : ''),
+        timestamp,
+        imageUrl: imagePayload || undefined,
+      },
     ]
     setMessages(updatedMessages)
     setThinking(true)
@@ -170,6 +196,7 @@ export default function FytroCompanionDrawer({
           messages: updatedMessages.map((m) => ({
             role: m.role,
             content: m.content,
+            imageUrl: m.imageUrl,
           })),
           mode: isMaskedSession ? 'creative' : 'sanctuary',
           voicePersona: selectedVoice,
@@ -328,6 +355,16 @@ export default function FytroCompanionDrawer({
                       : 'bg-gray-100 dark:bg-slate-800 text-gray-900 dark:text-gray-100 rounded-tl-xs'
                   }`}
                 >
+                  {msg.imageUrl && (
+                    <div className="mb-2.5 overflow-hidden rounded-2xl border border-white/20 dark:border-slate-700/60 max-w-xs">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={msg.imageUrl}
+                        alt="Uploaded context"
+                        className="w-full h-auto max-h-56 object-cover rounded-xl"
+                      />
+                    </div>
+                  )}
                   <p className="whitespace-pre-wrap">{msg.content || (thinking && 'Thinking...')}</p>
                 </div>
 
@@ -399,6 +436,26 @@ export default function FytroCompanionDrawer({
 
         {/* Input Bar */}
         <div className="p-4 border-t border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900">
+          {/* Selected Image Preview */}
+          {selectedImage && (
+            <div className="mb-2 relative inline-block group">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={selectedImage}
+                alt="Selected preview"
+                className="w-16 h-16 object-cover rounded-xl border border-brand-500 shadow-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setSelectedImage(null)}
+                className="absolute -top-1.5 -right-1.5 bg-gray-900/90 text-white rounded-full p-1 hover:bg-black transition-all"
+                title="Remove image"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          )}
+
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -406,12 +463,31 @@ export default function FytroCompanionDrawer({
             }}
             className="flex items-center gap-2 bg-gray-100 dark:bg-slate-800 rounded-2xl p-1.5 pr-2 ring-1 ring-transparent focus-within:ring-brand-500 transition-all"
           >
+            {/* Hidden file input */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleImageSelect}
+              className="hidden"
+            />
+
+            {/* Image upload button */}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="p-2 text-gray-400 hover:text-brand-600 dark:hover:text-gray-200 transition-colors rounded-xl"
+              title="Add Image"
+            >
+              <ImageIcon size={18} />
+            </button>
+
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask Fytro or speak a thought..."
-              className="flex-1 bg-transparent px-3 py-2 text-sm text-gray-900 dark:text-white outline-none"
+              placeholder={selectedImage ? 'Ask about this image...' : 'Ask Fytro or speak a thought...'}
+              className="flex-1 bg-transparent px-2 py-2 text-sm text-gray-900 dark:text-white outline-none"
             />
 
             {/* Speech to text mic */}

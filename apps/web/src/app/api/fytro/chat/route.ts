@@ -9,6 +9,7 @@ import {
 interface ChatMessage {
   role: 'user' | 'assistant' | 'system'
   content: string
+  imageUrl?: string
 }
 
 // Read Groq API key from environment variables (server-side, edge, or local)
@@ -113,17 +114,32 @@ export async function POST(req: NextRequest) {
     const activeModeGuidance = FYTRO_MODE_INSTRUCTIONS[mode] || FYTRO_MODE_INSTRUCTIONS.sanctuary
     const completeSystemInstruction = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${memoryContextPrompt}`
 
+    const hasImages = messages.some((m) => m.imageUrl)
+
     const groqMessages = [
       { role: 'system', content: completeSystemInstruction },
       ...messages
         .filter((m) => m.role === 'user' || m.role === 'assistant')
-        .map((m) => ({ role: m.role, content: m.content })),
+        .map((m) => {
+          if (m.imageUrl && m.role === 'user') {
+            return {
+              role: m.role,
+              content: [
+                { type: 'text', text: m.content || 'Describe and interact with this image.' },
+                { type: 'image_url', image_url: { url: m.imageUrl } },
+              ],
+            }
+          }
+          return { role: m.role, content: m.content }
+        }),
     ]
 
     // ── Tier 1: Groq Engine (Ultra-fast LPUs, Qwen / Llama models) ──
     if (GROQ_KEY) {
-      // Prioritize qwen/qwen3.8-27b for lightning-fast factual precision, followed by openai/gpt-oss-120b
-      const groqModels = ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
+      // If messages contain image, use vision-capable models (e.g. llama-3.2-11b-vision-preview or meta-llama/llama-4-scout-vision)
+      const groqModels = hasImages
+        ? ['llama-3.2-11b-vision-preview', 'llama-3.2-90b-vision-preview']
+        : ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
 
       for (const groqModel of groqModels) {
         try {
@@ -202,7 +218,10 @@ export async function POST(req: NextRequest) {
 
     // ── Tier 1B: If streaming attempt was not returned, try fast direct completion ──
     if (GROQ_KEY) {
-      for (const groqModel of ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']) {
+      const fallbackGroqModels = hasImages
+        ? ['llama-3.2-11b-vision-preview', 'llama-3.2-90b-vision-preview']
+        : ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
+      for (const groqModel of fallbackGroqModels) {
         try {
           const directText = await callGroqHttps(GROQ_KEY, {
             model: groqModel,
@@ -245,10 +264,24 @@ export async function POST(req: NextRequest) {
       // Format messages for Gemini API
       const contents = messages
         .filter((m) => m.role === 'user' || m.role === 'assistant')
-        .map((m) => ({
-          role: m.role === 'user' ? 'user' : 'model',
-          parts: [{ text: m.content }],
-        }))
+        .map((m) => {
+          const parts: any[] = [{ text: m.content || 'Describe and interact with this image.' }]
+          if (m.imageUrl && m.role === 'user') {
+            const matches = m.imageUrl.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,(.+)$/)
+            if (matches) {
+              parts.push({
+                inlineData: {
+                  mimeType: matches[1],
+                  data: matches[2],
+                },
+              })
+            }
+          }
+          return {
+            role: m.role === 'user' ? 'user' : 'model',
+            parts,
+          }
+        })
 
       const payload = {
         systemInstruction: {
