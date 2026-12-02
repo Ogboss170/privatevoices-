@@ -133,6 +133,7 @@ export default function ChatDrawer({
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const channelRef = useRef<any>(null)
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
@@ -1057,8 +1058,8 @@ export default function ChatDrawer({
     }
   }
 
-  async function handleSend(e: React.FormEvent, overrideText?: string) {
-    e.preventDefault()
+  async function handleSend(e?: React.FormEvent, overrideText?: string) {
+    e?.preventDefault()
     const outgoingText = overrideText ?? text
     if ((!outgoingText.trim() && !imageFile && !videoFile) || sending) return
 
@@ -1081,6 +1082,9 @@ export default function ChatDrawer({
     const quotedReply = replyingTo
 
     setText('')
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto'
+    }
     handleRemoveImage()
     handleRemoveVideo()
     setReplyingTo(null)
@@ -2209,7 +2213,7 @@ export default function ChatDrawer({
             />
 
             {/* Floating pill: voice modifier + text + attachments */}
-            <div className="flex-1 flex items-center gap-1 min-w-0 rounded-full bg-white/95 backdrop-blur-md border border-gray-200 shadow-md pl-1.5 pr-1.5 py-1">
+            <div className="flex-1 flex items-end gap-1 min-w-0 rounded-3xl bg-white/95 backdrop-blur-md border border-gray-200 shadow-md pl-1.5 pr-1.5 py-1">
             {/* Voice Modifier Filter Selector */}
             <div className="relative">
               <button
@@ -2261,13 +2265,25 @@ export default function ChatDrawer({
               )}
             </div>
 
-            <input
-              type="text"
+            {/* Auto-growing Textarea for Direct Message Input */}
+            <textarea
+              ref={textareaRef}
+              rows={1}
               placeholder={imageFile ? "Add a caption..." : videoFile ? "Add video caption..." : "Message"}
               value={text}
-              onChange={(e) => handleTextChange(e.target.value)}
+              onChange={(e) => {
+                handleTextChange(e.target.value)
+                e.target.style.height = 'auto'
+                e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  handleSend()
+                }
+              }}
               disabled={sending}
-              className="flex-1 min-w-0 bg-transparent text-sm text-gray-900 placeholder-gray-400 px-2 py-2 focus:outline-hidden"
+              className="flex-1 min-w-0 bg-transparent text-sm text-gray-900 placeholder-gray-400 px-2 py-2 focus:outline-hidden resize-none max-h-28 overflow-y-auto leading-relaxed"
               autoFocus
             />
 

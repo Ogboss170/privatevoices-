@@ -632,6 +632,7 @@ export default function CommunityDetailScreen() {
                   <TextInput
                     style={styles.composerInput}
                     multiline
+                    textAlignVertical="top"
                     placeholder={`Share something in ${community.name}...`}
                     placeholderTextColor={colors.gray400}
                     value={newPostContent}

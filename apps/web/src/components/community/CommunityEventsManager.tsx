@@ -550,13 +550,24 @@ export default function CommunityEventsManager({
                 </div>
 
                 {/* Question Input Form */}
-                <form onSubmit={handleSubmitQuestion} className="flex gap-2 mb-6">
-                  <input
-                    type="text"
+                <form onSubmit={handleSubmitQuestion} className="flex items-end gap-2 mb-6">
+                  <textarea
+                    rows={1}
                     value={newQuestionText}
-                    onChange={(e) => setNewQuestionText(e.target.value)}
+                    onChange={(e) => {
+                      setNewQuestionText(e.target.value)
+                      e.target.style.height = 'auto'
+                      e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault()
+                        handleSubmitQuestion(e as any)
+                        e.currentTarget.style.height = 'auto'
+                      }
+                    }}
                     placeholder="Ask a question for this session..."
-                    className="flex-1 bg-gray-50 dark:bg-slate-800 rounded-full px-4 py-2.5 text-xs text-gray-900 dark:text-white outline-none ring-1 ring-gray-200 dark:ring-slate-700 focus:ring-brand-500"
+                    className="flex-1 bg-gray-50 dark:bg-slate-800 rounded-2xl px-4 py-2.5 text-xs text-gray-900 dark:text-white outline-none ring-1 ring-gray-200 dark:ring-slate-700 focus:ring-brand-500 resize-none max-h-28 overflow-y-auto leading-relaxed"
                   />
                   <button
                     type="submit"

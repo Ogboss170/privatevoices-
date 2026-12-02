@@ -1616,6 +1616,8 @@ export function ChatModal({
                   value={text}
                   onChangeText={handleTextChange}
                   multiline
+                  textAlignVertical="top"
+                  scrollEnabled
                   maxLength={1000}
                 />
                 <TouchableOpacity style={ui.pillIcon} onPress={handlePickImage} activeOpacity={0.7}>
@@ -3033,19 +3035,22 @@ const ui = StyleSheet.create({
   },
   pill: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 46,
     maxHeight: 120,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     borderRadius: 24,
     borderWidth: 1,
     paddingLeft: 16,
     paddingRight: 6,
+    paddingBottom: 4,
   },
   pillInput: {
     flex: 1,
     fontSize: 16,
-    paddingVertical: 10,
+    paddingTop: 10,
+    paddingBottom: 10,
+    minHeight: 38,
     maxHeight: 110,
   },
   pillIcon: {

@@ -335,6 +335,7 @@ export default function CreateScreen() {
           <TextInput
             style={styles.input}
             multiline
+            textAlignVertical="top"
             placeholder="What's on your mind? Speak freely..."
             placeholderTextColor={colors.gray400}
             value={content}

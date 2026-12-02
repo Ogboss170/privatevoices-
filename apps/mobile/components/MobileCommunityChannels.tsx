@@ -318,6 +318,8 @@ export function MobileCommunityChannels({
           onChangeText={setInputText}
           placeholder={`Message #${activeChannel?.name || 'room'}...`}
           placeholderTextColor="#9ca3af"
+          multiline
+          textAlignVertical="top"
         />
         <TouchableOpacity
           onPress={handleSendMessage}
@@ -439,7 +441,7 @@ const styles = StyleSheet.create({
   },
   inputRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     padding: 10,
     borderTopWidth: 1,
     borderTopColor: '#f3f4f6',
@@ -447,6 +449,8 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minHeight: 38,
+    maxHeight: 110,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,

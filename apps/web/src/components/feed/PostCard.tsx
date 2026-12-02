@@ -570,9 +570,10 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
   }
 
   const [replyToComment, setReplyToComment] = useState<{ id: string; username: string } | null>(null)
+  const commentTextareaRef = useRef<HTMLTextAreaElement>(null)
 
-  async function handleAddComment(e: React.FormEvent) {
-    e.preventDefault()
+  async function handleAddComment(e?: React.FormEvent) {
+    e?.preventDefault()
     if (!requireAuth('leave a comment', 'Sign in or create an account to join the conversation and share your thoughts.')) {
       return
     }
@@ -625,6 +626,9 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
     } else if (newComment) {
       setComments((prev) => [...prev, { ...newComment, likeCount: 0, isLikedByMe: false }])
       setCommentText('')
+      if (commentTextareaRef.current) {
+        commentTextareaRef.current.style.height = 'auto'
+      }
 
       // Send notification to parent comment author or post author
       if (replyToComment) {
@@ -1404,9 +1408,10 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
               onSelect={handleSelectMention}
             />
             <form onSubmit={handleAddComment} className="space-y-1.5">
-              <div className="flex gap-2">
-                <input
-                  type="text"
+              <div className="flex items-end gap-2">
+                <textarea
+                  ref={commentTextareaRef}
+                  rows={1}
                   placeholder={
                     replyToComment
                       ? `Replying to @${replyToComment.username}…`
@@ -1415,8 +1420,18 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
                       : "Write a thought… (use @ to mention)"
                   }
                   value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  className="input-field text-xs py-2 flex-1"
+                  onChange={(e) => {
+                    setCommentText(e.target.value)
+                    e.target.style.height = 'auto'
+                    e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault()
+                      handleAddComment()
+                    }
+                  }}
+                  className="input-field text-xs py-2 flex-1 resize-none max-h-28 overflow-y-auto leading-relaxed"
                   autoFocus={!!replyToComment}
                 />
                 <button

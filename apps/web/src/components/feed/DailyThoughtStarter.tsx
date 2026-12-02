@@ -393,8 +393,8 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
   }
 
   // Handle post comment to prompt conversation
-  const handleSubmitComment = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSubmitComment = async (e?: React.FormEvent) => {
+    e?.preventDefault()
     if (!newComment.trim() || !currentUserId || !currentPrompt) return
     if (currentPrompt.id.startsWith('fallback-')) {
       alert('This prompt is in offline preview mode. Start a thought above to share!')
@@ -694,17 +694,28 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
+            <div className="flex items-end gap-2">
+              <textarea
+                rows={1}
                 placeholder={
                   commentIsMasked
                     ? `Reply as ${commentMaskedPersona}...`
                     : 'Share a thoughtful perspective...'
                 }
                 value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                className="flex-1 px-3.5 py-2 text-xs bg-white dark:bg-slate-900 border border-amber-300/60 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-gray-900 dark:text-gray-100 placeholder-gray-400"
+                onChange={(e) => {
+                  setNewComment(e.target.value)
+                  e.target.style.height = 'auto'
+                  e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    handleSubmitComment()
+                    e.currentTarget.style.height = 'auto'
+                  }
+                }}
+                className="flex-1 px-3.5 py-2 text-xs bg-white dark:bg-slate-900 border border-amber-300/60 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-gray-900 dark:text-gray-100 placeholder-gray-400 resize-none max-h-28 overflow-y-auto leading-relaxed"
               />
 
               <button

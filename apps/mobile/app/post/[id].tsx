@@ -603,6 +603,7 @@ export default function PostDetailScreen() {
               value={commentText}
               onChangeText={setCommentText}
               multiline
+              textAlignVertical="top"
             />
             <TouchableOpacity
               style={[
@@ -763,7 +764,7 @@ const styles = StyleSheet.create({
   cancelReplyText: { fontSize: 12, color: colors.gray600, fontWeight: '600' },
 
   inputBarContainer: { backgroundColor: '#ffffff', borderTopWidth: 1, borderTopColor: colors.gray200 },
-  inputBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, gap: 10 },
+  inputBar: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 12, paddingVertical: 10, gap: 10 },
   input: {
     flex: 1,
     backgroundColor: colors.gray100,
@@ -772,7 +773,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     fontSize: 14,
     color: colors.gray900,
-    maxHeight: 100,
+    minHeight: 38,
+    maxHeight: 110,
   },
   sendBtn: {
     width: 36,

@@ -90,6 +90,7 @@ export default function CommunityChannelsChat({
   const [showFytroModal, setShowFytroModal] = useState(false)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const canManageChannels = userRole === 'owner' || userRole === 'moderator'
 
   const scrollToBottom = () => {
@@ -250,6 +251,9 @@ export default function CommunityChannelsChat({
     setSending(true)
     const textToSend = inputText.trim()
     setInputText('')
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto'
+    }
 
     try {
       const { error } = await supabase.from('community_channel_messages').insert({
@@ -594,11 +598,22 @@ export default function CommunityChannelsChat({
               Only community moderators and owners can send updates to #{activeChannel.name}.
             </div>
           ) : (
-            <form onSubmit={handleSendMessage} className="flex items-center gap-2">
-              <input
-                type="text"
+            <form onSubmit={handleSendMessage} className="flex items-end gap-2">
+              <textarea
+                ref={textareaRef}
+                rows={1}
                 value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
+                onChange={(e) => {
+                  setInputText(e.target.value)
+                  e.target.style.height = 'auto'
+                  e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    handleSendMessage(e)
+                  }
+                }}
                 placeholder={
                   currentUserId
                     ? isMember || userRole === 'owner'
@@ -606,12 +621,12 @@ export default function CommunityChannelsChat({
                       : 'Join this community to chat...'
                     : 'Sign in to join the discussion...'
                 }
-                className="flex-1 bg-white dark:bg-slate-800 text-sm text-gray-900 dark:text-white rounded-full px-4 py-3 outline-none ring-1 ring-gray-200 dark:ring-slate-700 focus:ring-brand-500 transition-all"
+                className="flex-1 bg-white dark:bg-slate-800 text-sm text-gray-900 dark:text-white rounded-2xl px-4 py-2.5 outline-none ring-1 ring-gray-200 dark:ring-slate-700 focus:ring-brand-500 transition-all resize-none max-h-28 overflow-y-auto leading-relaxed"
               />
               <button
                 type="submit"
                 disabled={sending || !inputText.trim()}
-                className="p-3 rounded-full bg-brand-600 hover:bg-brand-700 disabled:opacity-40 text-white shadow-md transition-all shrink-0"
+                className="p-3 rounded-full bg-brand-600 hover:bg-brand-700 disabled:opacity-40 text-white shadow-md transition-all shrink-0 self-end mb-1"
               >
                 <Send size={16} />
               </button>

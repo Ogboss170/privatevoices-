@@ -63,6 +63,7 @@ export default function FytroCompanionDrawer({
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [selectedImage, setSelectedImage] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   // Speech Recognition state
   const [isListening, setIsListening] = useState(false)
@@ -169,6 +170,9 @@ export default function FytroCompanionDrawer({
 
     setInput('')
     setSelectedImage(null)
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto'
+    }
     const userMsgId = `user-${Date.now()}`
     const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
@@ -476,7 +480,7 @@ export default function FytroCompanionDrawer({
               e.preventDefault()
               handleSendMessage()
             }}
-            className="flex items-center gap-2 bg-gray-100 dark:bg-slate-800 rounded-2xl p-1.5 pr-2 ring-1 ring-transparent focus-within:ring-brand-500 transition-all"
+            className="flex items-end gap-2 bg-gray-100 dark:bg-slate-800 rounded-2xl p-1.5 pr-2 ring-1 ring-transparent focus-within:ring-brand-500 transition-all"
           >
             {/* Hidden file input */}
             <input
@@ -499,6 +503,7 @@ export default function FytroCompanionDrawer({
 
             {/* Auto-growing Textarea */}
             <textarea
+              ref={textareaRef}
               rows={1}
               value={input}
               onChange={(e) => {

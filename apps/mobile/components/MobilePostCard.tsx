@@ -1155,6 +1155,9 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
               placeholderTextColor="#9ca3af"
               value={commentText}
               onChangeText={setCommentText}
+              multiline
+              textAlignVertical="top"
+              maxLength={1000}
             />
             <TouchableOpacity
               style={[
@@ -1385,11 +1388,13 @@ const styles = StyleSheet.create({
   },
   commentInputRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     gap: 8,
   },
   commentInput: {
     flex: 1,
+    minHeight: 38,
+    maxHeight: 110,
     backgroundColor: '#f9fafb',
     borderWidth: 1,
     borderColor: '#e5e7eb',

@@ -600,6 +600,9 @@ export function MobileThoughtStarter() {
                 placeholderTextColor={isDark ? '#64748b' : '#94a3b8'}
                 value={newComment}
                 onChangeText={setNewComment}
+                multiline
+                textAlignVertical="top"
+                maxLength={1000}
               />
               <TouchableOpacity
                 style={[styles.sendBtn, (!newComment.trim() || submittingComment) && styles.sendBtnDisabled]}
@@ -847,11 +850,13 @@ const styles = StyleSheet.create({
   },
   inputRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     gap: 8,
   },
   textInput: {
     flex: 1,
+    minHeight: 38,
+    maxHeight: 110,
     borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 8,

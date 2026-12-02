@@ -615,6 +615,7 @@ export default function FytroScreen() {
             placeholder="Tell Fytro what's on your mind..."
             placeholderTextColor={themeColors.textSecondary}
             multiline
+            textAlignVertical="top"
             maxLength={1000}
           />
           <TouchableOpacity
@@ -917,7 +918,7 @@ const styles = StyleSheet.create({
   promptDesc: { fontSize: 10, color: '#6b7280', marginTop: 2 },
   inputBar: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     padding: 12,
     borderTopWidth: 1,
     gap: 10,

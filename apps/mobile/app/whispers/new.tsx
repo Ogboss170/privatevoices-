@@ -222,6 +222,7 @@ export default function NewWhisperScreen() {
             <TextInput
               style={styles.whisperInput}
               multiline
+              textAlignVertical="top"
               placeholder="Write your secret message... They will never know who sent it."
               placeholderTextColor={colors.gray400}
               value={whisperContent}

@@ -134,6 +134,7 @@ export default function FytroPage(): React.JSX.Element {
   const [showVoiceMenu, setShowVoiceMenu] = useState(false)
   const [selectedImage, setSelectedImage] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const recognitionRef = useRef<any>(null)
 
   useEffect(() => {
@@ -488,6 +489,9 @@ export default function FytroPage(): React.JSX.Element {
 
     setInput('')
     setSelectedImage(null)
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto'
+    }
 
     // Auto-create session if not yet existing
     let activeSid = currentSessionId
@@ -1188,7 +1192,7 @@ export default function FytroPage(): React.JSX.Element {
             e.preventDefault()
             handleSend()
           }}
-          className="flex items-center gap-2 bg-gray-50/90 dark:bg-slate-800/90 rounded-2xl px-3 py-2 border border-gray-200/80 dark:border-slate-700/80 focus-within:ring-2 focus-within:ring-purple-500/40 focus-within:border-purple-500/80 shadow-xs transition-all"
+          className="flex items-end gap-2 bg-gray-50/90 dark:bg-slate-800/90 rounded-2xl px-3 py-2 border border-gray-200/80 dark:border-slate-700/80 focus-within:ring-2 focus-within:ring-purple-500/40 focus-within:border-purple-500/80 shadow-xs transition-all"
         >
           {/* Hidden File Input */}
           <input
@@ -1211,6 +1215,7 @@ export default function FytroPage(): React.JSX.Element {
 
           {/* Auto-growing Textarea */}
           <textarea
+            ref={textareaRef}
             rows={1}
             value={input}
             onChange={(e) => {
