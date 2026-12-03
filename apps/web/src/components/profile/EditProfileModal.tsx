@@ -2,8 +2,9 @@
 
 import React, { useState, useRef } from 'react'
 import Image from 'next/image'
-import { X, Lock, Globe, Camera } from 'lucide-react'
+import { X, Lock, Globe, Camera, Trash2, Loader2 } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
+import { compressImage } from '@/lib/media/imageCompression'
 
 interface EditProfileModalProps {
   initialProfile: {
@@ -27,6 +28,7 @@ export default function EditProfileModal({
   const [isPrivate, setIsPrivate] = useState(initialProfile.isPrivate)
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(initialProfile.avatarUrl || null)
+  const [removeAvatar, setRemoveAvatar] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -36,16 +38,32 @@ export default function EditProfileModal({
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
-      setError('Please select an image file.')
+      setError('Please select a valid image file (PNG, JPG, WEBP, GIF).')
       return
     }
 
+    if (file.size > 15 * 1024 * 1024) {
+      setError('Image size must be under 15MB.')
+      return
+    }
+
+    setError(null)
+    setRemoveAvatar(false)
     setAvatarFile(file)
     const reader = new FileReader()
     reader.onload = () => {
       setAvatarPreview(reader.result as string)
     }
     reader.readAsDataURL(file)
+  }
+
+  function handleRemoveAvatar() {
+    setAvatarFile(null)
+    setAvatarPreview(null)
+    setRemoveAvatar(true)
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -60,29 +78,52 @@ export default function EditProfileModal({
       return
     }
 
-    let uploadedAvatarUrl = initialProfile.avatarUrl || null
+    let uploadedAvatarUrl: string | null = removeAvatar ? null : (initialProfile.avatarUrl || null)
 
     if (avatarFile) {
-      const fileExt = avatarFile.name.split('.').pop() || 'jpg'
-      const fileName = `${user.user.id}/avatar_${Date.now()}.${fileExt}`
+      try {
+        const processedFile = await compressImage(avatarFile, {
+          maxWidth: 800,
+          maxHeight: 800,
+          quality: 0.85,
+          mimeType: 'image/jpeg',
+        })
+        const fileExt = processedFile.name.split('.').pop() || 'jpg'
+        const fileName = `${user.user.id}/avatar_${Date.now()}.${fileExt}`
 
-      let uploadRes = await supabase.storage
-        .from('avatars')
-        .upload(fileName, avatarFile, { upsert: true })
+        let bucketUsed = 'avatars'
+        let uploadRes = await supabase.storage
+          .from('avatars')
+          .upload(fileName, processedFile, {
+            contentType: processedFile.type || 'image/jpeg',
+            upsert: true,
+          })
 
-      if (uploadRes.error) {
-        uploadRes = await supabase.storage
-          .from('post-media')
-          .upload(`avatars/${fileName}`, avatarFile, { upsert: true })
-      }
+        if (uploadRes.error) {
+          bucketUsed = 'post-media'
+          uploadRes = await supabase.storage
+            .from('post-media')
+            .upload(fileName, processedFile, {
+              contentType: processedFile.type || 'image/jpeg',
+              upsert: true,
+            })
+        }
 
-      if (uploadRes.data) {
-        const bucket = uploadRes.data.path.startsWith('avatars/') ? 'post-media' : 'avatars'
+        if (uploadRes.error || !uploadRes.data) {
+          setError(uploadRes.error?.message || 'Failed to upload profile photo. Please try again.')
+          setLoading(false)
+          return
+        }
+
         const { data: publicUrlData } = supabase.storage
-          .from(bucket)
+          .from(bucketUsed)
           .getPublicUrl(uploadRes.data.path)
 
         uploadedAvatarUrl = publicUrlData.publicUrl
+      } catch (uploadErr: any) {
+        setError(uploadErr?.message || 'Could not process image for upload.')
+        setLoading(false)
+        return
       }
     }
 
@@ -150,13 +191,25 @@ export default function EditProfileModal({
                 <Camera size={18} className="text-white drop-shadow-md" />
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="text-xs font-semibold text-brand-600 hover:text-brand-700"
-            >
-              Change Profile Photo
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="text-xs font-semibold text-brand-600 hover:text-brand-700"
+              >
+                {avatarPreview ? 'Change Profile Photo' : 'Upload Profile Photo'}
+              </button>
+              {avatarPreview && (
+                <button
+                  type="button"
+                  onClick={handleRemoveAvatar}
+                  className="text-xs font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-1"
+                >
+                  <Trash2 size={12} />
+                  <span>Remove</span>
+                </button>
+              )}
+            </div>
           </div>
 
           <div>
@@ -217,8 +270,9 @@ export default function EditProfileModal({
             <button type="button" onClick={onClose} className="btn-secondary flex-1 text-sm py-2">
               Cancel
             </button>
-            <button type="submit" disabled={loading} className="btn-primary flex-1 text-sm py-2">
-              {loading ? 'Saving…' : 'Save Changes'}
+            <button type="submit" disabled={loading} className="btn-primary flex-1 text-sm py-2 flex items-center justify-center gap-1.5">
+              {loading && <Loader2 size={15} className="animate-spin" />}
+              <span>{loading ? 'Saving…' : 'Save Changes'}</span>
             </button>
           </div>
         </form>

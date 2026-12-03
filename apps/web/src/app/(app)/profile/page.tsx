@@ -1,10 +1,11 @@
 'use client'
 
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Edit3, Lock, Shield, ExternalLink, LogOut, Settings, Bookmark, LayoutGrid, Play, Repeat, UserCheck } from 'lucide-react'
+import { Edit3, Lock, Shield, ExternalLink, LogOut, Settings, Bookmark, LayoutGrid, Play, Repeat, UserCheck, Camera, Loader2 } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
+import { compressImage } from '@/lib/media/imageCompression'
 import EditProfileModal from '@/components/profile/EditProfileModal'
 import FollowListModal from '@/components/profile/FollowListModal'
 import PostCard from '@/components/feed/PostCard'
@@ -25,6 +26,8 @@ export default function ProfileDashboardPage(): React.JSX.Element {
   const [showFollowModal, setShowFollowModal] = useState(false)
   const [followModalTab, setFollowModalTab] = useState<'followers' | 'following'>('followers')
   const [activeSection, setActiveSection] = useState<'posts' | 'voices' | 'reposts' | 'tagged' | 'saved'>('posts')
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const avatarInputRef = useRef<HTMLInputElement>(null)
 
   const fetchUserData = useCallback(async () => {
     setLoading(true)
@@ -172,6 +175,70 @@ export default function ProfileDashboardPage(): React.JSX.Element {
     }
   }
 
+  async function handleQuickAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file || !profile) return
+
+    if (!file.type.startsWith('image/')) {
+      alert('Please select an image file.')
+      return
+    }
+
+    setUploadingAvatar(true)
+    try {
+      const processedFile = await compressImage(file, {
+        maxWidth: 800,
+        maxHeight: 800,
+        quality: 0.85,
+        mimeType: 'image/jpeg',
+      })
+      const fileExt = processedFile.name.split('.').pop() || 'jpg'
+      const fileName = `${profile.id}/avatar_${Date.now()}.${fileExt}`
+
+      let bucketUsed = 'avatars'
+      let uploadRes = await supabase.storage
+        .from('avatars')
+        .upload(fileName, processedFile, {
+          contentType: processedFile.type || 'image/jpeg',
+          upsert: true,
+        })
+
+      if (uploadRes.error) {
+        bucketUsed = 'post-media'
+        uploadRes = await supabase.storage
+          .from('post-media')
+          .upload(fileName, processedFile, {
+            contentType: processedFile.type || 'image/jpeg',
+            upsert: true,
+          })
+      }
+
+      if (uploadRes.error || !uploadRes.data) {
+        throw new Error(uploadRes.error?.message || 'Upload failed')
+      }
+
+      const { data: publicUrlData } = supabase.storage
+        .from(bucketUsed)
+        .getPublicUrl(uploadRes.data.path)
+
+      const newAvatarUrl = publicUrlData.publicUrl
+
+      const { error: updateErr } = await supabase
+        .from('profiles')
+        .update({ avatar_url: newAvatarUrl })
+        .eq('id', profile.id)
+
+      if (updateErr) throw updateErr
+
+      setProfile((prev: any) => ({ ...prev, avatar_url: newAvatarUrl }))
+    } catch (err: any) {
+      alert(err?.message || 'Failed to upload profile photo. Please try again.')
+    } finally {
+      setUploadingAvatar(false)
+      if (avatarInputRef.current) avatarInputRef.current.value = ''
+    }
+  }
+
   async function handleSignOut() {
     await supabase.auth.signOut()
     router.push('/login')
@@ -202,20 +269,74 @@ export default function ProfileDashboardPage(): React.JSX.Element {
       {/* Profile Summary Card */}
       <div className="card p-6 space-y-4">
         <div className="flex items-start gap-4">
-          <div className="w-20 h-20 rounded-full bg-brand-100 flex items-center justify-center font-bold text-2xl text-brand-600 flex-shrink-0">
-            {profile.avatar_url ? (
-              <Image src={profile.avatar_url} alt={profile.display_name} width={80} height={80} className="rounded-full object-cover" />
-            ) : (
-              profile.display_name.charAt(0).toUpperCase()
-            )}
+          {/* Direct 1-click Profile Avatar Upload */}
+          <input
+            ref={avatarInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleQuickAvatarUpload}
+            className="hidden"
+          />
+          <div className="relative flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => avatarInputRef.current?.click()}
+              disabled={uploadingAvatar}
+              title="Upload profile photo"
+              className="w-20 h-20 rounded-full bg-brand-100 flex items-center justify-center font-bold text-2xl text-brand-600 relative overflow-hidden group cursor-pointer border-2 border-white shadow-sm"
+            >
+              {profile.avatar_url ? (
+                <Image
+                  src={profile.avatar_url}
+                  alt={profile.display_name}
+                  fill
+                  unoptimized
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                profile.display_name.charAt(0).toUpperCase()
+              )}
+              <div
+                className={`absolute inset-0 bg-black/45 flex items-center justify-center transition-opacity ${
+                  uploadingAvatar ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                }`}
+              >
+                {uploadingAvatar ? (
+                  <Loader2 size={20} className="text-white animate-spin" />
+                ) : (
+                  <Camera size={20} className="text-white drop-shadow" />
+                )}
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => avatarInputRef.current?.click()}
+              disabled={uploadingAvatar}
+              aria-label="Upload profile photo"
+              className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center border-2 border-white shadow-sm transition-colors cursor-pointer"
+            >
+              <Camera size={13} />
+            </button>
           </div>
 
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold text-gray-900">{profile.display_name}</h1>
-              {profile.is_private && <Lock size={16} className="text-brand-600" />}
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-xl font-bold text-gray-900">{profile.display_name}</h1>
+                  {profile.is_private && <Lock size={16} className="text-brand-600" />}
+                </div>
+                <p className="text-sm text-gray-500">@{profile.username}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowEditModal(true)}
+                className="px-3 py-1.5 rounded-full border border-gray-200 hover:border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 flex items-center gap-1.5 shadow-2xs transition-all shrink-0"
+              >
+                <Edit3 size={13} />
+                <span>Edit Profile</span>
+              </button>
             </div>
-            <p className="text-sm text-gray-500">@{profile.username}</p>
             {profile.bio && <p className="mt-2 text-sm text-gray-700">{profile.bio}</p>}
 
             <div className="mt-3 flex gap-6 text-sm">
@@ -571,6 +692,7 @@ export default function ProfileDashboardPage(): React.JSX.Element {
             displayName: profile.display_name,
             bio: profile.bio,
             isPrivate: profile.is_private,
+            avatarUrl: profile.avatar_url,
           }}
           onClose={() => setShowEditModal(false)}
           onUpdated={fetchUserData}

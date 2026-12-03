@@ -13,7 +13,7 @@ import {
   Platform,
   ScrollView,
 } from 'react-native'
-import { X, Lock, Globe, Camera } from 'lucide-react-native'
+import { X, Lock, Globe, Camera, Trash2 } from 'lucide-react-native'
 import { Image } from 'expo-image'
 import * as ImagePicker from 'expo-image-picker'
 import { supabase } from '../lib/supabase'
@@ -31,6 +31,28 @@ interface EditProfileModalProps {
   onUpdated: () => void
 }
 
+function base64ToUint8Array(base64: string): Uint8Array {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  const clean = base64.replace(/[^A-Za-z0-9+/=]/g, '')
+  const len = clean.length
+  let bufferLength = (len * 3) / 4
+  if (clean[len - 1] === '=') bufferLength--
+  if (clean[len - 2] === '=') bufferLength--
+
+  const bytes = new Uint8Array(bufferLength)
+  let p = 0
+  for (let i = 0; i < len; i += 4) {
+    const e1 = chars.indexOf(clean[i])
+    const e2 = chars.indexOf(clean[i + 1])
+    const e3 = chars.indexOf(clean[i + 2])
+    const e4 = chars.indexOf(clean[i + 3])
+    bytes[p++] = (e1 << 2) | (e2 >> 4)
+    if (e3 !== -1 && clean[i + 2] !== '=') bytes[p++] = ((e2 & 15) << 4) | (e3 >> 2)
+    if (e4 !== -1 && clean[i + 3] !== '=') bytes[p++] = ((e3 & 3) << 6) | e4
+  }
+  return bytes
+}
+
 export function EditProfileModal({
   visible,
   initialProfile,
@@ -41,6 +63,8 @@ export function EditProfileModal({
   const [bio, setBio] = useState(initialProfile.bio ?? '')
   const [isPrivate, setIsPrivate] = useState(initialProfile.isPrivate)
   const [avatarUri, setAvatarUri] = useState<string | null>(initialProfile.avatarUrl || null)
+  const [avatarBase64, setAvatarBase64] = useState<string | null>(null)
+  const [removeAvatar, setRemoveAvatar] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const handlePickAvatar = async () => {
@@ -55,11 +79,41 @@ export function EditProfileModal({
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.8,
+      base64: true,
     })
 
     if (!result.canceled && result.assets[0]?.uri) {
       setAvatarUri(result.assets[0].uri)
+      setAvatarBase64(result.assets[0].base64 || null)
+      setRemoveAvatar(false)
     }
+  }
+
+  const handleTakePhoto = async () => {
+    const permissionResult = await ImagePicker.requestCameraPermissionsAsync()
+    if (!permissionResult.granted) {
+      Alert.alert('Permission required', 'Camera access is required to take a profile photo.')
+      return
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+      base64: true,
+    })
+
+    if (!result.canceled && result.assets[0]?.uri) {
+      setAvatarUri(result.assets[0].uri)
+      setAvatarBase64(result.assets[0].base64 || null)
+      setRemoveAvatar(false)
+    }
+  }
+
+  const handleRemoveAvatar = () => {
+    setAvatarUri(null)
+    setAvatarBase64(null)
+    setRemoveAvatar(true)
   }
 
   async function handleSave() {
@@ -72,43 +126,58 @@ export function EditProfileModal({
       return
     }
 
-    let uploadedAvatarUrl = initialProfile.avatarUrl || null
+    let uploadedAvatarUrl: string | null = removeAvatar ? null : (initialProfile.avatarUrl || null)
 
-    if (avatarUri && avatarUri !== initialProfile.avatarUrl) {
+    if (avatarUri && avatarUri !== initialProfile.avatarUrl && !removeAvatar) {
       try {
         const fileExt = avatarUri.split('.').pop()?.split('?')[0]?.toLowerCase() || 'jpg'
-        const fileName = `${user.user.id}/avatar_${Date.now()}.${fileExt}`
+        const safeExt = ['png', 'jpg', 'jpeg', 'webp'].includes(fileExt) ? fileExt : 'jpg'
+        const fileName = `${user.user.id}/avatar_${Date.now()}.${safeExt}`
 
-        const response = await fetch(avatarUri)
-        const blob = await response.blob()
-        const arrayBuffer = await new Response(blob).arrayBuffer()
+        let payloadData: ArrayBuffer | Uint8Array
+        if (avatarBase64) {
+          payloadData = base64ToUint8Array(avatarBase64)
+        } else {
+          const response = await fetch(avatarUri)
+          const blob = await response.blob()
+          payloadData = await new Response(blob).arrayBuffer()
+        }
 
+        const contentType = `image/${safeExt === 'png' ? 'png' : safeExt === 'webp' ? 'webp' : 'jpeg'}`
+        let bucketUsed = 'avatars'
         let uploadRes = await supabase.storage
           .from('avatars')
-          .upload(fileName, arrayBuffer, {
-            contentType: `image/${fileExt === 'png' ? 'png' : 'jpeg'}`,
+          .upload(fileName, payloadData, {
+            contentType,
             upsert: true,
           })
 
         if (uploadRes.error) {
+          bucketUsed = 'post-media'
           uploadRes = await supabase.storage
             .from('post-media')
-            .upload(`avatars/${fileName}`, arrayBuffer, {
-              contentType: `image/${fileExt === 'png' ? 'png' : 'jpeg'}`,
+            .upload(fileName, payloadData, {
+              contentType,
               upsert: true,
             })
         }
 
-        if (uploadRes.data) {
-          const bucket = uploadRes.data.path.startsWith('avatars/') ? 'post-media' : 'avatars'
-          const { data: publicUrlData } = supabase.storage
-            .from(bucket)
-            .getPublicUrl(uploadRes.data.path)
-
-          uploadedAvatarUrl = publicUrlData.publicUrl
+        if (uploadRes.error || !uploadRes.data) {
+          setLoading(false)
+          Alert.alert('Photo upload failed', uploadRes.error?.message || 'Could not upload profile photo.')
+          return
         }
-      } catch (err) {
+
+        const { data: publicUrlData } = supabase.storage
+          .from(bucketUsed)
+          .getPublicUrl(uploadRes.data.path)
+
+        uploadedAvatarUrl = publicUrlData.publicUrl
+      } catch (err: any) {
         console.error('Error uploading avatar:', err)
+        setLoading(false)
+        Alert.alert('Photo upload failed', err?.message || 'Could not process selected photo.')
+        return
       }
     }
 
@@ -165,9 +234,26 @@ export function EditProfileModal({
                     <Camera size={16} color="#ffffff" />
                   </View>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={handlePickAvatar}>
-                  <Text style={styles.changeAvatarText}>Change Profile Photo</Text>
-                </TouchableOpacity>
+                <View style={styles.avatarActionRow}>
+                  <TouchableOpacity onPress={handlePickAvatar}>
+                    <Text style={styles.changeAvatarText}>
+                      {avatarUri ? 'Choose Photo' : 'Upload Photo'}
+                    </Text>
+                  </TouchableOpacity>
+                  <Text style={{ color: colors.gray300 }}>•</Text>
+                  <TouchableOpacity onPress={handleTakePhoto}>
+                    <Text style={styles.changeAvatarText}>Take Photo</Text>
+                  </TouchableOpacity>
+                  {avatarUri && (
+                    <>
+                      <Text style={{ color: colors.gray300 }}>•</Text>
+                      <TouchableOpacity onPress={handleRemoveAvatar} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                        <Trash2 size={12} color="#e11d48" />
+                        <Text style={[styles.changeAvatarText, { color: '#e11d48' }]}>Remove</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+                </View>
               </View>
 
               <Text style={styles.label}>Display Name</Text>
@@ -295,6 +381,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatarActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   changeAvatarText: {
     fontSize: 12,

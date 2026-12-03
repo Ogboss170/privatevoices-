@@ -9,7 +9,7 @@ import {
   ScrollView,
   Share,
 } from 'react-native'
-import { Edit3, Lock, LogOut, Settings, Bookmark, LayoutGrid, Play, Repeat, UserCheck } from 'lucide-react-native'
+import { Edit3, Lock, LogOut, Settings, Bookmark, LayoutGrid, Play, Repeat, UserCheck, Camera } from 'lucide-react-native'
 import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { supabase } from '../../lib/supabase'
@@ -260,14 +260,19 @@ export default function ProfileScreen() {
         </TouchableOpacity>
       </View>
       {/* Avatar */}
-      <TouchableOpacity style={styles.avatarCircle} onPress={() => setEditModalVisible(true)} activeOpacity={0.85}>
-        {profile?.avatar_url ? (
-          <Image source={{ uri: profile.avatar_url }} style={styles.avatarImg} />
-        ) : (
-          <Text style={styles.avatarLetter}>
-            {profile?.display_name?.charAt(0)?.toUpperCase() ?? '?'}
-          </Text>
-        )}
+      <TouchableOpacity style={styles.avatarWrapper} onPress={() => setEditModalVisible(true)} activeOpacity={0.85}>
+        <View style={styles.avatarCircle}>
+          {profile?.avatar_url ? (
+            <Image source={{ uri: profile.avatar_url }} style={styles.avatarImg} />
+          ) : (
+            <Text style={styles.avatarLetter}>
+              {profile?.display_name?.charAt(0)?.toUpperCase() ?? '?'}
+            </Text>
+          )}
+        </View>
+        <View style={styles.cameraBadge}>
+          <Camera size={14} color="#ffffff" />
+        </View>
       </TouchableOpacity>
 
       {/* Name & Username */}
@@ -282,6 +287,18 @@ export default function ProfileScreen() {
 
       {/* Bio */}
       {profile?.bio && <Text style={[styles.bio, { color: themeColors.textSecondary }]}>{profile.bio}</Text>}
+
+      {/* Edit Profile Action Button */}
+      <View style={styles.actionRow}>
+        <TouchableOpacity
+          style={[styles.editBtn, { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder }]}
+          onPress={() => setEditModalVisible(true)}
+          activeOpacity={0.8}
+        >
+          <Edit3 size={15} color={themeColors.textPrimary} />
+          <Text style={[styles.editBtnText, { color: themeColors.textPrimary }]}>Edit Profile & Photo</Text>
+        </TouchableOpacity>
+      </View>
 
       {/* Stats */}
       <View style={[styles.statsRow, { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder }]}>
@@ -639,6 +656,10 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     backgroundColor: 'rgba(0,0,0,0.04)',
   },
+  avatarWrapper: {
+    position: 'relative',
+    marginBottom: 16,
+  },
   avatarCircle: {
     width: 88,
     height: 88,
@@ -646,8 +667,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
     overflow: 'hidden',
+  },
+  cameraBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.brand,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#ffffff',
   },
   avatarImg: {
     width: 88,
