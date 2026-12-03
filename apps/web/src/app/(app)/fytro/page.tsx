@@ -705,9 +705,12 @@ export default function FytroPage(): React.JSX.Element {
             <ArrowLeft size={18} />
           </Link>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-purple-600 via-indigo-600 to-rose-500 flex items-center justify-center text-white shadow-sm">
-              <Sparkles size={16} />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/fytro-emblem.jpg"
+              alt="Fytro"
+              className="w-8 h-8 rounded-full object-cover shadow-sm ring-1 ring-purple-400/30"
+            />
             <div>
               <div className="flex items-center gap-1.5">
                 <h1 className="font-extrabold text-sm text-gray-900 dark:text-white tracking-tight">
@@ -1083,15 +1086,18 @@ export default function FytroPage(): React.JSX.Element {
 
           {messages.length === 0 ? (
             <div className="my-auto py-6 max-w-lg mx-auto w-full space-y-6 text-center animate-in fade-in duration-300">
-              <div
-                className={`w-16 h-16 mx-auto rounded-3xl flex items-center justify-center text-white shadow-xl ${
-                  isTemporaryChat
-                    ? 'bg-gradient-to-tr from-slate-700 via-indigo-700 to-purple-700 border-2 border-dashed border-indigo-300'
-                    : 'bg-gradient-to-tr from-brand-600 via-purple-600 to-indigo-600 shadow-purple-500/20'
-                }`}
-              >
-                {isTemporaryChat ? <EyeOff size={30} /> : <Sparkles size={32} />}
-              </div>
+              {isTemporaryChat ? (
+                <div className="w-16 h-16 mx-auto rounded-3xl flex items-center justify-center text-white shadow-xl bg-gradient-to-tr from-slate-700 via-indigo-700 to-purple-700 border-2 border-dashed border-indigo-300">
+                  <EyeOff size={30} />
+                </div>
+              ) : (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src="/images/fytro-emblem.jpg"
+                  alt="Fytro"
+                  className="w-16 h-16 mx-auto rounded-full object-cover shadow-xl shadow-purple-500/25 ring-2 ring-purple-400/30"
+                />
+              )}
 
               <div className="space-y-2">
                 <h2 className="text-2xl font-black tracking-tight text-gray-900 dark:text-white">
@@ -1146,9 +1152,12 @@ export default function FytroPage(): React.JSX.Element {
                 className={`flex gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}
               >
                 {!isUser && (
-                  <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-purple-600 via-indigo-600 to-rose-500 flex items-center justify-center text-white shrink-0 shadow-2xs mt-0.5">
-                    <Sparkles size={13} />
-                  </div>
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src="/images/fytro-emblem.jpg"
+                    alt="Fytro"
+                    className="w-7 h-7 rounded-full object-cover shrink-0 shadow-2xs mt-0.5 ring-1 ring-purple-400/25"
+                  />
                 )}
                 <div
                   className={`max-w-[85%] sm:max-w-[78%] rounded-2xl px-4 py-2.5 text-xs sm:text-sm leading-relaxed ${

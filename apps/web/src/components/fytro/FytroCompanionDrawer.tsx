@@ -269,9 +269,12 @@ export default function FytroCompanionDrawer({
         {/* Header */}
         <div className="p-4 px-5 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between bg-white/80 dark:bg-slate-900/80 backdrop-blur-md">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-brand-600 via-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-brand-500/20">
-              <Sparkles size={20} />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/fytro-emblem.jpg"
+              alt="Fytro"
+              className="w-10 h-10 rounded-full object-cover shadow-md shadow-purple-500/25 ring-1 ring-purple-400/30"
+            />
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-extrabold text-sm text-gray-900 dark:text-white leading-tight">

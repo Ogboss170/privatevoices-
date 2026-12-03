@@ -180,7 +180,12 @@ export default function AppShell({
                     }`}
                   >
                     <div className="flex items-center gap-4">
-                      <Icon size={22} strokeWidth={fytroDrawerOpen || isActive ? 2.6 : 2} className="text-purple-600 dark:text-purple-400 transition-transform group-hover:scale-110" />
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/images/fytro-emblem.jpg"
+                        alt="Fytro"
+                        className="w-6 h-6 rounded-full object-cover transition-transform group-hover:scale-110 shadow-xs"
+                      />
                       <span>{label}</span>
                     </div>
                     <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300">
@@ -340,7 +345,18 @@ export default function AppShell({
               }`}
             >
               <div className="relative">
-                <Icon size={24} strokeWidth={isActive ? 2.6 : 2} />
+                {href === '/fytro' ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src="/images/fytro-emblem.jpg"
+                    alt="Fytro"
+                    className={`w-6 h-6 rounded-full object-cover ${
+                      isActive ? 'ring-2 ring-purple-600' : ''
+                    }`}
+                  />
+                ) : (
+                  <Icon size={24} strokeWidth={isActive ? 2.6 : 2} />
+                )}
                 {badgeCount > 0 && (
                   <span className="absolute -top-1 -right-1 w-2 h-2 bg-brand-600 rounded-full ring-2 ring-white dark:ring-slate-900" />
                 )}

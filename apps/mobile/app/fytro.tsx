@@ -13,6 +13,7 @@ import {
   Modal,
   ScrollView,
   Keyboard,
+  Image,
 } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRouter, useSegments, Stack } from 'expo-router'
@@ -357,7 +358,10 @@ export default function FytroScreen() {
             </TouchableOpacity>
           )}
           <View style={styles.avatarWrap}>
-            <Sparkles size={16} color="#ffffff" />
+            <Image
+              source={require('../assets/images/fytro-emblem.jpg')}
+              style={styles.avatarImg}
+            />
           </View>
           <View>
             <View style={styles.titleRow}>
@@ -589,7 +593,10 @@ export default function FytroScreen() {
                 <View style={[styles.msgRow, isUser ? styles.msgRowUser : styles.msgRowBot]}>
                   {!isUser && (
                     <View style={styles.botIconSmall}>
-                      <Sparkles size={12} color="#ffffff" />
+                      <Image
+                        source={require('../assets/images/fytro-emblem.jpg')}
+                        style={styles.botIconImg}
+                      />
                     </View>
                   )}
                   <View
@@ -900,9 +907,15 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#7c3aed',
+    backgroundColor: '#1e1b4b',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImg: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontSize: 16, fontWeight: '700' },
@@ -950,14 +963,20 @@ const styles = StyleSheet.create({
   msgRowUser: { justifyContent: 'flex-end' },
   msgRowBot: { justifyContent: 'flex-start' },
   botIconSmall: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#7c3aed',
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#1e1b4b',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 6,
     marginBottom: 4,
+    overflow: 'hidden',
+  },
+  botIconImg: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
   },
   msgBubble: {
     maxWidth: '82%',

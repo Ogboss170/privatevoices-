@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Platform,
   Keyboard,
+  Image,
 } from 'react-native'
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -69,7 +70,17 @@ function TabIcon({
   switch (name) {
     case 'index':   return <Home          color={color} size={size} strokeWidth={strokeWidth} />
     case 'explore': return <Compass       color={color} size={size} strokeWidth={strokeWidth} />
-    case 'fytro':   return <Sparkles      color={color} size={size} strokeWidth={strokeWidth} />
+    case 'fytro':
+      return (
+        <Image
+          source={require('../assets/images/fytro-emblem.jpg')}
+          style={{
+            width: size + 4,
+            height: size + 4,
+            borderRadius: (size + 4) / 2,
+          }}
+        />
+      )
     case 'inbox':   return <MessageSquare color={color} size={size} strokeWidth={strokeWidth} />
     case 'profile': return <User          color={color} size={size} strokeWidth={strokeWidth} />
     default:        return <Home          color={color} size={size} strokeWidth={strokeWidth} />
