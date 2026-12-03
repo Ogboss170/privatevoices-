@@ -25,8 +25,8 @@ export default function StoriesTray(): React.JSX.Element {
   const [currentUserId, setCurrentUserId] = useState<string | undefined>()
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) setCurrentUserId(data.user.id)
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) setCurrentUserId(data.session.user.id)
     })
   }, [supabase])
 
@@ -40,6 +40,7 @@ export default function StoriesTray(): React.JSX.Element {
         .select('*, author:profiles!stories_author_id_fkey(id, username, display_name, avatar_url)')
         .gt('expires_at', now)
         .order('created_at', { ascending: false })
+        .limit(30)
 
       if (error || !stories) {
         console.warn('Stories FK query failed, falling back to direct select:', error)

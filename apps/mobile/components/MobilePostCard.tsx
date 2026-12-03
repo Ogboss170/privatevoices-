@@ -60,6 +60,8 @@ interface MobilePostCardProps {
   onTogglePin?: (postId: string, isPinned: boolean) => void
 }
 
+const mobileAuthorBadgeCache = new Map<string, { badges: string[]; ts: number }>()
+
 export function MobilePostCard({ post, currentUserId, communityRole, onDelete, onPressAuthor, onPressMention, onPressHashtag, onToggleSave, onTogglePin }: MobilePostCardProps) {
   const router = useRouter()
   const { colors: themeColors, isDark } = useTheme()
@@ -89,6 +91,11 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
   useEffect(() => {
     async function loadAuthorBadges() {
       if (!post.authorId) return
+      const cached = mobileAuthorBadgeCache.get(post.authorId)
+      if (cached && Date.now() - cached.ts < 60000) {
+        setAuthorBadges(cached.badges)
+        return
+      }
       try {
         const { data } = await supabase
           .from('user_badges')
@@ -97,7 +104,9 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
           .is('revoked_at', null)
 
         if (data) {
-          setAuthorBadges(data.map((b) => b.badge_id))
+          const ids = data.map((b) => b.badge_id)
+          mobileAuthorBadgeCache.set(post.authorId, { badges: ids, ts: Date.now() })
+          setAuthorBadges(ids)
         }
       } catch {
         // Safe fallback
@@ -198,6 +207,16 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
   const [isSaved, setIsSaved] = useState(post.isSavedByMe)
   const [commentCount, setCommentCount] = useState(post.commentCount)
   const [viewCount, setViewCount] = useState(post.viewCount || 0)
+
+  useEffect(() => {
+    setLikeCount(post.likeCount)
+    setCommentCount(post.commentCount)
+    setRepostCount(post.repostCount || 0)
+    setViewCount(post.viewCount || 0)
+    setIsLiked(post.isLikedByMe)
+    setIsSaved(post.isSavedByMe)
+    setIsReposted(post.isRepostedByMe || false)
+  }, [post.likeCount, post.commentCount, post.repostCount, post.viewCount, post.isLikedByMe, post.isSavedByMe, post.isRepostedByMe])
 
   const isOwner = currentUserId === post.authorId
 

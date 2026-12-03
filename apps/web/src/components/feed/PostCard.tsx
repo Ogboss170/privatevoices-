@@ -23,6 +23,8 @@ interface PostCardProps {
   onTogglePin?: (postId: string, isPinned: boolean) => void
 }
 
+const authorBadgeCache = new Map<string, { badges: string[]; ts: number }>()
+
 export default function PostCard({ post, currentUserId, communityRole, onDelete, onToggleSave, onTogglePin }: PostCardProps): React.JSX.Element {
   const supabase = createSupabaseBrowserClient()
   const cardRef = useRef<HTMLDivElement>(null)
@@ -53,14 +55,21 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
     async function loadAuthorBadges() {
       if (!post.authorId) return
       try {
-        const { data } = await supabase
-          .from('user_badges')
-          .select('badge_id')
-          .eq('user_id', post.authorId)
-          .is('revoked_at', null)
+        const cached = authorBadgeCache.get(post.authorId)
+        if (cached && Date.now() - cached.ts < 60000) {
+          setAuthorBadges(cached.badges)
+        } else {
+          const { data } = await supabase
+            .from('user_badges')
+            .select('badge_id')
+            .eq('user_id', post.authorId)
+            .is('revoked_at', null)
 
-        if (data) {
-          setAuthorBadges(data.map((b) => b.badge_id))
+          if (data) {
+            const ids = data.map((b) => b.badge_id)
+            authorBadgeCache.set(post.authorId, { badges: ids, ts: Date.now() })
+            setAuthorBadges(ids)
+          }
         }
 
         if (post.communityId) {
@@ -116,6 +125,17 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
   const [viewCount, setViewCount] = useState(post.viewCount || 0)
   const [commentCount, setCommentCount] = useState(post.commentCount || 0)
   const [isSaved, setIsSaved] = useState(post.isSavedByMe)
+
+  // Keep engagement counts synced when fresh network data replaces cached hydration
+  useEffect(() => {
+    setLikeCount(post.likeCount)
+    setCommentCount(post.commentCount || 0)
+    setRepostCount(post.repostCount || 0)
+    setViewCount(post.viewCount || 0)
+    setIsLiked(post.isLikedByMe)
+    setIsSaved(post.isSavedByMe)
+    setIsReposted(post.isRepostedByMe || false)
+  }, [post.likeCount, post.commentCount, post.repostCount, post.viewCount, post.isLikedByMe, post.isSavedByMe, post.isRepostedByMe])
   const [showComments, setShowComments] = useState(false)
   const [comments, setComments] = useState<any[]>([])
   const [commentSort, setCommentSort] = useState<'newest' | 'top'>('newest')

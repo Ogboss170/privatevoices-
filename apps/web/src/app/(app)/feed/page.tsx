@@ -42,6 +42,7 @@ export default function FeedPage() {
   const [unreadNotifications, setUnreadNotifications] = useState(0)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
+  const fetchSeqRef = useRef(0)
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -58,16 +59,21 @@ export default function FeedPage() {
   }, [menuOpen])
 
   useEffect(() => {
+    let active = true
     async function loadUserAndNotifs() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user) {
+      const { data: { session } } = await supabase.auth.getSession()
+      const user = session?.user
+      if (user && active) {
         setCurrentUserId(user.id)
         const { count } = await supabase
           .from('notifications')
           .select('*', { count: 'exact', head: true })
           .eq('user_id', user.id)
           .eq('is_read', false)
-        setUnreadNotifications(count || 0)
+        if (active) setUnreadNotifications(count || 0)
+      } else if (active) {
+        setCurrentUserId(undefined)
+        setUnreadNotifications(0)
       }
     }
     loadUserAndNotifs()
@@ -80,44 +86,76 @@ export default function FeedPage() {
       .subscribe()
 
     return () => {
+      active = false
       supabase.removeChannel(channel)
     }
   }, [supabase])
 
   const fetchPosts = useCallback(async (isInitial = false) => {
-    if (isInitial && posts.length === 0) {
+    const seq = ++fetchSeqRef.current
+    const cacheKey = `pv_feed_cache_v1_${activeTab}`
+
+    // 1. Instant stale-while-revalidate hydration from localStorage
+    let hasCached = false
+    if (isInitial && typeof window !== 'undefined') {
+      try {
+        const rawCache = localStorage.getItem(cacheKey)
+        if (rawCache) {
+          const parsed = JSON.parse(rawCache)
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setPosts(parsed)
+            setLoading(false)
+            hasCached = true
+          }
+        }
+      } catch {
+        // ignore cache error
+      }
+    }
+
+    if (isInitial && !hasCached) {
       setLoading(true)
     }
 
     try {
-      // 1. Fetch raw candidate posts with author and community relations
-      let query = supabase
-        .from('posts')
-        .select('*, author:profiles(id, username, display_name, avatar_url), community:communities(id, name, slug, avatar_url, privacy)')
-        .order('created_at', { ascending: false })
+      // Read local session immediately (no extra auth round-trip waterfall)
+      const { data: { session } } = await supabase.auth.getSession()
+      const uid = session?.user?.id
 
-      if (activeTab === 'following' && currentUserId) {
-        const { data: follows } = await supabase
-          .from('follows')
-          .select('following_id')
-          .eq('follower_id', currentUserId)
-
-        const followingIds = (follows ?? []).map((f) => f.following_id)
-        followingIds.push(currentUserId)
-        query = query.in('author_id', followingIds)
-      } else if (activeTab === 'community') {
-        query = query.not('community_id', 'is', null)
+      // 2. Fetch candidate posts (bounded) + user safety/context signals in parallel
+      const buildPostsQuery = () => {
+        let q = supabase
+          .from('posts')
+          .select('*, author:profiles(id, username, display_name, avatar_url), community:communities(id, name, slug, avatar_url, privacy)')
+          .order('created_at', { ascending: false })
+          .limit(40)
+        if (activeTab === 'community') {
+          q = q.not('community_id', 'is', null)
+        }
+        return q
       }
 
-      let { data: rawPosts, error } = await query
+      const [postsRes, blocksRes, mutesRes, intersRes, membershipsRes, followsRes] = await Promise.all([
+        buildPostsQuery(),
+        uid ? supabase.from('user_blocks').select('blocked_id').eq('blocker_id', uid) : Promise.resolve({ data: [] as any[] }),
+        uid ? supabase.from('user_mutes').select('muted_id').eq('muter_id', uid) : Promise.resolve({ data: [] as any[] }),
+        uid ? supabase.from('feed_interactions').select('*').eq('user_id', uid).limit(100) : Promise.resolve({ data: [] as any[] }),
+        uid ? supabase.from('community_members').select('community_id').eq('user_id', uid) : Promise.resolve({ data: [] as any[] }),
+        activeTab === 'following' && uid
+          ? supabase.from('follows').select('following_id').eq('follower_id', uid)
+          : Promise.resolve({ data: [] as any[] }),
+      ])
 
-      if (error || !rawPosts) {
-        console.warn('Feed query join notice, using fallback select:', error?.message)
+      if (seq !== fetchSeqRef.current) return
+
+      let rawPosts = postsRes.data
+      if (postsRes.error || !rawPosts) {
+        console.warn('Feed query join notice, using fallback select:', postsRes.error?.message)
         let fallbackQuery = supabase
           .from('posts')
           .select('*')
           .order('created_at', { ascending: false })
-
+          .limit(40)
         if (activeTab === 'community') {
           fallbackQuery = fallbackQuery.not('community_id', 'is', null)
         }
@@ -125,30 +163,21 @@ export default function FeedPage() {
         rawPosts = fallbackRes.data
       }
 
-      // 2. Fetch User Safety Filters & Joined Communities
-      let userBlocks: string[] = []
-      let userMutes: string[] = []
-      let userInteractions: any[] = []
-      let userJoinedCommunityIds: string[] = []
-
-      if (currentUserId) {
-        const [{ data: blocks }, { data: mutes }, { data: inters }, { data: memberships }] = await Promise.all([
-          supabase.from('user_blocks').select('blocked_id').eq('blocker_id', currentUserId),
-          supabase.from('user_mutes').select('muted_id').eq('muter_id', currentUserId),
-          supabase.from('feed_interactions').select('*').eq('user_id', currentUserId).limit(100),
-          supabase.from('community_members').select('community_id').eq('user_id', currentUserId),
-        ])
-
-        userBlocks = (blocks || []).map((b) => b.blocked_id)
-        userMutes = (mutes || []).map((m) => m.muted_id)
-        userInteractions = inters || []
-        userJoinedCommunityIds = (memberships || []).map((m) => m.community_id)
+      if (activeTab === 'following' && uid && rawPosts) {
+        const followingSet = new Set((followsRes.data ?? []).map((f: any) => f.following_id))
+        followingSet.add(uid)
+        rawPosts = rawPosts.filter((p: any) => followingSet.has(p.author_id))
       }
 
-      // 3. Process candidates through Moderation-First Feed Algorithm Engine with Community Signals
+      const userBlocks = (blocksRes.data || []).map((b: any) => b.blocked_id)
+      const userMutes = (mutesRes.data || []).map((m: any) => m.muted_id)
+      const userInteractions = intersRes.data || []
+      const userJoinedCommunityIds = (membershipsRes.data || []).map((m: any) => m.community_id)
+
+      // 3. Process candidates through Moderation-First Feed Algorithm Engine
       const engineResult = FeedAlgorithmEngine.processAndRankFeed({
         rawPosts: rawPosts || [],
-        userId: currentUserId || '',
+        userId: uid || '',
         mode: activeTab,
         userBlocks,
         userMutes,
@@ -159,120 +188,132 @@ export default function FeedPage() {
       })
 
       const data = engineResult.items
+      if (seq !== fetchSeqRef.current) return
 
       if (data && data.length > 0) {
-        // Collect all distinct author IDs to fetch profiles in ONE single query
-        const authorIds = Array.from(new Set(data.map((p) => p.author_id)))
-        const { data: profList } = await supabase
-          .from('profiles')
-          .select('id, username, display_name, avatar_url')
-          .in('id', authorIds)
-
-        const profileMap = new Map((profList ?? []).map((prof) => [prof.id, prof]))
-
-        const formatted: Post[] = await Promise.all(
-          data.map(async (p) => {
-            let likeCount = 0
-            let commentCount = 0
-            let repostCount = 0
-            let viewCount = 0
-            let isLikedByMe = false
-            let isSavedByMe = false
-            let isRepostedByMe = false
-
-            try {
-              const [{ count: lCount }, { count: cCount }, { count: rCount }, { data: vCount }] = await Promise.all([
-                supabase.from('likes').select('*', { count: 'exact', head: true }).eq('post_id', p.id),
-                supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', p.id),
-                supabase.from('reposts').select('*', { count: 'exact', head: true }).eq('post_id', p.id),
-                supabase.rpc('get_post_view_count', { p_post_id: p.id }),
-              ])
-              likeCount = lCount ?? 0
-              commentCount = cCount ?? 0
-              repostCount = rCount ?? 0
-              viewCount = typeof vCount === 'number' ? vCount : 0
-            } catch {
-              // ignore count error
-            }
-
-            if (currentUserId) {
-              try {
-                const [{ data: like }, { data: save }, { data: repost }] = await Promise.all([
-                  supabase.from('likes').select('user_id').match({ user_id: currentUserId, post_id: p.id }).maybeSingle(),
-                  supabase.from('saved_posts').select('user_id').match({ user_id: currentUserId, post_id: p.id }).maybeSingle(),
-                  supabase.from('reposts').select('user_id').match({ user_id: currentUserId, post_id: p.id }).maybeSingle(),
-                ])
-                isLikedByMe = !!like
-                isSavedByMe = !!save
-                isRepostedByMe = !!repost
-              } catch {
-                // ignore
-              }
-            }
-
-            const authorData = p.author || profileMap.get(p.author_id)
-            const { content: cleanContent, imageUrls, audioUrl, videoUrl } = extractPostMediaAndCleanContent(
-              p.content,
-              p.image_urls,
-              p.audio_url,
-              p.video_url
-            )
-
-            return {
-              id: p.id,
-              authorId: p.author_id,
-              author: {
-                id: authorData?.id || p.author_id,
-                username: authorData?.username || 'user',
-                displayName: authorData?.display_name || 'User',
-                avatarUrl: authorData?.avatar_url || null,
-              },
-              communityId: p.community_id || null,
-              community: p.community && !Array.isArray(p.community) && p.community.id
-                ? {
-                    id: p.community.id,
-                    name: p.community.name,
-                    slug: p.community.slug,
-                    avatarUrl: p.community.avatar_url,
-                    privacy: p.community.privacy,
-                  }
-                : null,
-              content: cleanContent,
-              imageUrls,
-              audioUrl: audioUrl || p.audio_url || null,
-              audioDuration: p.audio_duration || null,
-              videoUrl: videoUrl || p.video_url || null,
-              hashtags: [],
-              likeCount,
-              commentCount,
-              repostCount,
-              viewCount,
-              isLikedByMe,
-              isSavedByMe,
-              isRepostedByMe,
-              isMasked: !!p.is_masked,
-              maskedPersona: p.masked_persona || null,
-              locationName: p.location_name || null,
-              locationCity: p.location_city || null,
-              locationCountry: p.location_country || null,
-              locationPlaceId: p.location_place_id || null,
-              locationLat: p.location_lat || null,
-              locationLng: p.location_lng || null,
-              createdAt: p.created_at,
-              updatedAt: p.updated_at,
-            }
-          })
+        const postIds = data.map((p) => p.id)
+        const missingAuthorIds = Array.from(
+          new Set(data.filter((p) => !p.author).map((p) => p.author_id))
         )
+
+        // 4. Batch fetch all engagement counts, user state, missing profiles & view counts in ONE parallel burst
+        const [profRes, likesRes, commentsRes, repostsRes, savedRes, viewsRes] = await Promise.all([
+          missingAuthorIds.length > 0
+            ? supabase.from('profiles').select('id, username, display_name, avatar_url').in('id', missingAuthorIds)
+            : Promise.resolve({ data: [] as any[] }),
+          supabase.from('likes').select('post_id, user_id').in('post_id', postIds),
+          supabase.from('comments').select('post_id').in('post_id', postIds),
+          supabase.from('reposts').select('post_id, user_id').in('post_id', postIds),
+          uid
+            ? supabase.from('saved_posts').select('post_id').eq('user_id', uid).in('post_id', postIds)
+            : Promise.resolve({ data: [] as any[] }),
+          Promise.resolve(supabase.rpc('get_post_view_counts', { p_post_ids: postIds })).catch(() => ({ data: null })),
+        ])
+
+        if (seq !== fetchSeqRef.current) return
+
+        const profileMap = new Map((profRes.data ?? []).map((prof: any) => [prof.id, prof]))
+
+        const likeCountMap = new Map<string, number>()
+        const likedByMeSet = new Set<string>()
+        for (const row of likesRes.data ?? []) {
+          likeCountMap.set(row.post_id, (likeCountMap.get(row.post_id) ?? 0) + 1)
+          if (uid && row.user_id === uid) likedByMeSet.add(row.post_id)
+        }
+
+        const commentCountMap = new Map<string, number>()
+        for (const row of commentsRes.data ?? []) {
+          commentCountMap.set(row.post_id, (commentCountMap.get(row.post_id) ?? 0) + 1)
+        }
+
+        const repostCountMap = new Map<string, number>()
+        const repostedByMeSet = new Set<string>()
+        for (const row of repostsRes.data ?? []) {
+          repostCountMap.set(row.post_id, (repostCountMap.get(row.post_id) ?? 0) + 1)
+          if (uid && row.user_id === uid) repostedByMeSet.add(row.post_id)
+        }
+
+        const savedByMeSet = new Set<string>((savedRes.data ?? []).map((row: any) => row.post_id))
+        const viewCountMap = new Map<string, number>()
+        if (Array.isArray(viewsRes?.data)) {
+          for (const row of viewsRes.data as any[]) {
+            viewCountMap.set(row.post_id, Number(row.view_count) || 0)
+          }
+        }
+
+        const formatted: Post[] = data.map((p) => {
+          const authorData = p.author || profileMap.get(p.author_id)
+          const { content: cleanContent, imageUrls, audioUrl, videoUrl } = extractPostMediaAndCleanContent(
+            p.content,
+            p.image_urls,
+            p.audio_url,
+            p.video_url
+          )
+
+          return {
+            id: p.id,
+            authorId: p.author_id,
+            author: {
+              id: authorData?.id || p.author_id,
+              username: authorData?.username || 'user',
+              displayName: authorData?.display_name || 'User',
+              avatarUrl: authorData?.avatar_url || null,
+            },
+            communityId: p.community_id || null,
+            community: p.community && !Array.isArray(p.community) && p.community.id
+              ? {
+                  id: p.community.id,
+                  name: p.community.name,
+                  slug: p.community.slug,
+                  avatarUrl: p.community.avatar_url,
+                  privacy: p.community.privacy,
+                }
+              : null,
+            content: cleanContent,
+            imageUrls,
+            audioUrl: audioUrl || p.audio_url || null,
+            audioDuration: p.audio_duration || null,
+            videoUrl: videoUrl || p.video_url || null,
+            hashtags: [],
+            likeCount: likeCountMap.get(p.id) ?? 0,
+            commentCount: commentCountMap.get(p.id) ?? 0,
+            repostCount: repostCountMap.get(p.id) ?? 0,
+            viewCount: viewCountMap.get(p.id) ?? 0,
+            isLikedByMe: likedByMeSet.has(p.id),
+            isSavedByMe: savedByMeSet.has(p.id),
+            isRepostedByMe: repostedByMeSet.has(p.id),
+            isMasked: !!p.is_masked,
+            maskedPersona: p.masked_persona || null,
+            locationName: p.location_name || null,
+            locationCity: p.location_city || null,
+            locationCountry: p.location_country || null,
+            locationPlaceId: p.location_place_id || null,
+            locationLat: p.location_lat || null,
+            locationLng: p.location_lng || null,
+            createdAt: p.created_at,
+            updatedAt: p.updated_at,
+          }
+        })
+
         setPosts(formatted)
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify(formatted.slice(0, 15)))
+          } catch {
+            // ignore quota error
+          }
+        }
       } else {
         setPosts([])
       }
     } catch (err) {
       console.error('Fatal feed error:', err)
     } finally {
-      setLoading(false)
+      if (seq === fetchSeqRef.current) {
+        setLoading(false)
+      }
     }
-  }, [supabase, activeTab, currentUserId])
+  }, [supabase, activeTab])
 
   useEffect(() => {
     fetchPosts(true)

@@ -43,10 +43,10 @@ export function StoriesTray() {
   const [sentReactionBadge, setSentReactionBadge] = useState<string | null>(null)
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) {
-        setCurrentUserId(data.user.id)
-        fetchUserAvatar(data.user.id)
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) {
+        setCurrentUserId(data.session.user.id)
+        fetchUserAvatar(data.session.user.id)
       }
     })
     fetchStories()
@@ -64,6 +64,7 @@ export function StoriesTray() {
       .select('*, author:profiles!stories_author_id_fkey(id, username, display_name, avatar_url)')
       .gt('expires_at', now)
       .order('created_at', { ascending: true })
+      .limit(30)
 
     if (stories) {
       const authorMap = new Map<string, StoryGroup>()
