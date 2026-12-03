@@ -17,6 +17,7 @@ import {
   Lock,
   Brain,
   Eye,
+  EyeOff,
   Plus,
   Check,
   History,
@@ -114,6 +115,7 @@ export default function FytroPage(): React.JSX.Element {
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
   const [showHistoryDrawer, setShowHistoryDrawer] = useState(false)
   const [loadingSessions, setLoadingSessions] = useState(false)
+  const [isTemporaryChat, setIsTemporaryChat] = useState(false)
 
   // Memory Vault State
   const [showVault, setShowVault] = useState(false)
@@ -296,6 +298,7 @@ export default function FytroPage(): React.JSX.Element {
 
   // Switch or open a session
   const selectSession = async (session: FytroSession) => {
+    setIsTemporaryChat(false)
     setCurrentSessionId(session.id)
     setActiveMode(session.mode || 'sanctuary')
     setShowHistoryDrawer(false)
@@ -336,6 +339,7 @@ export default function FytroPage(): React.JSX.Element {
 
   // Create a brand new session
   const startNewSession = async () => {
+    setIsTemporaryChat(false)
     try {
       const res = await fetch('/api/fytro/sessions', {
         method: 'POST',
@@ -356,6 +360,17 @@ export default function FytroPage(): React.JSX.Element {
     } catch (e) {
       console.error(e)
     }
+  }
+
+  // Toggle Temporary Chat (no session history, no Memory Vault context)
+  const toggleTemporaryChat = (forceState?: boolean) => {
+    const next = typeof forceState === 'boolean' ? forceState : !isTemporaryChat
+    setIsTemporaryChat(next)
+    setCurrentSessionId(null)
+    setMessages([])
+    setFeedbackMap({})
+    setShowHistoryDrawer(false)
+    setShowVault(false)
   }
 
   // Delete a session
@@ -493,9 +508,9 @@ export default function FytroPage(): React.JSX.Element {
       textareaRef.current.style.height = 'auto'
     }
 
-    // Auto-create session if not yet existing
-    let activeSid = currentSessionId
-    if (!activeSid && currentUserId) {
+    // Auto-create session only when NOT in Temporary Chat mode
+    let activeSid = isTemporaryChat ? null : currentSessionId
+    if (!isTemporaryChat && !activeSid && currentUserId) {
       try {
         const titleSnippet = (text || 'Image interaction').length > 30 ? (text || 'Image interaction').slice(0, 30) + '...' : (text || 'Image interaction')
         const sRes = await fetch('/api/fytro/sessions', {
@@ -530,8 +545,8 @@ export default function FytroPage(): React.JSX.Element {
     if (!textToSend) setInput('')
     setThinking(true)
 
-    // Persist user message to DB if session exists
-    if (activeSid) {
+    // Persist user message to DB only if persistent session exists
+    if (!isTemporaryChat && activeSid) {
       fetch('/api/fytro/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -559,10 +574,12 @@ export default function FytroPage(): React.JSX.Element {
             imageUrl: m.imageUrl,
           })),
           mode: activeMode,
-          memories: memories.map((m) => ({
-            category: m.category,
-            memoryText: m.memoryText,
-          })),
+          memories: isTemporaryChat
+            ? []
+            : memories.map((m) => ({
+                category: m.category,
+                memoryText: m.memoryText,
+              })),
         }),
       })
 
@@ -598,8 +615,8 @@ export default function FytroPage(): React.JSX.Element {
         )
       }
 
-      // Persist completed bot message
-      if (activeSid && accumulatedContent.trim()) {
+      // Persist completed bot message only when not in Temporary Chat mode
+      if (!isTemporaryChat && activeSid && accumulatedContent.trim()) {
         fetch('/api/fytro/messages', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -707,6 +724,20 @@ export default function FytroPage(): React.JSX.Element {
 
         {/* History, Mode Selector Chips, Memory Vault & Burn */}
         <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Temporary Chat Toggle */}
+          <button
+            onClick={() => toggleTemporaryChat()}
+            title={isTemporaryChat ? 'Exit Temporary Chat' : 'Start Temporary Chat (not saved)'}
+            className={`p-2 rounded-full transition-all text-xs flex items-center gap-1 font-semibold ${
+              isTemporaryChat
+                ? 'bg-indigo-600 text-white shadow-xs ring-2 ring-indigo-300 dark:ring-indigo-800'
+                : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <EyeOff size={16} />
+            <span className="hidden sm:inline">{isTemporaryChat ? 'Temporary' : 'Temp'}</span>
+          </button>
+
           {/* Multi-Session History Drawer Button */}
           <button
             onClick={() => {
@@ -884,6 +915,14 @@ export default function FytroPage(): React.JSX.Element {
             <span>Start Fresh Exploration</span>
           </button>
 
+          <button
+            onClick={() => toggleTemporaryChat(true)}
+            className="mt-2 w-full py-2 px-3 rounded-xl border border-dashed border-indigo-400 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-xs font-bold transition-all flex items-center justify-center gap-2"
+          >
+            <EyeOff size={14} />
+            <span>New Temporary Chat</span>
+          </button>
+
           <div className="flex-1 overflow-y-auto mt-4 space-y-1.5">
             {sessions.length === 0 ? (
               <p className="text-xs text-gray-400 text-center py-8">
@@ -1025,18 +1064,47 @@ export default function FytroPage(): React.JSX.Element {
       ) : (
         /* Conversation Stream / Front Entry */
         <div className="flex-1 overflow-y-auto px-4 py-3 flex flex-col justify-between">
+          {isTemporaryChat && (
+            <div className="mb-3 px-3.5 py-2 rounded-2xl border border-dashed border-indigo-300 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/30 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300 min-w-0">
+                <EyeOff size={14} className="shrink-0" />
+                <span className="truncate font-medium">
+                  Temporary Chat • Not saved to history or Memory Vault
+                </span>
+              </div>
+              <button
+                onClick={() => toggleTemporaryChat(false)}
+                className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline shrink-0"
+              >
+                Exit
+              </button>
+            </div>
+          )}
+
           {messages.length === 0 ? (
             <div className="my-auto py-6 max-w-lg mx-auto w-full space-y-6 text-center animate-in fade-in duration-300">
-              <div className="w-16 h-16 mx-auto rounded-3xl bg-gradient-to-tr from-brand-600 via-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-xl shadow-purple-500/20">
-                <Sparkles size={32} />
+              <div
+                className={`w-16 h-16 mx-auto rounded-3xl flex items-center justify-center text-white shadow-xl ${
+                  isTemporaryChat
+                    ? 'bg-gradient-to-tr from-slate-700 via-indigo-700 to-purple-700 border-2 border-dashed border-indigo-300'
+                    : 'bg-gradient-to-tr from-brand-600 via-purple-600 to-indigo-600 shadow-purple-500/20'
+                }`}
+              >
+                {isTemporaryChat ? <EyeOff size={30} /> : <Sparkles size={32} />}
               </div>
 
               <div className="space-y-2">
                 <h2 className="text-2xl font-black tracking-tight text-gray-900 dark:text-white">
-                  {userName ? `Welcome, ${userName}` : 'Welcome to Fytro'}
+                  {isTemporaryChat
+                    ? 'Temporary Chat'
+                    : userName
+                    ? `Welcome, ${userName}`
+                    : 'Welcome to Fytro'}
                 </h2>
                 <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 max-w-sm mx-auto leading-relaxed">
-                  Your private sanctuary to untangle feelings, think through ideas, or reflect without judgment.
+                  {isTemporaryChat
+                    ? "This chat won't appear in your session history, won't use Memory Vault, and disappears when you leave or exit."
+                    : 'Your private sanctuary to untangle feelings, think through ideas, or reflect without judgment.'}
                 </p>
               </div>
 

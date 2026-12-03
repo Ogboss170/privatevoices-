@@ -36,6 +36,7 @@ import {
   Scale,
   Shield,
   Compass,
+  EyeOff,
 } from 'lucide-react-native'
 import { useTheme } from '../context/ThemeContext'
 import { FytroService, FytroMobileSession } from '../lib/fytroService'
@@ -124,6 +125,7 @@ export default function FytroScreen() {
   const [sessions, setSessions] = useState<FytroMobileSession[]>([])
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
   const [feedbackMap, setFeedbackMap] = useState<Record<string, FytroReaction>>({})
+  const [isTemporaryChat, setIsTemporaryChat] = useState(false)
 
   // Multi-Voice Selector State
   const [showVoiceModal, setShowVoiceModal] = useState(false)
@@ -149,6 +151,7 @@ export default function FytroScreen() {
 
   // Switch or open a session
   const handleSelectSession = async (session: FytroMobileSession) => {
+    setIsTemporaryChat(false)
     setCurrentSessionId(session.id)
     setActiveMode(session.mode)
     setShowSessionsModal(false)
@@ -174,6 +177,7 @@ export default function FytroScreen() {
   }
 
   const handleCreateNewSession = async () => {
+    setIsTemporaryChat(false)
     const newSession = await FytroService.createSession('New Exploration', activeMode)
     if (newSession) {
       setSessions((prev) => [newSession, ...prev])
@@ -181,6 +185,16 @@ export default function FytroScreen() {
       setMessages([])
       setShowSessionsModal(false)
     }
+  }
+
+  const toggleTemporaryChat = (forceState?: boolean) => {
+    const next = typeof forceState === 'boolean' ? forceState : !isTemporaryChat
+    setIsTemporaryChat(next)
+    setCurrentSessionId(null)
+    setMessages([])
+    setFeedbackMap({})
+    setShowSessionsModal(false)
+    setShowVaultModal(false)
   }
 
   const handleDeleteSession = async (id: string) => {
@@ -237,9 +251,9 @@ export default function FytroScreen() {
     const text = textToSend || input.trim()
     if (!text || thinking) return
 
-    // Auto-create session if not present
-    let activeSid = currentSessionId
-    if (!activeSid) {
+    // Auto-create session only when NOT in Temporary Chat mode
+    let activeSid = isTemporaryChat ? null : currentSessionId
+    if (!isTemporaryChat && !activeSid) {
       const titleSnippet = text.length > 25 ? text.slice(0, 25) + '...' : text
       const newS = await FytroService.createSession(titleSnippet, activeMode)
       if (newS) {
@@ -261,7 +275,7 @@ export default function FytroScreen() {
     if (!textToSend) setInput('')
     setThinking(true)
 
-    if (activeSid) {
+    if (!isTemporaryChat && activeSid) {
       FytroService.saveMessage(activeSid, 'user', text).catch(console.warn)
     }
 
@@ -269,7 +283,7 @@ export default function FytroScreen() {
       const reply = await FytroService.queryFytro({
         messages: updated.map((m) => ({ role: m.role, content: m.content })),
         mode: activeMode,
-        memories,
+        memories: isTemporaryChat ? [] : memories,
       })
 
       const botMsg: Message = {
@@ -281,7 +295,7 @@ export default function FytroScreen() {
 
       setMessages((prev) => [...prev, botMsg])
 
-      if (activeSid) {
+      if (!isTemporaryChat && activeSid) {
         FytroService.saveMessage(activeSid, 'assistant', reply).catch(console.warn)
       }
     } catch (err) {
@@ -359,6 +373,18 @@ export default function FytroScreen() {
         </View>
 
         <View style={styles.headerRight}>
+          {/* Temporary Chat Toggle */}
+          <TouchableOpacity
+            onPress={() => toggleTemporaryChat()}
+            style={[
+              styles.iconBtn,
+              isTemporaryChat && { backgroundColor: '#4f46e5', borderRadius: 16 },
+            ]}
+            accessibilityLabel="Temporary Chat"
+          >
+            <EyeOff size={17} color={isTemporaryChat ? '#ffffff' : themeColors.textSecondary} />
+          </TouchableOpacity>
+
           {/* Voice Selector Button */}
           <TouchableOpacity
             onPress={() => setShowVoiceModal(true)}
@@ -426,6 +452,20 @@ export default function FytroScreen() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        {isTemporaryChat && (
+          <View style={styles.tempBanner}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+              <EyeOff size={14} color="#4f46e5" />
+              <Text style={styles.tempBannerText} numberOfLines={1}>
+                Temporary Chat • Not saved to history or Vault
+              </Text>
+            </View>
+            <TouchableOpacity onPress={() => toggleTemporaryChat(false)}>
+              <Text style={styles.tempBannerExit}>Exit</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Messages or Modern Front Landing View */}
         {messages.length === 0 ? (
           <ScrollView
@@ -738,6 +778,11 @@ export default function FytroScreen() {
               <Text style={styles.newSessionBtnText}>Start Fresh Exploration</Text>
             </TouchableOpacity>
 
+            <TouchableOpacity style={styles.newTempBtn} onPress={() => toggleTemporaryChat(true)}>
+              <EyeOff size={15} color="#4f46e5" />
+              <Text style={styles.newTempBtnText}>New Temporary Chat</Text>
+            </TouchableOpacity>
+
             <ScrollView style={{ flex: 1, marginTop: 12 }}>
               {sessions.length === 0 ? (
                 <Text style={[styles.emptyText, { color: themeColors.textSecondary }]}>
@@ -1030,6 +1075,36 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   newSessionBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  newTempBtn: {
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#6366f1',
+    borderRadius: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+  },
+  newTempBtnText: { color: '#4f46e5', fontWeight: '700', fontSize: 13 },
+  tempBanner: {
+    marginHorizontal: 14,
+    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#818cf8',
+    backgroundColor: 'rgba(99, 102, 241, 0.08)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  tempBannerText: { fontSize: 11, fontWeight: '600', color: '#4f46e5', flex: 1 },
+  tempBannerExit: { fontSize: 11, fontWeight: '700', color: '#4f46e5' },
   sessionCard: {
     flexDirection: 'row',
     alignItems: 'center',

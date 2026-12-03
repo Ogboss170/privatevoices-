@@ -286,17 +286,31 @@ export default function FytroCompanionDrawer({
           </div>
 
           <div className="flex items-center gap-1">
-            {/* Masked / Private Mode Toggle */}
+            {/* Temporary Chat Toggle */}
             <button
-              onClick={() => setIsMaskedSession(!isMaskedSession)}
-              className={`p-2 rounded-xl transition-all ${
+              onClick={() => {
+                const next = !isMaskedSession
+                setIsMaskedSession(next)
+                setMessages([
+                  {
+                    id: 'welcome',
+                    role: 'assistant',
+                    content: next
+                      ? "Temporary Chat active. Nothing here is saved to your history or Memory Vault."
+                      : "Hey, I'm Fytro—your private companion. Think freely, untangle difficult feelings, or review thoughts with me right here alongside your feed.",
+                    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                  },
+                ])
+              }}
+              className={`px-2.5 py-1.5 rounded-xl transition-all flex items-center gap-1 text-[11px] font-bold ${
                 isMaskedSession
-                  ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300'
-                  : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800'
               }`}
-              title={isMaskedSession ? 'Masked Incognito Mode Active' : 'Enable Incognito / Masked Mode'}
+              title={isMaskedSession ? 'Exit Temporary Chat' : 'Start Temporary Chat (not saved)'}
             >
-              <EyeOff size={16} />
+              <EyeOff size={14} />
+              <span className="hidden sm:inline">{isMaskedSession ? 'Temporary' : 'Temp'}</span>
             </button>
 
             {/* Voice Persona Selector */}
@@ -340,6 +354,16 @@ export default function FytroCompanionDrawer({
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* Temporary Chat Banner */}
+        {isMaskedSession && (
+          <div className="px-4 py-2 bg-indigo-50/80 dark:bg-indigo-950/30 border-b border-dashed border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-[11px] text-indigo-700 dark:text-indigo-300">
+            <span className="font-medium flex items-center gap-1.5">
+              <EyeOff size={13} />
+              Temporary Chat • Not saved to history or Memory Vault
+            </span>
           </div>
         )}
 
