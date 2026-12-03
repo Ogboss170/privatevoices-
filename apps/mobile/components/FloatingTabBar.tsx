@@ -1,14 +1,15 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   Platform,
+  Keyboard,
 } from 'react-native'
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Home, Compass, Users, MessageSquare, User } from 'lucide-react-native'
+import { Home, Compass, Sparkles, MessageSquare, User } from 'lucide-react-native'
 import { BlurView } from 'expo-blur'
 import Animated, {
   useSharedValue,
@@ -30,27 +31,27 @@ const ANIM_DURATION = 200
 const easing        = Easing.out(Easing.cubic)
 
 // ─── Tab meta ────────────────────────────────────────────────────────────────
-const TAB_ORDER = ['index', 'explore', 'communities', 'inbox', 'profile'] as const
+const TAB_ORDER = ['index', 'explore', 'fytro', 'inbox', 'profile'] as const
 type TabName = (typeof TAB_ORDER)[number]
 
 function getLabel(name: string, t?: any): string {
   if (t) {
     switch (name) {
-      case 'index':       return t.home || 'Home'
-      case 'explore':     return t.explore || 'Explore'
-      case 'communities': return t.community || 'Community'
-      case 'inbox':       return t.inbox || 'Chat'
-      case 'profile':     return t.profile || 'Profile'
-      default:            return name
+      case 'index':   return t.home || 'Home'
+      case 'explore': return t.explore || 'Explore'
+      case 'fytro':   return 'Fytro'
+      case 'inbox':   return t.inbox || 'Chat'
+      case 'profile': return t.profile || 'Profile'
+      default:        return name
     }
   }
   switch (name) {
-    case 'index':       return 'Home'
-    case 'explore':     return 'Explore'
-    case 'communities': return 'Community'
-    case 'inbox':       return 'Chat'
-    case 'profile':     return 'Profile'
-    default:            return name
+    case 'index':   return 'Home'
+    case 'explore': return 'Explore'
+    case 'fytro':   return 'Fytro'
+    case 'inbox':   return 'Chat'
+    case 'profile': return 'Profile'
+    default:        return name
   }
 }
 
@@ -66,12 +67,12 @@ function TabIcon({
   strokeWidth: number
 }) {
   switch (name) {
-    case 'index':       return <Home          color={color} size={size} strokeWidth={strokeWidth} />
-    case 'explore':     return <Compass       color={color} size={size} strokeWidth={strokeWidth} />
-    case 'communities': return <Users         color={color} size={size} strokeWidth={strokeWidth} />
-    case 'inbox':       return <MessageSquare color={color} size={size} strokeWidth={strokeWidth} />
-    case 'profile':     return <User          color={color} size={size} strokeWidth={strokeWidth} />
-    default:            return <Home          color={color} size={size} strokeWidth={strokeWidth} />
+    case 'index':   return <Home          color={color} size={size} strokeWidth={strokeWidth} />
+    case 'explore': return <Compass       color={color} size={size} strokeWidth={strokeWidth} />
+    case 'fytro':   return <Sparkles      color={color} size={size} strokeWidth={strokeWidth} />
+    case 'inbox':   return <MessageSquare color={color} size={size} strokeWidth={strokeWidth} />
+    case 'profile': return <User          color={color} size={size} strokeWidth={strokeWidth} />
+    default:        return <Home          color={color} size={size} strokeWidth={strokeWidth} />
   }
 }
 
@@ -151,10 +152,22 @@ function AnimatedTabItem({
 export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets()
   const { colors: themeColors, isDark, t } = useTheme()
+  const [keyboardVisible, setKeyboardVisible] = useState(false)
 
-  // Never render during the create tab (full-screen modal behaviour)
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide'
+    const subShow = Keyboard.addListener(showEvent, () => setKeyboardVisible(true))
+    const subHide = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false))
+    return () => {
+      subShow.remove()
+      subHide.remove()
+    }
+  }, [])
+
+  // Never render during the create tab or while keyboard is open
   const activeRouteName = state.routes[state.index]?.name
-  if (activeRouteName === 'create') return null
+  if (activeRouteName === 'create' || keyboardVisible) return null
 
   const handlePress = (route: (typeof state.routes)[0]) => {
     const isFocused = state.routes[state.index].key === route.key

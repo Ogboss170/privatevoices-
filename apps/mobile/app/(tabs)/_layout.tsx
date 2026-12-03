@@ -18,10 +18,10 @@ export default function TabLayout() {
         name="explore"
         options={{ title: 'Explore' }}
       />
-      {/* 3 — Community */}
+      {/* 3 — Fytro */}
       <Tabs.Screen
-        name="communities"
-        options={{ title: 'Community' }}
+        name="fytro"
+        options={{ title: 'Fytro' }}
       />
       {/* 4 — Chat */}
       <Tabs.Screen
@@ -33,7 +33,11 @@ export default function TabLayout() {
         name="profile"
         options={{ title: 'Profile' }}
       />
-      {/* Create is NOT a visible tab — kept here so Expo Router resolves it */}
+      {/* Hidden tab routes kept for Expo Router resolution */}
+      <Tabs.Screen
+        name="communities"
+        options={{ href: null, headerShown: false }}
+      />
       <Tabs.Screen
         name="create"
         options={{ href: null, headerShown: false }}

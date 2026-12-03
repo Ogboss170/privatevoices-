@@ -12,9 +12,10 @@ import {
   ActivityIndicator,
   Modal,
   ScrollView,
+  Keyboard,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { useRouter, Stack } from 'expo-router'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useRouter, useSegments, Stack } from 'expo-router'
 import {
   ChevronLeft,
   Sparkles,
@@ -87,6 +88,22 @@ const FYTRO_PROMPTS = [
 
 export default function FytroScreen() {
   const router = useRouter()
+  const segments = useSegments()
+  const insets = useSafeAreaInsets()
+  const inTabs = segments[0] === '(tabs)'
+  const [keyboardVisible, setKeyboardVisible] = useState(false)
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide'
+    const subShow = Keyboard.addListener(showEvent, () => setKeyboardVisible(true))
+    const subHide = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false))
+    return () => {
+      subShow.remove()
+      subHide.remove()
+    }
+  }, [])
+
   const { colors: themeColors, isDark } = useTheme()
 
   const [messages, setMessages] = useState<Message[]>([])
@@ -320,9 +337,11 @@ export default function FytroScreen() {
       {/* Header */}
       <View style={[styles.header, { borderBottomColor: themeColors.surfaceBorder, backgroundColor: themeColors.surface }]}>
         <View style={styles.headerLeft}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <ChevronLeft size={24} color={themeColors.textPrimary} />
-          </TouchableOpacity>
+          {!inTabs && (
+            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+              <ChevronLeft size={24} color={themeColors.textPrimary} />
+            </TouchableOpacity>
+          )}
           <View style={styles.avatarWrap}>
             <Sparkles size={16} color="#ffffff" />
           </View>
@@ -607,7 +626,16 @@ export default function FytroScreen() {
         )}
 
         {/* Input Bar */}
-        <View style={[styles.inputBar, { backgroundColor: themeColors.surface, borderTopColor: themeColors.surfaceBorder }]}>
+        <View
+          style={[
+            styles.inputBar,
+            {
+              backgroundColor: themeColors.surface,
+              borderTopColor: themeColors.surfaceBorder,
+              paddingBottom: inTabs && !keyboardVisible ? Math.max(insets.bottom + 84, 96) : 12,
+            },
+          ]}
+        >
           <TextInput
             style={[styles.input, { color: themeColors.textPrimary, backgroundColor: isDark ? '#0f172a' : '#f8fafc', borderColor: themeColors.surfaceBorder }]}
             value={input}

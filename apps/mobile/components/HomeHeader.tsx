@@ -10,7 +10,7 @@ import {
   Platform,
 } from 'react-native'
 import { useRouter } from 'expo-router'
-import { Plus, Bell, Users, Sparkles, Menu } from 'lucide-react-native'
+import { Plus, Bell, Users, Radio, Menu } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../context/ThemeContext'
@@ -224,31 +224,28 @@ export function HomeHeader({ currentUserId }: HomeHeaderProps) {
                   )}
                 </TouchableOpacity>
 
-                {/* 2. Spaces (users icon) */}
+                {/* 2. Spaces (radio icon) */}
                 <TouchableOpacity
                   style={[styles.menuItem, { borderBottomColor: themeColors.surfaceBorder }]}
                   onPress={() => handleSelectOption('/spaces')}
                   activeOpacity={0.7}
                 >
                   <View style={[styles.menuIconCircle, { backgroundColor: isDark ? 'rgba(168, 85, 247, 0.2)' : '#f3e8ff' }]}>
-                    <Users size={18} color="#9333ea" strokeWidth={2.2} />
+                    <Radio size={18} color="#9333ea" strokeWidth={2.2} />
                   </View>
                   <Text style={[styles.menuItemText, { color: themeColors.textPrimary }]}>Spaces</Text>
                 </TouchableOpacity>
 
-                {/* 3. Fytro (sparkles icon) */}
+                {/* 3. Communities (users icon) */}
                 <TouchableOpacity
                   style={[styles.menuItem, styles.menuItemLast]}
-                  onPress={() => handleSelectOption('/fytro')}
+                  onPress={() => handleSelectOption('/communities')}
                   activeOpacity={0.7}
                 >
                   <View style={[styles.menuIconCircle, { backgroundColor: isDark ? 'rgba(99, 102, 241, 0.2)' : '#e0e7ff' }]}>
-                    <Sparkles size={18} color="#4f46e5" strokeWidth={2.2} />
+                    <Users size={18} color="#4f46e5" strokeWidth={2.2} />
                   </View>
-                  <Text style={[styles.menuItemText, { color: themeColors.textPrimary }]}>Fytro</Text>
-                  <View style={styles.fytroTag}>
-                    <Text style={styles.fytroTagText}>AI</Text>
-                  </View>
+                  <Text style={[styles.menuItemText, { color: themeColors.textPrimary }]}>Communities</Text>
                 </TouchableOpacity>
               </RNAnimated.View>
             </TouchableWithoutFeedback>

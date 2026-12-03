@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
-import { Bell, Sparkles, SlidersHorizontal, Plus, Users, Menu, X } from 'lucide-react'
+import { Bell, Sparkles, SlidersHorizontal, Plus, Users, Menu, X, Radio } from 'lucide-react'
 import PostCard from '@/components/feed/PostCard'
 import StoriesTray from '@/components/stories/StoriesTray'
 import PeopleYouMayKnow from '@/components/social/PeopleYouMayKnow'
@@ -439,7 +439,7 @@ export default function FeedPage() {
                   )}
                 </Link>
 
-                {/* 2. Spaces (users icon) */}
+                {/* 2. Spaces (radio icon) */}
                 <Link
                   href="/spaces"
                   role="menuitem"
@@ -447,27 +447,24 @@ export default function FeedPage() {
                   className="flex items-center gap-3 px-3.5 py-2.5 mx-1.5 rounded-xl text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-slate-800/70 transition-colors"
                 >
                   <div className="w-8 h-8 rounded-full bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                    <Users size={17} strokeWidth={2.2} />
+                    <Radio size={17} strokeWidth={2.2} />
                   </div>
                   <span>Spaces</span>
                 </Link>
 
-                {/* 3. Fytro (sparkles icon) */}
+                {/* 3. Communities (users icon) */}
                 <Link
-                  href="/fytro"
+                  href="/communities"
                   role="menuitem"
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center justify-between px-3.5 py-2.5 mx-1.5 rounded-xl text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-slate-800/70 transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-purple-600 via-indigo-600 to-rose-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-                      <Sparkles size={17} strokeWidth={2.2} />
+                    <div className="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                      <Users size={17} strokeWidth={2.2} />
                     </div>
-                    <span>Fytro Companion</span>
+                    <span>Communities</span>
                   </div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
-                    AI
-                  </span>
                 </Link>
               </div>
             )}

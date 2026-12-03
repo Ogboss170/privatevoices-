@@ -11,7 +11,7 @@ import {
   Alert,
   RefreshControl,
 } from 'react-native'
-import { Users, Plus, Hash, Check, X } from 'lucide-react-native'
+import { Users, Plus, Hash, Check, X, ChevronLeft } from 'lucide-react-native'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { supabase } from '../lib/supabase'
@@ -128,9 +128,16 @@ export default function CommunitiesScreen() {
     <View style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Top Action Bar */}
       <View style={[styles.header, { backgroundColor: themeColors.surface, borderBottomColor: themeColors.surfaceBorder, paddingTop: insets.top + 10 }]}>
-        <View style={styles.headerInfo}>
-          <Text style={[styles.title, { color: themeColors.textPrimary }]}>Communities</Text>
-          <Text style={[styles.subtitle, { color: themeColors.textMuted }]}>Discover & join topic groups</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+          {router.canGoBack() && (
+            <TouchableOpacity onPress={() => router.back()} style={{ padding: 4 }}>
+              <ChevronLeft size={22} color={themeColors.textPrimary} />
+            </TouchableOpacity>
+          )}
+          <View style={styles.headerInfo}>
+            <Text style={[styles.title, { color: themeColors.textPrimary }]}>Communities</Text>
+            <Text style={[styles.subtitle, { color: themeColors.textMuted }]}>Discover & join topic groups</Text>
+          </View>
         </View>
 
         <TouchableOpacity
