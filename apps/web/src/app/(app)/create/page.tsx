@@ -48,6 +48,25 @@ function CreatePostContent(): React.JSX.Element {
   const [imageFiles, setImageFiles] = useState<File[]>([])
   const [selectedGif, setSelectedGif] = useState<string | null>(null)
   const [showPollCreator, setShowPollCreator] = useState(false)
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null)
+  const [viewportOffsetTop, setViewportOffsetTop] = useState(0)
+
+  // Keep Post Creation Toolbar pinned directly above the virtual keyboard on mobile browsers
+  useEffect(() => {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null
+    if (!vv) return
+    const syncViewport = () => {
+      setViewportHeight(vv.height)
+      setViewportOffsetTop(vv.offsetTop)
+    }
+    syncViewport()
+    vv.addEventListener('resize', syncViewport)
+    vv.addEventListener('scroll', syncViewport)
+    return () => {
+      vv.removeEventListener('resize', syncViewport)
+      vv.removeEventListener('scroll', syncViewport)
+    }
+  }, [])
   const [pollQuestion, setPollQuestion] = useState('')
   const [pollOptions, setPollOptions] = useState<string[]>(['', ''])
 
@@ -366,7 +385,17 @@ function CreatePostContent(): React.JSX.Element {
       (showPollCreator && pollQuestion.trim() !== '' && pollOptions.filter((o) => o.trim()).length >= 2))
 
   return (
-    <div className="min-h-screen bg-white text-gray-900 flex flex-col justify-between">
+    <div
+      className="fixed inset-x-0 top-0 h-[100dvh] bg-white text-gray-900 flex flex-col overflow-hidden"
+      style={
+        viewportHeight
+          ? {
+              height: `${viewportHeight}px`,
+              transform: viewportOffsetTop ? `translateY(${viewportOffsetTop}px)` : undefined,
+            }
+          : undefined
+      }
+    >
       {/* ── Hidden File Inputs ── */}
       <input
         ref={imageInputRef}
@@ -424,7 +453,7 @@ function CreatePostContent(): React.JSX.Element {
       )}
 
       {/* ── Composer Body ── */}
-      <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-6 space-y-6">
+      <main className="flex-1 overflow-y-auto max-w-2xl w-full mx-auto px-4 py-6 space-y-6">
         {/* User Info & Audience Selector */}
         <div className="flex items-center space-x-3">
           <div className="w-11 h-11 rounded-full bg-brand-100 flex items-center justify-center font-bold text-brand-700 text-lg flex-shrink-0">
