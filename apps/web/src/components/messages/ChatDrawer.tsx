@@ -1289,30 +1289,34 @@ export default function ChatDrawer({
       )}
 
       <div
-        className={`fixed z-50 bg-white shadow-2xl flex flex-col transition-all duration-200 ${
+        className={`fixed z-50 bg-[#05030f] text-white shadow-2xl flex flex-col transition-all duration-200 ${
           isFullScreen
             ? 'inset-0 w-full h-full'
-            : 'inset-y-0 right-0 w-full max-w-lg border-l border-gray-200'
+            : 'inset-y-0 right-0 w-full max-w-lg border-l border-white/10'
         }`}
       >
+        {/* Ambient cosmos glows */}
+        <div className="pointer-events-none absolute -top-24 -right-32 w-[340px] h-[340px] rounded-full bg-violet-700/20 blur-3xl" />
+        <div className="pointer-events-none absolute bottom-10 -left-36 w-[340px] h-[340px] rounded-full bg-indigo-700/15 blur-3xl" />
+
         {/* Header */}
-        <div className="px-2.5 py-2.5 flex items-center justify-between gap-2 bg-gradient-to-b from-white to-white/70 backdrop-blur-sm sticky top-0 z-10">
+        <div className="px-2.5 py-2.5 flex items-center justify-between gap-2 bg-[#05030f]/80 backdrop-blur-md sticky top-0 z-10">
           <button
             onClick={onClose}
-            className="w-10 h-10 flex-shrink-0 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center text-gray-700 hover:bg-gray-50 transition-colors"
+            className="w-10 h-10 flex-shrink-0 rounded-full bg-[#141028]/90 border border-white/10 shadow-sm flex items-center justify-center text-white hover:bg-white/10 transition-colors"
             aria-label="Back"
             title="Back"
           >
             <ArrowLeft size={20} />
           </button>
-          <div className="flex-1 min-w-0 flex items-center gap-3 rounded-full bg-white border border-gray-200 shadow-sm pl-1.5 pr-4 py-1">
+          <div className="flex-1 min-w-0 flex items-center gap-3 rounded-full bg-[#141028]/90 border border-white/10 shadow-sm pl-1.5 pr-4 py-1">
             <div className="relative">
               {isGroup ? (
                 <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-purple-600 to-brand-600 flex items-center justify-center font-bold text-white shadow-xs">
                   <Users size={20} />
                 </div>
               ) : (
-                <div className="w-10 h-10 rounded-full bg-brand-100 flex items-center justify-center font-bold text-brand-600 overflow-hidden border border-gray-100">
+                <div className="w-10 h-10 rounded-full bg-violet-600/25 flex items-center justify-center font-bold text-white overflow-hidden border border-white/10">
                   {partner.avatarUrl ? (
                     <Image
                       src={partner.avatarUrl}
@@ -1328,7 +1332,7 @@ export default function ChatDrawer({
               )}
               {!isGroup && isPartnerOnline && (
                 <span
-                  className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white"
+                  className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-[#05030f]"
                   title="Online now"
                 />
               )}
@@ -1336,7 +1340,7 @@ export default function ChatDrawer({
 
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h3 className="font-bold text-sm text-gray-900 truncate">
+                <h3 className="font-bold text-sm text-white truncate">
                   {isGroup ? (groupTitle || 'Group Chat') : partner.displayName}
                 </h3>
                 {partnerPublicKey && !isGroup && (
@@ -1374,15 +1378,15 @@ export default function ChatDrawer({
             </div>
           </div>
 
-          <div className="flex-shrink-0 flex items-center gap-0.5 rounded-full bg-white border border-gray-200 shadow-sm px-1.5 py-1">
+          <div className="flex-shrink-0 flex items-center gap-0.5 rounded-full bg-[#141028]/90 border border-white/10 shadow-sm px-1.5 py-1">
             {/* Group Members / Settings Modal Button */}
             {isGroup && (
               <button
                 onClick={() => setShowGroupInfo((prev) => !prev)}
                 className={`p-2 rounded-xl transition-colors ${
                   showGroupInfo
-                    ? 'text-purple-600 bg-purple-50'
-                    : 'text-gray-600 hover:text-purple-600 hover:bg-gray-100'
+                    ? 'text-violet-300 bg-violet-500/20'
+                    : 'text-white/75 hover:text-white hover:bg-white/10'
                 }`}
                 aria-label="Group details & members"
                 title="Group Members & Admin Settings"
@@ -1830,8 +1834,8 @@ export default function ChatDrawer({
                             ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-br-xs shadow-md border border-orange-400/40'
                             : 'bg-brand-600 text-white rounded-br-xs shadow-xs'
                           : msg.is_disappearing
-                          ? 'bg-amber-50/90 text-amber-950 border border-amber-300/80 rounded-bl-xs shadow-xs'
-                          : 'bg-white text-gray-900 border border-gray-200/80 rounded-bl-xs shadow-xs'
+                          ? 'bg-amber-950/60 text-amber-100 border border-amber-500/40 rounded-bl-xs shadow-xs'
+                          : 'bg-white/[0.08] text-white border border-white/10 rounded-bl-xs shadow-xs'
                       } ${isTemp ? 'opacity-70' : ''}`}
                     >
                       {/* Pinned Message Badge Indicator */}
@@ -2213,7 +2217,7 @@ export default function ChatDrawer({
             />
 
             {/* Floating pill: voice modifier + text + attachments */}
-            <div className="flex-1 flex items-end gap-1 min-w-0 rounded-3xl bg-white/95 backdrop-blur-md border border-gray-200 shadow-md pl-1.5 pr-1.5 py-1">
+            <div className="flex-1 flex items-end gap-1 min-w-0 rounded-3xl bg-[#141028]/90 backdrop-blur-md border border-white/10 shadow-md pl-1.5 pr-1.5 py-1">
             {/* Voice Modifier Filter Selector */}
             <div className="relative">
               <button
@@ -2221,8 +2225,8 @@ export default function ChatDrawer({
                 onClick={() => setShowVoiceFilterPicker((prev) => !prev)}
                 className={`w-9 h-9 rounded-full transition-all flex items-center justify-center ${
                   selectedVoiceFilter !== 'none'
-                    ? 'bg-purple-100 text-purple-700 ring-2 ring-purple-400/50'
-                    : 'bg-gray-100 text-gray-500 hover:text-purple-600 hover:bg-purple-50'
+                    ? 'bg-violet-600/30 text-violet-200 ring-2 ring-violet-400/50'
+                    : 'bg-white/10 text-white/70 hover:text-white hover:bg-white/15'
                 }`}
                 title={`Anonymous Voice Modifier: ${
                   VOICE_FILTERS.find((f) => f.id === selectedVoiceFilter)?.name || 'Original'
@@ -2283,14 +2287,14 @@ export default function ChatDrawer({
                 }
               }}
               disabled={sending}
-              className="flex-1 min-w-0 bg-transparent text-sm text-gray-900 placeholder-gray-400 px-2 py-2 focus:outline-hidden resize-none max-h-28 overflow-y-auto leading-relaxed"
+              className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder-white/45 px-2 py-2 focus:outline-hidden resize-none max-h-28 overflow-y-auto leading-relaxed"
               autoFocus
             />
 
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-brand-600 hover:bg-brand-50 transition-colors"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-white/65 hover:text-white hover:bg-white/10 transition-colors"
               title="Attach Image"
             >
               <ImageIcon size={19} />
@@ -2298,7 +2302,7 @@ export default function ChatDrawer({
             <button
               type="button"
               onClick={() => videoInputRef.current?.click()}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-brand-600 hover:bg-brand-50 transition-colors"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-white/65 hover:text-white hover:bg-white/10 transition-colors"
               title="Attach Video"
             >
               <Film size={19} />

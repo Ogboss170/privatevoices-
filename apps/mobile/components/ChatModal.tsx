@@ -75,6 +75,13 @@ interface ChatModalProps {
   onClose: () => void
 }
 
+const COSMOS_BG = '#05030f'
+const COSMOS_SURFACE = 'rgba(20, 16, 40, 0.88)'
+const COSMOS_BUBBLE = 'rgba(255, 255, 255, 0.08)'
+const COSMOS_BORDER = 'rgba(255, 255, 255, 0.12)'
+const COSMOS_TEXT = '#ffffff'
+const COSMOS_MUTED = 'rgba(255, 255, 255, 0.6)'
+
 export function ChatModal({
   visible,
   conversationId,
@@ -1051,39 +1058,43 @@ export function ChatModal({
       statusBarTranslucent={true}
       onRequestClose={onClose}
     >
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: themeColors.background }]} edges={['top', 'bottom']}>
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: COSMOS_BG }]} edges={['top', 'bottom']}>
         <KeyboardAvoidingView
-          style={[styles.keyboardContainer, { backgroundColor: themeColors.background }]}
+          style={[styles.keyboardContainer, { backgroundColor: COSMOS_BG }]}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 10 : 0}
         >
+          {/* Ambient cosmos glows */}
+          <View pointerEvents="none" style={{ position: 'absolute', top: -100, right: -140, width: 320, height: 320, borderRadius: 160, backgroundColor: 'rgba(91, 33, 182, 0.2)' }} />
+          <View pointerEvents="none" style={{ position: 'absolute', bottom: 40, left: -160, width: 320, height: 320, borderRadius: 160, backgroundColor: 'rgba(91, 33, 182, 0.16)' }} />
+
           {/* Header */}
-          <View style={[ui.headerWrap, { backgroundColor: isDark ? '#120d1f' : '#f5f0ff' }]}>
+          <View style={[ui.headerWrap, { backgroundColor: 'transparent' }]}>
             <TouchableOpacity
               onPress={onClose}
-              style={[ui.headerCircle, { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder }]}
+              style={[ui.headerCircle, { backgroundColor: COSMOS_SURFACE, borderColor: COSMOS_BORDER }]}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <ArrowLeft size={22} color={themeColors.text} />
+              <ArrowLeft size={22} color={COSMOS_TEXT} />
             </TouchableOpacity>
 
-            <View style={[ui.headerPill, { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder }]}>
+            <View style={[ui.headerPill, { backgroundColor: COSMOS_SURFACE, borderColor: COSMOS_BORDER }]}>
               <View style={styles.avatarWrapper}>
-                <View style={[styles.avatarCircle, { backgroundColor: isDark ? '#27272a' : colors.brandLight }]}>
+                <View style={[styles.avatarCircle, { backgroundColor: 'rgba(124, 58, 237, 0.28)' }]}>
                   {partnerAvatar ? (
                     <Image source={{ uri: partnerAvatar }} style={styles.avatarImg} />
                   ) : (
-                    <Text style={styles.avatarLetter}>{partnerName.charAt(0).toUpperCase()}</Text>
+                    <Text style={[styles.avatarLetter, { color: COSMOS_TEXT }]}>{partnerName.charAt(0).toUpperCase()}</Text>
                   )}
                 </View>
-                {isPartnerOnline && <View style={styles.onlineBadge} />}
+                {isPartnerOnline && <View style={[styles.onlineBadge, { borderColor: COSMOS_BG }]} />}
               </View>
 
               <View style={styles.headerInfo}>
-                <Text style={[styles.headerName, { color: themeColors.text }]} numberOfLines={1}>
+                <Text style={[styles.headerName, { color: COSMOS_TEXT }]} numberOfLines={1}>
                   {partnerName}
                 </Text>
-                <Text style={[styles.headerUsername, { color: themeColors.textSecondary }]} numberOfLines={1}>
+                <Text style={[styles.headerUsername, { color: COSMOS_MUTED }]} numberOfLines={1}>
                   {isPartnerTyping ? (
                     <Text style={styles.typingStatusText}>typing...</Text>
                   ) : isPartnerOnline ? (
@@ -1095,33 +1106,33 @@ export function ChatModal({
               </View>
             </View>
 
-            <View style={[ui.headerActionsPill, { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder }]}>
+            <View style={[ui.headerActionsPill, { backgroundColor: COSMOS_SURFACE, borderColor: COSMOS_BORDER }]}>
               <TouchableOpacity
                 onPress={() => handleStartCall('audio')}
                 style={ui.headerAction}
                 hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               >
-                <Phone size={19} color={themeColors.text} />
+                <Phone size={19} color={COSMOS_TEXT} />
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => handleStartCall('video')}
                 style={ui.headerAction}
                 hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               >
-                <Video size={20} color={themeColors.text} />
+                <Video size={20} color={COSMOS_TEXT} />
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => setShowMoreMenu((prev) => !prev)}
-                style={[ui.headerAction, showMoreMenu && { backgroundColor: colors.brandLight }]}
+                style={[ui.headerAction, showMoreMenu && { backgroundColor: 'rgba(124, 58, 237, 0.25)' }]}
                 hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               >
-                <MoreVertical size={20} color={showMoreMenu ? colors.brand : themeColors.text} />
+                <MoreVertical size={20} color={showMoreMenu ? '#a78bfa' : COSMOS_TEXT} />
               </TouchableOpacity>
             </View>
           </View>
 
           {showMoreMenu && (
-            <View style={[ui.moreMenu, { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder }]}>
+            <View style={[ui.moreMenu, { backgroundColor: '#100c22', borderColor: COSMOS_BORDER }]}>
               <TouchableOpacity
                 style={ui.moreItem}
                 onPress={() => {
@@ -1129,8 +1140,8 @@ export function ChatModal({
                   setIsSearching((prev) => !prev)
                 }}
               >
-                <Search size={18} color={themeColors.textSecondary} />
-                <Text style={[ui.moreItemText, { color: themeColors.text }]}>Search in chat</Text>
+                <Search size={18} color={COSMOS_MUTED} />
+                <Text style={[ui.moreItemText, { color: COSMOS_TEXT }]}>Search in chat</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={ui.moreItem}
@@ -1139,8 +1150,8 @@ export function ChatModal({
                   handleToggleVanishMode()
                 }}
               >
-                <Flame size={18} color={isVanishMode ? '#f97316' : themeColors.textSecondary} />
-                <Text style={[ui.moreItemText, { color: themeColors.text }]}>
+                <Flame size={18} color={isVanishMode ? '#f97316' : COSMOS_MUTED} />
+                <Text style={[ui.moreItemText, { color: COSMOS_TEXT }]}>
                   {isVanishMode ? 'Turn off vanish mode' : 'Turn on vanish mode'}
                 </Text>
               </TouchableOpacity>
@@ -1151,8 +1162,8 @@ export function ChatModal({
                   handleToggleCallHistory()
                 }}
               >
-                <History size={18} color={themeColors.textSecondary} />
-                <Text style={[ui.moreItemText, { color: themeColors.text }]}>Call history</Text>
+                <History size={18} color={COSMOS_MUTED} />
+                <Text style={[ui.moreItemText, { color: COSMOS_TEXT }]}>Call history</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -1338,7 +1349,7 @@ export function ChatModal({
                                 : styles.bubbleMe
                               : item.is_disappearing
                               ? styles.bubbleThemDisappearing
-                              : [styles.bubbleThem, { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder }],
+                              : [styles.bubbleThem, { backgroundColor: COSMOS_BUBBLE, borderColor: COSMOS_BORDER }],
                             isTemp && styles.bubblePending,
                             hasImage && styles.bubbleWithImage,
                             hasAudio && styles.bubbleWithAudio,
@@ -1608,11 +1619,11 @@ export function ChatModal({
             </View>
           ) : (
             <View style={ui.composerRow}>
-              <View style={[ui.pill, { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder }]}>
+              <View style={[ui.pill, { backgroundColor: COSMOS_SURFACE, borderColor: COSMOS_BORDER }]}>
                 <TextInput
-                  style={[ui.pillInput, { color: themeColors.text }]}
+                  style={[ui.pillInput, { color: COSMOS_TEXT }]}
                   placeholder={selectedImage ? 'Add a caption...' : 'Message'}
-                  placeholderTextColor={themeColors.textSecondary}
+                  placeholderTextColor={COSMOS_MUTED}
                   value={text}
                   onChangeText={handleTextChange}
                   multiline
@@ -1621,7 +1632,7 @@ export function ChatModal({
                   maxLength={1000}
                 />
                 <TouchableOpacity style={ui.pillIcon} onPress={handlePickImage} activeOpacity={0.7}>
-                  <ImageIcon size={21} color={themeColors.textSecondary} />
+                  <ImageIcon size={21} color={COSMOS_MUTED} />
                 </TouchableOpacity>
               </View>
 
@@ -2097,7 +2108,7 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
   messageTextThem: {
-    color: colors.gray900,
+    color: '#ffffff',
   },
   metaRow: {
     flexDirection: 'row',
