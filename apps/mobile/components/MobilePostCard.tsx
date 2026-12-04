@@ -43,6 +43,7 @@ import { getOptimizedImageUrl } from '@private-voices/shared'
 import { FormattedText } from './FormattedText'
 import { MentionSuggestions } from './MentionSuggestions'
 import { MobileInteractivePoll } from './MobileInteractivePoll'
+import { MobileInlineVideo } from './MobileInlineVideo'
 import { PostInsightsModal } from './PostInsightsModal'
 import { UserBadgesRow, CommunityRoleBadge } from './PlatformBadge'
 import { MobileGuestAuthBottomSheet } from './MobileGuestAuthBottomSheet'
@@ -1033,6 +1034,22 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
         </SafeAreaView>
       </Modal>
 
+      {/* Inline Feed Video (auto-plays muted, tap for full-screen Reels viewer) */}
+      {post.videoUrl && (
+        <MobileInlineVideo
+          post={post}
+          currentUserId={currentUserId}
+          onPostUpdate={(_, patch) => {
+            if (typeof patch.isLikedByMe === 'boolean') setIsLiked(patch.isLikedByMe)
+            if (typeof patch.likeCount === 'number') setLikeCount(patch.likeCount)
+            if (typeof patch.isRepostedByMe === 'boolean') setIsReposted(patch.isRepostedByMe)
+            if (typeof patch.repostCount === 'number') setRepostCount(patch.repostCount)
+            if (typeof patch.isSavedByMe === 'boolean') setIsSaved(patch.isSavedByMe)
+            if (typeof patch.commentCount === 'number') setCommentCount(patch.commentCount)
+          }}
+        />
+      )}
+
       {/* Location Badge below media */}
       {post.locationName && (
         <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 6 }}>
@@ -1102,8 +1119,8 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
           </Text>
         </TouchableOpacity>
 
-        {/* 4. Views: Author can tap to view Analytics & Insights; Public cannot tap (display-only) */}
-        {isOwner ? (
+        {/* 4. Views: Only appear for the post author (Analytics & Insights) */}
+        {isOwner && (
           <TouchableOpacity
             style={styles.actionBtn}
             onPress={() => setShowInsightsModal(true)}
@@ -1116,16 +1133,6 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
               {viewCount}
             </Text>
           </TouchableOpacity>
-        ) : (
-          <View
-            style={styles.actionBtn}
-            accessibilityLabel={`Views. ${viewCount} views`}
-          >
-            <BarChart2 size={18} color={colors.gray500} />
-            <Text style={styles.actionText}>
-              {viewCount}
-            </Text>
-          </View>
         )}
 
         {/* 5. Bookmark */}

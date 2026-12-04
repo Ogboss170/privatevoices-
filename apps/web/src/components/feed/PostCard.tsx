@@ -13,6 +13,7 @@ import PostInsightsModal from './PostInsightsModal'
 import { UserBadgesRow, CommunityRoleBadge } from '../common/PlatformBadge'
 import VoiceWaveformPlayer from '../common/VoiceWaveformPlayer'
 import GuestAuthModal from '../auth/GuestAuthModal'
+import InlineFeedVideo from './InlineFeedVideo'
 
 interface PostCardProps {
   post: Post
@@ -1056,20 +1057,20 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
         </div>
       )}
 
-      {/* Video Attachment Preview */}
+      {/* Inline Feed Video (auto-plays muted, tap for full-screen Reels viewer) */}
       {post.videoUrl && (
-        <div className="mx-3.5 my-2.5 relative rounded-2xl overflow-hidden bg-black max-h-[360px] border border-gray-200 dark:border-slate-800">
-          <video
-            src={post.videoUrl}
-            controls
-            playsInline
-            className="w-full max-h-[360px] object-contain"
-          />
-          <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-xs text-[10px] text-white flex items-center gap-1 font-semibold pointer-events-none">
-            <Film size={12} className="text-purple-400" />
-            <span>Video Attachment</span>
-          </div>
-        </div>
+        <InlineFeedVideo
+          post={post}
+          currentUserId={currentUserId}
+          onPostUpdate={(_, patch) => {
+            if (typeof patch.isLikedByMe === 'boolean') setIsLiked(patch.isLikedByMe)
+            if (typeof patch.likeCount === 'number') setLikeCount(patch.likeCount)
+            if (typeof patch.isRepostedByMe === 'boolean') setIsReposted(patch.isRepostedByMe)
+            if (typeof patch.repostCount === 'number') setRepostCount(patch.repostCount)
+            if (typeof patch.isSavedByMe === 'boolean') setIsSaved(patch.isSavedByMe)
+            if (typeof patch.commentCount === 'number') setCommentCount(patch.commentCount)
+          }}
+        />
       )}
 
       {/* Supporting Images Grid & Lightbox */}
