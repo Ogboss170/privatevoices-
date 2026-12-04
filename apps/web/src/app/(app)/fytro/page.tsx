@@ -613,7 +613,7 @@ export default function FytroPage(): React.JSX.Element {
         body: JSON.stringify({
           sessionId: activeSid,
           role: 'user',
-          content: text,
+          content: displayContent,
         }),
       }).catch(console.error)
     }

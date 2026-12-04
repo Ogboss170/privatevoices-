@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { getAuthenticatedUser } from '@/lib/supabase/requestAuth'
 
 interface PushPayload {
   to: string | string[]
@@ -15,6 +16,11 @@ interface PushPayload {
  */
 export async function POST(req: NextRequest) {
   try {
+    const caller = await getAuthenticatedUser(req)
+    if (!caller) {
+      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 })
+    }
+
     const { userId, title, body, data } = await req.json()
 
     if (!userId || !title || !body) {

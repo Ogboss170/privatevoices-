@@ -1,6 +1,5 @@
 import { supabase } from '../lib/supabase'
 import type { FytroMode, FytroMemory } from '@private-voices/shared'
-import { FYTRO_SYSTEM_PROMPT, FYTRO_MODE_INSTRUCTIONS, FYTRO_SPEED_INSTRUCTIONS } from '@private-voices/shared'
 
 export interface FytroMobileSession {
   id: string
@@ -20,7 +19,16 @@ export interface FytroMobileMessage {
 }
 
 const WEB_API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000'
-const DIRECT_GROQ_KEY = process.env.EXPO_PUBLIC_GROQ_API_KEY || ''
+
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  try {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (session?.access_token) {
+      return { Authorization: `Bearer ${session.access_token}` }
+    }
+  } catch {}
+  return {}
+}
 
 export class FytroService {
   // ── 1. Fetch user memories from Supabase ──
@@ -209,8 +217,10 @@ export class FytroService {
     const form = new FormData()
     form.append('file', { uri, name: `fytro-voice.${ext}`, type: mime } as any)
 
+    const authHeaders = await getAuthHeaders()
     const res = await fetch(`${WEB_API_URL}/api/fytro/transcribe`, {
       method: 'POST',
+      headers: authHeaders,
       body: form,
     })
     if (!res.ok) {
@@ -231,11 +241,12 @@ export class FytroService {
     memories: FytroMemory[]
     speed?: 'fast' | 'thinking'
   }): Promise<string> {
-    // 1. Try hitting the web app API endpoint first (with Groq LPUs)
+    // 1. Hit the web app API endpoint (Groq LPUs stay server-side)
     try {
+      const authHeaders = await getAuthHeaders()
       const res = await fetch(`${WEB_API_URL}/api/fytro/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({
           messages,
           mode,
@@ -250,61 +261,6 @@ export class FytroService {
       }
     } catch (e) {
       console.warn('Could not connect to Web Fytro endpoint:', e)
-    }
-
-    // 2. Direct mobile Groq API call if web server is unreachable or native network
-    if (DIRECT_GROQ_KEY) {
-      try {
-        let memoryContextPrompt = ''
-        if (memories && memories.length > 0) {
-          memoryContextPrompt =
-            '\n\n[USER-GOVERNED MEMORY VAULT]\n' +
-            memories.map((m) => `• [${m.category}]: ${m.memoryText}`).join('\n')
-        }
-
-        const activeModeGuidance = FYTRO_MODE_INSTRUCTIONS[mode] || FYTRO_MODE_INSTRUCTIONS.sanctuary
-        const systemPrompt = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${FYTRO_SPEED_INSTRUCTIONS[speed] || ''}${memoryContextPrompt}`
-
-        const groqMessages = [
-          { role: 'system', content: systemPrompt },
-          ...messages.map((m) => ({ role: m.role, content: m.content })),
-        ]
-
-        // Fast: qwen first for quick answers. Thinking: reasoning model first.
-        const fallbackModels =
-          speed === 'thinking'
-            ? ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']
-            : ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
-        for (const groqModel of fallbackModels) {
-          try {
-            const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${DIRECT_GROQ_KEY}`,
-              },
-              body: JSON.stringify({
-                model: groqModel,
-                messages: groqMessages,
-                temperature: mode === 'creative' ? 0.7 : 0.2,
-                max_tokens: 1500,
-              }),
-            })
-
-            if (groqRes.ok) {
-              const groqData = await groqRes.json()
-              const answer = groqData.choices?.[0]?.message?.content
-              if (answer && answer.trim().length > 0) {
-                return answer.trim()
-              }
-            }
-          } catch (modelErr) {
-            console.warn(`Direct mobile Groq query failed with model ${groqModel}:`, modelErr)
-          }
-        }
-      } catch (err) {
-        console.warn('Direct mobile Groq query failed:', err)
-      }
     }
 
     // Local deterministic Socratic fallback for mobile offline support

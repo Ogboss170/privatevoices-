@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getAuthenticatedUser } from '@/lib/supabase/requestAuth'
 
 export const runtime = 'nodejs'
 
-const GROQ_KEY = process.env.GROQ_API_KEY || process.env.EXPO_PUBLIC_GROQ_API_KEY || ''
+const GROQ_KEY = process.env.GROQ_API_KEY || ''
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024 // 10MB cap per clip
 
 /**
@@ -13,6 +14,11 @@ const MAX_AUDIO_BYTES = 10 * 1024 * 1024 // 10MB cap per clip
  */
 export async function POST(req: NextRequest) {
   try {
+    const user = await getAuthenticatedUser(req)
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     if (!GROQ_KEY) {
       return NextResponse.json({ error: 'Voice transcription is not configured.' }, { status: 503 })
     }

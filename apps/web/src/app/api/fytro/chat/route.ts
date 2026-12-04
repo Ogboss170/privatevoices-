@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import https from 'node:https'
+import { getAuthenticatedUser } from '@/lib/supabase/requestAuth'
 import {
   FYTRO_SYSTEM_PROMPT,
   FYTRO_MODE_INSTRUCTIONS,
@@ -93,6 +94,11 @@ function streamGroqHttps(apiKey: string, payload: any): Promise<import('node:htt
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await getAuthenticatedUser(req)
+    if (!user) {
+      return new Response('Unauthorized', { status: 401 })
+    }
+
     const body = await req.json()
     const {
       messages = [],
