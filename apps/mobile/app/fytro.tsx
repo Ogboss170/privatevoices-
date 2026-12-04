@@ -14,40 +14,41 @@ import {
   ScrollView,
   Keyboard,
   Image,
+  Pressable,
 } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useRouter, useSegments, Stack } from 'expo-router'
+import { useRouter, useSegments, Stack, useFocusEffect } from 'expo-router'
+import Svg, { Path, Rect } from 'react-native-svg'
+import { Audio } from 'expo-av'
+import * as ImagePicker from 'expo-image-picker'
 import {
   ChevronLeft,
-  Sparkles,
-  Send,
-  Flame,
-  Lock,
-  Brain,
+  ChevronDown,
   History,
-  X,
+  Settings,
   Plus,
-  Trash2,
+  ArrowUp,
+  X,
   Check,
-  MessageSquare,
-  Mic,
+  Trash2,
+  Brain,
   Volume2,
-  VolumeX,
-  Feather,
-  Scale,
-  Shield,
-  Compass,
-  EyeOff,
+  Flame,
+  MessageSquare,
+  Camera,
+  Image as ImageIcon,
+  Square,
 } from 'lucide-react-native'
-import { useTheme } from '../context/ThemeContext'
 import { FytroService, FytroMobileSession } from '../lib/fytroService'
+import { setFytroChatActive } from '../lib/fytroUiStore'
 import type {
   FytroMode,
   FytroMemory,
   FytroReaction,
   FytroVoiceId,
+  FytroSpeed,
 } from '@private-voices/shared'
-import { FYTRO_VOICE_OPTIONS } from '@private-voices/shared'
+import { FYTRO_VOICE_OPTIONS, FYTRO_SPEED_OPTIONS } from '@private-voices/shared'
 import { MobileFytroActionBar } from '../components/MobileFytroActionBar'
 
 interface Message {
@@ -55,38 +56,71 @@ interface Message {
   role: 'user' | 'assistant'
   content: string
   timestamp: string
+  imageUrl?: string
 }
 
-const FYTRO_PROMPTS = [
-  {
-    icon: 'feather',
-    badge: 'Sanctuary',
-    title: 'Untangle raw feelings',
-    desc: 'Speak honestly without judgment or pressure.',
-    starter: "I've been carrying something heavy today and need a safe place to untangle what I really feel...",
-  },
-  {
-    icon: 'shield',
-    badge: 'Anonymity Shield',
-    title: 'Audit draft for leaks',
-    desc: 'Ensure no names, locations, or markers leak.',
-    starter: 'Review this draft confession to verify that no identifying details, timestamps, or locations could expose who I am: ',
-  },
-  {
-    icon: 'scale',
-    badge: 'Challenger',
-    title: 'Stress-test my viewpoint',
-    desc: 'Steel-man opposing counter-arguments.',
-    starter: "Here is a perspective I hold strongly. Give me the strongest, good-faith counter-arguments against it: ",
-  },
-  {
-    icon: 'compass',
-    badge: 'Life Dilemma',
-    title: 'Explore difficult choices',
-    desc: 'Unbiased Socratic clarity on tough decisions.',
-    starter: "I have a difficult personal dilemma with conflicting values. Help me analyze the tradeoffs clearly: ",
-  },
+type ModeChoice = FytroMode | 'incognito'
+
+const MODE_MENU: Array<{ id: ModeChoice; label: string; desc: string }> = [
+  { id: 'sanctuary', label: 'Sanctuary', desc: 'Warm, thoughtful and accurate' },
+  { id: 'challenger', label: 'Challenger', desc: 'Stress-test ideas and assumptions' },
+  { id: 'creative', label: 'Creative', desc: 'Brainstorm and write vividly' },
+  { id: 'incognito', label: 'Masked Incognito', desc: 'Anonymity Shield, nothing saved' },
 ]
+
+// Palette
+const BG = '#05030f'
+const TEXT = '#ffffff'
+const MUTED = 'rgba(255,255,255,0.6)'
+const VIOLET = '#8b7cf6'
+const SURFACE = 'rgba(255,255,255,0.06)'
+const BORDER = 'rgba(255,255,255,0.12)'
+
+// ─── Custom icons (match reference) ───────────────────────────────────────
+function TempChatIcon({ size = 26, color = TEXT }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 3a9 9 0 0 1 7.8 13.5L21 21l-4.6-1.2A9 9 0 1 1 12 3z"
+        stroke={color}
+        strokeWidth={1.6}
+        strokeDasharray="2.6 2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  )
+}
+
+function NewChatIcon({ size = 22, color = TEXT }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8l-3.8 1 1-3.8z" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  )
+}
+
+function WaveIcon({ size = 20, color = '#0b0820' }: { size?: number; color?: string }) {
+  const bars = [
+    { x: 3, h: 6 },
+    { x: 7, h: 12 },
+    { x: 11, h: 18 },
+    { x: 15, h: 12 },
+    { x: 19, h: 6 },
+  ]
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {bars.map((b) => (
+        <Rect key={b.x} x={b.x - 1} y={12 - b.h / 2} width={2} height={b.h} rx={1} fill={color} />
+      ))}
+    </Svg>
+  )
+}
+
+function cleanContent(text: string) {
+  return text.replace(/^#{1,6}\s+/gm, '').replace(/\n{3,}/g, '\n\n').trim()
+}
 
 export default function FytroScreen() {
   const router = useRouter()
@@ -95,1138 +129,879 @@ export default function FytroScreen() {
   const inTabs = segments[0] === '(tabs)'
   const [keyboardVisible, setKeyboardVisible] = useState(false)
 
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide'
-    const subShow = Keyboard.addListener(showEvent, () => setKeyboardVisible(true))
-    const subHide = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false))
-    return () => {
-      subShow.remove()
-      subHide.remove()
-    }
-  }, [])
-
-  const { colors: themeColors, isDark } = useTheme()
-
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
   const [activeMode, setActiveMode] = useState<FytroMode>('sanctuary')
+  const [isIncognito, setIsIncognito] = useState(false)
+  const [speed, setSpeed] = useState<FytroSpeed>('fast')
   const [thinking, setThinking] = useState(false)
+  const [selectedImage, setSelectedImage] = useState<string | null>(null)
   const flatListRef = useRef<FlatList>(null)
 
-  // Memory Vault Modal State
+  // Sheets
+  const [showModeMenu, setShowModeMenu] = useState(false)
+  const [showSpeedMenu, setShowSpeedMenu] = useState(false)
+  const [showAttachMenu, setShowAttachMenu] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
   const [showVaultModal, setShowVaultModal] = useState(false)
+  const [showSessionsModal, setShowSessionsModal] = useState(false)
+  const [showVoiceModal, setShowVoiceModal] = useState(false)
+
+  // Data
   const [memories, setMemories] = useState<FytroMemory[]>([])
   const [newMemoryText, setNewMemoryText] = useState('')
-  const [newMemoryCategory, setNewMemoryCategory] = useState<string>('perspective')
-  const [loadingMemories, setLoadingMemories] = useState(false)
-
-  // Sessions History Modal State
-  const [showSessionsModal, setShowSessionsModal] = useState(false)
   const [sessions, setSessions] = useState<FytroMobileSession[]>([])
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
   const [feedbackMap, setFeedbackMap] = useState<Record<string, FytroReaction>>({})
   const [isTemporaryChat, setIsTemporaryChat] = useState(false)
-
-  // Multi-Voice Selector State
-  const [showVoiceModal, setShowVoiceModal] = useState(false)
   const [selectedVoice, setSelectedVoice] = useState<FytroVoiceId>('serene')
   const [isSpeaking, setIsSpeaking] = useState(false)
 
+  // Voice recording
+  const recordingRef = useRef<Audio.Recording | null>(null)
+  const [isRecording, setIsRecording] = useState(false)
+  const [transcribing, setTranscribing] = useState(false)
+
+  const chatActive = messages.length > 0
+  const ephemeral = isTemporaryChat || isIncognito
+
   useEffect(() => {
-    loadData()
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide'
+    const a = Keyboard.addListener(showEvent, () => setKeyboardVisible(true))
+    const b = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false))
+    return () => {
+      a.remove()
+      b.remove()
+    }
   }, [])
 
-  const loadData = async () => {
-    const [fetchedMemories, fetchedSessions] = await Promise.all([
-      FytroService.getMemories(),
-      FytroService.getSessions(),
-    ])
-    setMemories(fetchedMemories)
-    setSessions(fetchedSessions)
-  }
+  // Sync dock visibility (only while this screen is focused)
+  useFocusEffect(
+    React.useCallback(() => {
+      setFytroChatActive(chatActive)
+      return () => setFytroChatActive(false)
+    }, [chatActive])
+  )
 
   useEffect(() => {
-    flatListRef.current?.scrollToEnd({ animated: true })
-  }, [messages])
+    ;(async () => {
+      const [m, s] = await Promise.all([FytroService.getMemories(), FytroService.getSessions()])
+      setMemories(m)
+      setSessions(s)
+    })()
+  }, [])
 
-  // Switch or open a session
+  useEffect(() => {
+    if (chatActive) setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50)
+  }, [messages, thinking])
+
+  // ── Session handlers ──
+  const resetConversation = () => {
+    setMessages([])
+    setCurrentSessionId(null)
+    setFeedbackMap({})
+    setSelectedImage(null)
+    setInput('')
+  }
+
+  const handleNewChat = () => {
+    resetConversation()
+    setShowSessionsModal(false)
+  }
+
   const handleSelectSession = async (session: FytroMobileSession) => {
     setIsTemporaryChat(false)
+    setIsIncognito(false)
     setCurrentSessionId(session.id)
     setActiveMode(session.mode)
     setShowSessionsModal(false)
-
-    const sessionMsgs = await FytroService.getMessages(session.id)
-    if (sessionMsgs.length > 0) {
-      setMessages(
-        sessionMsgs.map((m) => ({
-          id: m.id,
-          role: m.role,
-          content: m.content,
-          timestamp: m.timestamp,
-        }))
-      )
-    } else {
-      setMessages([])
-    }
-
-    // Load feedback reactions for this session
-    FytroService.getFeedbackForSession(session.id).then((map) => {
-      setFeedbackMap(map as Record<string, FytroReaction>)
-    }).catch(console.warn)
+    const msgs = await FytroService.getMessages(session.id)
+    setMessages(msgs.map((m) => ({ id: m.id, role: m.role, content: m.content, timestamp: m.timestamp })))
+    FytroService.getFeedbackForSession(session.id)
+      .then((map) => setFeedbackMap(map as Record<string, FytroReaction>))
+      .catch(console.warn)
   }
 
-  const handleCreateNewSession = async () => {
-    setIsTemporaryChat(false)
-    const newSession = await FytroService.createSession('New Exploration', activeMode)
-    if (newSession) {
-      setSessions((prev) => [newSession, ...prev])
-      setCurrentSessionId(newSession.id)
-      setMessages([])
-      setShowSessionsModal(false)
-    }
-  }
-
-  const toggleTemporaryChat = (forceState?: boolean) => {
-    const next = typeof forceState === 'boolean' ? forceState : !isTemporaryChat
+  const toggleTemporaryChat = () => {
+    const next = !isTemporaryChat
     setIsTemporaryChat(next)
-    setCurrentSessionId(null)
-    setMessages([])
-    setFeedbackMap({})
-    setShowSessionsModal(false)
-    setShowVaultModal(false)
+    if (!next) setIsIncognito(false)
+    resetConversation()
   }
 
-  const handleDeleteSession = async (id: string) => {
-    Alert.alert('Delete Session', 'Are you sure you want to delete this chat exploration?', [
+  const handleDeleteSession = (id: string) => {
+    Alert.alert('Delete conversation', 'Delete this conversation permanently?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
           await FytroService.deleteSession(id)
-          setSessions((prev) => prev.filter((s) => s.id !== id))
-          if (currentSessionId === id) {
-            setCurrentSessionId(null)
-          }
+          setSessions((p) => p.filter((s) => s.id !== id))
+          if (currentSessionId === id) resetConversation()
         },
       },
     ])
   }
 
-  // Memory Vault Handlers
+  const handleSelectMode = (choice: ModeChoice) => {
+    setShowModeMenu(false)
+    if (choice === 'incognito') {
+      setActiveMode('shield')
+      setIsIncognito(true)
+      setIsTemporaryChat(true)
+      resetConversation()
+      return
+    }
+    if (isIncognito) {
+      setIsIncognito(false)
+      setIsTemporaryChat(false)
+      resetConversation()
+    }
+    setActiveMode(choice)
+  }
+
+  // ── Memory handlers ──
   const handleAddMemory = async () => {
     if (!newMemoryText.trim()) return
-    const mem = await FytroService.addMemory(newMemoryCategory, newMemoryText.trim())
+    const mem = await FytroService.addMemory('perspective', newMemoryText.trim())
     if (mem) {
-      setMemories((prev) => [mem, ...prev])
+      setMemories((p) => [mem, ...p])
       setNewMemoryText('')
     }
   }
-
   const handleDeleteMemory = async (id: string) => {
     await FytroService.deleteMemory(id)
-    setMemories((prev) => prev.filter((m) => m.id !== id))
+    setMemories((p) => p.filter((m) => m.id !== id))
   }
-
   const handleBurnAllMemories = () => {
-    Alert.alert(
-      'Burn Memory Vault',
-      'This will erase all persistent memories Fytro has retained about your perspectives.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Burn All',
-          style: 'destructive',
-          onPress: async () => {
-            await FytroService.burnAllMemories()
-            setMemories([])
-          },
+    Alert.alert('Burn Memory Vault', 'Erase everything Fytro remembers about you?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Burn All',
+        style: 'destructive',
+        onPress: async () => {
+          await FytroService.burnAllMemories()
+          setMemories([])
         },
-      ]
-    )
+      },
+    ])
   }
 
-  const handleSend = async (textToSend?: string) => {
-    const text = textToSend || input.trim()
-    if (!text || thinking) return
+  // ── Attachments ──
+  const pickImage = async (source: 'library' | 'camera') => {
+    setShowAttachMenu(false)
+    try {
+      const perm =
+        source === 'camera'
+          ? await ImagePicker.requestCameraPermissionsAsync()
+          : await ImagePicker.requestMediaLibraryPermissionsAsync()
+      if (!perm.granted) {
+        Alert.alert('Permission needed', 'Please allow access to attach images.')
+        return
+      }
+      const opts: ImagePicker.ImagePickerOptions = {
+        mediaTypes: ['images'],
+        quality: 0.6,
+        base64: true,
+        allowsEditing: false,
+      }
+      const res =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync(opts)
+          : await ImagePicker.launchImageLibraryAsync(opts)
+      if (res.canceled || !res.assets?.[0]) return
+      const asset = res.assets[0]
+      if (asset.base64) {
+        const mime = asset.mimeType || 'image/jpeg'
+        setSelectedImage(`data:${mime};base64,${asset.base64}`)
+      } else {
+        setSelectedImage(asset.uri)
+      }
+    } catch (e) {
+      console.warn('Image pick failed', e)
+    }
+  }
 
-    // Auto-create session only when NOT in Temporary Chat mode
-    let activeSid = isTemporaryChat ? null : currentSessionId
-    if (!isTemporaryChat && !activeSid) {
-      const titleSnippet = text.length > 25 ? text.slice(0, 25) + '...' : text
-      const newS = await FytroService.createSession(titleSnippet, activeMode)
-      if (newS) {
-        activeSid = newS.id
-        setCurrentSessionId(activeSid)
-        setSessions((prev) => [newS, ...prev])
+  // ── Voice ──
+  const startRecording = async () => {
+    try {
+      const perm = await Audio.requestPermissionsAsync()
+      if (!perm.granted) {
+        Alert.alert('Microphone needed', 'Allow microphone access to talk to Fytro.')
+        return
+      }
+      await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true })
+      const { recording } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY)
+      recordingRef.current = recording
+      setIsRecording(true)
+    } catch (e) {
+      console.warn('Recording failed', e)
+      Alert.alert('Voice unavailable', 'Could not start recording.')
+    }
+  }
+
+  const stopRecording = async () => {
+    const rec = recordingRef.current
+    if (!rec) return
+    setIsRecording(false)
+    recordingRef.current = null
+    try {
+      await rec.stopAndUnloadAsync()
+      await Audio.setAudioModeAsync({ allowsRecordingIOS: false })
+      const uri = rec.getURI()
+      if (!uri) return
+      setTranscribing(true)
+      const text = await FytroService.transcribeAudio(uri)
+      if (text) setInput((prev) => (prev ? `${prev} ${text}` : text))
+    } catch (e) {
+      console.warn('Transcription failed', e)
+      Alert.alert('Transcription failed', 'Please try again.')
+    } finally {
+      setTranscribing(false)
+    }
+  }
+
+  // ── Send ──
+  const handleSend = async (textOverride?: string, baseMessages?: Message[]) => {
+    const text = (textOverride ?? input).trim()
+    const image = textOverride ? null : selectedImage
+    if ((!text && !image) || thinking) return
+
+    let sid = ephemeral ? null : currentSessionId
+    if (!ephemeral && !sid) {
+      const title = (text || 'Image').slice(0, 28) + ((text || '').length > 28 ? '...' : '')
+      const s = await FytroService.createSession(title, activeMode)
+      if (s) {
+        sid = s.id
+        setCurrentSessionId(s.id)
+        setSessions((p) => [s, ...p])
       }
     }
 
     const userMsg: Message = {
       id: `u-${Date.now()}`,
       role: 'user',
-      content: text,
+      content: text || 'Describe and interact with this image.',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      imageUrl: image || undefined,
     }
-
-    const updated = [...messages, userMsg]
+    const updated = [...(baseMessages ?? messages), userMsg]
     setMessages(updated)
-    if (!textToSend) setInput('')
-    setThinking(true)
-
-    if (!isTemporaryChat && activeSid) {
-      FytroService.saveMessage(activeSid, 'user', text).catch(console.warn)
+    if (!textOverride) {
+      setInput('')
+      setSelectedImage(null)
     }
+    setThinking(true)
+    if (!ephemeral && sid) FytroService.saveMessage(sid, 'user', userMsg.content).catch(console.warn)
 
     try {
       const reply = await FytroService.queryFytro({
-        messages: updated.map((m) => ({ role: m.role, content: m.content })),
+        messages: updated.map((m) => ({ role: m.role, content: m.content, imageUrl: m.imageUrl })),
         mode: activeMode,
-        memories: isTemporaryChat ? [] : memories,
+        memories: ephemeral ? [] : memories,
+        speed,
       })
-
-      const botMsg: Message = {
+      const bot: Message = {
         id: `b-${Date.now()}`,
         role: 'assistant',
         content: reply,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       }
-
-      setMessages((prev) => [...prev, botMsg])
-
-      if (!isTemporaryChat && activeSid) {
-        FytroService.saveMessage(activeSid, 'assistant', reply).catch(console.warn)
-      }
-    } catch (err) {
-      console.error(err)
+      setMessages((p) => [...p, bot])
+      if (!ephemeral && sid) FytroService.saveMessage(sid, 'assistant', reply).catch(console.warn)
+    } catch (e) {
+      console.error(e)
     } finally {
       setThinking(false)
     }
   }
 
-  const handleBurn = () => {
-    Alert.alert(
-      'Burn Session',
-      'Permanently wipe this conversation from your screen?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Burn',
-          style: 'destructive',
-          onPress: () => {
-            setMessages([])
-            setCurrentSessionId(null)
-            setFeedbackMap({})
-          },
-        },
-      ]
-    )
-  }
-
-  // Regenerate last response
-  const handleRegenerate = (botMsgId: string) => {
+  const handleRegenerate = (botId: string) => {
     if (thinking) return
-    const botIdx = messages.findIndex((m) => m.id === botMsgId)
-    if (botIdx === -1) return
-
-    let precedingUserText = ''
-    for (let i = botIdx - 1; i >= 0; i--) {
+    const idx = messages.findIndex((m) => m.id === botId)
+    if (idx === -1) return
+    let userIdx = -1
+    for (let i = idx - 1; i >= 0; i--) {
       if (messages[i].role === 'user') {
-        precedingUserText = messages[i].content
+        userIdx = i
         break
       }
     }
-
-    if (!precedingUserText) return
-    const truncated = messages.slice(0, botIdx)
-    setMessages(truncated)
-    handleSend(precedingUserText)
+    if (userIdx === -1) return
+    handleSend(messages[userIdx].content, messages.slice(0, userIdx))
   }
 
+  const canSend = (!!input.trim() || !!selectedImage) && !thinking
+  const modeLabel = isIncognito ? 'Masked Incognito' : MODE_MENU.find((m) => m.id === activeMode)?.label
+  const subtitle = isIncognito
+    ? 'Masked Incognito · nothing is saved'
+    : isTemporaryChat
+    ? 'Temporary chat · not saved to history'
+    : 'Ask Fytro anything...'
+
+  // Leave room for the floating dock on the landing state
+  const composerBottomPad =
+    inTabs && !chatActive && !keyboardVisible ? Math.max(insets.bottom + 90, 100) : Math.max(insets.bottom, 10)
+
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <Stack.Screen options={{ headerShown: false }} />
 
-      {/* Header */}
-      <View style={[styles.header, { borderBottomColor: themeColors.surfaceBorder, backgroundColor: themeColors.surface }]}>
-        <View style={styles.headerLeft}>
+      {/* Ambient glows */}
+      <View pointerEvents="none" style={[styles.glow, { top: -120, right: -140 }]} />
+      <View pointerEvents="none" style={[styles.glow, { bottom: 80, left: -180 }]} />
+
+      {/* Top bar */}
+      <View style={styles.topBar}>
+        <View style={styles.topLeft}>
           {!inTabs && (
-            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-              <ChevronLeft size={24} color={themeColors.textPrimary} />
+            <TouchableOpacity onPress={() => router.back()} style={styles.topIcon}>
+              <ChevronLeft size={24} color={TEXT} />
             </TouchableOpacity>
           )}
-          <View style={styles.avatarWrap}>
-            <Image
-              source={require('../assets/images/fytro-emblem.jpg')}
-              style={styles.avatarImg}
-            />
-          </View>
-          <View>
-            <View style={styles.titleRow}>
-              <Text style={[styles.title, { color: themeColors.textPrimary }]}>Fytro</Text>
-              <View style={styles.pill}>
-                <Text style={styles.pillText}>Mind Space</Text>
-              </View>
-            </View>
-            <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
-              Think freely • Explore deeply
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.headerRight}>
-          {/* Temporary Chat Toggle */}
           <TouchableOpacity
-            onPress={() => toggleTemporaryChat()}
-            style={[
-              styles.iconBtn,
-              isTemporaryChat && { backgroundColor: '#4f46e5', borderRadius: 16 },
-            ]}
+            onPress={toggleTemporaryChat}
+            style={[styles.topIcon, isTemporaryChat && styles.topIconActive]}
             accessibilityLabel="Temporary Chat"
           >
-            <EyeOff size={17} color={isTemporaryChat ? '#ffffff' : themeColors.textSecondary} />
+            <TempChatIcon color={isTemporaryChat ? VIOLET : TEXT} />
           </TouchableOpacity>
+        </View>
 
-          {/* Voice Selector Button */}
-          <TouchableOpacity
-            onPress={() => setShowVoiceModal(true)}
-            style={styles.iconBtn}
-            accessibilityLabel="Voice Options"
-          >
-            <Volume2 size={18} color={showVoiceModal ? '#7c3aed' : themeColors.textSecondary} />
+        <TouchableOpacity style={styles.titleBtn} onPress={() => setShowModeMenu(true)} accessibilityLabel="Fytro modes">
+          <Text style={styles.titleText}>Fytro</Text>
+          <ChevronDown size={18} color={TEXT} />
+        </TouchableOpacity>
+
+        <View style={styles.topRight}>
+          <TouchableOpacity style={styles.topIcon} onPress={() => setShowSessionsModal(true)} accessibilityLabel="History">
+            <History size={22} color={TEXT} />
           </TouchableOpacity>
-
-          {/* Sessions Drawer Button */}
-          <TouchableOpacity
-            onPress={() => setShowSessionsModal(true)}
-            style={styles.iconBtn}
-            accessibilityLabel="Chat Sessions"
-          >
-            <History size={18} color={themeColors.textSecondary} />
+          <TouchableOpacity style={styles.topIcon} onPress={handleNewChat} accessibilityLabel="New chat">
+            <NewChatIcon />
           </TouchableOpacity>
-
-          {/* Memory Vault Button */}
-          <TouchableOpacity
-            onPress={() => setShowVaultModal(true)}
-            style={styles.iconBtn}
-            accessibilityLabel="Memory Vault"
-          >
-            <Brain size={18} color="#7c3aed" />
-          </TouchableOpacity>
-
-          {/* Burn Button */}
-          <TouchableOpacity onPress={handleBurn} style={styles.burnBtn}>
-            <Flame size={17} color="#ef4444" />
+          <TouchableOpacity style={styles.topIcon} onPress={() => setShowSettings(true)} accessibilityLabel="Settings">
+            <Settings size={22} color={TEXT} />
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Mode Switcher Chips */}
-      <View style={[styles.modeRow, { backgroundColor: themeColors.surface, borderBottomColor: themeColors.surfaceBorder }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.modeScroll}>
-          {(['sanctuary', 'challenger', 'creative', 'shield'] as FytroMode[]).map((mode) => (
-            <TouchableOpacity
-              key={mode}
-              onPress={() => setActiveMode(mode)}
-              style={[
-                styles.modeChip,
-                activeMode === mode && styles.modeChipActive,
-                { borderColor: activeMode === mode ? '#7c3aed' : themeColors.surfaceBorder },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.modeChipText,
-                  activeMode === mode ? styles.modeChipTextActive : { color: themeColors.textSecondary },
-                ]}
-              >
-                {mode === 'sanctuary' && '🌿 Sanctuary'}
-                {mode === 'challenger' && '⚔️ Challenger'}
-                {mode === 'creative' && '✨ Creative'}
-                {mode === 'shield' && '🛡️ Shield'}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
-
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        {isTemporaryChat && (
-          <View style={styles.tempBanner}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-              <EyeOff size={14} color="#4f46e5" />
-              <Text style={styles.tempBannerText} numberOfLines={1}>
-                Temporary Chat • Not saved to history or Vault
-              </Text>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {!chatActive ? (
+          <View style={styles.landing}>
+            <View style={styles.orbHalo}>
+              <Image source={require('../assets/images/fytro-emblem.jpg')} style={styles.orb} />
             </View>
-            <TouchableOpacity onPress={() => toggleTemporaryChat(false)}>
-              <Text style={styles.tempBannerExit}>Exit</Text>
-            </TouchableOpacity>
+            <Text style={styles.heading}>What should we explore?</Text>
+            <Text style={styles.subheading}>{subtitle}</Text>
+            {activeMode !== 'sanctuary' && !isIncognito && (
+              <Text style={styles.modeHint}>{modeLabel} mode</Text>
+            )}
           </View>
-        )}
-
-        {/* Messages or Modern Front Landing View */}
-        {messages.length === 0 ? (
-          <ScrollView
-            style={{ flex: 1 }}
-            contentContainerStyle={styles.landingContainer}
-            showsVerticalScrollIndicator={false}
-          >
-            {/* Hero Greeting */}
-            <View style={styles.landingHero}>
-              <View style={[styles.landingBadge, { backgroundColor: isDark ? '#2E1065' : '#F5F3FF', borderColor: isDark ? '#4C1D95' : '#DDD6FE' }]}>
-                <Sparkles size={12} color="#8B5CF6" />
-                <Text style={styles.landingBadgeText}>Mind Space & Autonomous Companion</Text>
-              </View>
-
-              <Text style={[styles.landingTitle, { color: themeColors.textPrimary }]}>
-                Hello.{'\n'}
-                <Text style={{ color: '#8B5CF6' }}>What's on your mind?</Text>
-              </Text>
-
-              <Text style={[styles.landingSubtitle, { color: themeColors.textSecondary }]}>
-                A private, judgment-free space to explore thoughts, audit draft confessions, or untangle tough life dilemmas.
-              </Text>
-            </View>
-
-            {/* Mode Selector Chips */}
-            <View style={styles.modeChipsRow}>
-              {(
-                [
-                  { id: 'sanctuary', label: 'Sanctuary' },
-                  { id: 'challenger', label: 'Challenger' },
-                  { id: 'creative', label: 'Creative' },
-                  { id: 'shield', label: 'Anonymity Shield' },
-                ] as const
-              ).map((m) => {
-                const isActive = activeMode === m.id
-                return (
-                  <TouchableOpacity
-                    key={m.id}
-                    onPress={() => setActiveMode(m.id)}
-                    style={[
-                      styles.modeChip,
-                      isActive
-                        ? { backgroundColor: '#7c3aed', borderColor: '#7c3aed' }
-                        : { backgroundColor: isDark ? '#1e293b' : '#f1f5f9', borderColor: themeColors.surfaceBorder },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.modeChipText,
-                        { color: isActive ? '#ffffff' : themeColors.textPrimary },
-                      ]}
-                    >
-                      {m.label}
-                    </Text>
-                  </TouchableOpacity>
-                )
-              })}
-            </View>
-
-            {/* Prompt Cards Grid */}
-            <View style={styles.promptGrid}>
-              {FYTRO_PROMPTS.map((p, i) => (
-                <TouchableOpacity
-                  key={i}
-                  onPress={() => handleSend(p.starter)}
-                  style={[
-                    styles.modernPromptCard,
-                    {
-                      backgroundColor: isDark ? '#1e293b50' : '#f8fafc',
-                      borderColor: isDark ? '#334155' : '#e2e8f0',
-                    },
-                  ]}
-                >
-                  <View style={styles.cardHeader}>
-                    <View style={[styles.iconWrapper, { backgroundColor: isDark ? '#2e1065' : '#f3e8ff' }]}>
-                      {p.icon === 'feather' ? (
-                        <Feather size={14} color="#8b5cf6" />
-                      ) : p.icon === 'shield' ? (
-                        <Shield size={14} color="#10b981" />
-                      ) : p.icon === 'scale' ? (
-                        <Scale size={14} color="#f59e0b" />
-                      ) : (
-                        <Compass size={14} color="#0284c7" />
-                      )}
-                    </View>
-                    <Text style={styles.cardBadge}>{p.badge}</Text>
-                  </View>
-                  <Text style={[styles.cardTitle, { color: themeColors.textPrimary }]}>{p.title}</Text>
-                  <Text style={[styles.cardDesc, { color: themeColors.textSecondary }]} numberOfLines={2}>
-                    {p.desc}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* Privacy Trust Footer */}
-            <View style={styles.privacyTrustRow}>
-              <Lock size={12} color="#10B981" />
-              <Text style={styles.privacyTrustText}>
-                Confidential session • Never shared with public training models
-              </Text>
-            </View>
-          </ScrollView>
         ) : (
           <FlatList
             ref={flatListRef}
             data={messages}
-            keyExtractor={(item) => item.id}
+            keyExtractor={(m) => m.id}
             contentContainerStyle={styles.listContent}
-            ListHeaderComponent={
-              <View style={styles.privacyBanner}>
-                <Lock size={14} color="#7c3aed" />
-                <Text style={styles.privacyBannerText}>
-                  Fytro conversations are strictly private and never used to train public models.
-                </Text>
-              </View>
-            }
-            renderItem={({ item }) => {
-              const isUser = item.role === 'user'
-              return (
-                <View style={[styles.msgRow, isUser ? styles.msgRowUser : styles.msgRowBot]}>
-                  {!isUser && (
-                    <View style={styles.botIconSmall}>
-                      <Image
-                        source={require('../assets/images/fytro-emblem.jpg')}
-                        style={styles.botIconImg}
-                      />
-                    </View>
-                  )}
-                  <View
-                    style={[
-                      styles.msgBubble,
-                      isUser
-                        ? styles.userBubble
-                        : [styles.botBubble, { backgroundColor: isDark ? '#1e293b' : '#f1f5f9', borderColor: themeColors.surfaceBorder }],
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.msgText,
-                        isUser ? styles.userMsgText : { color: themeColors.textPrimary },
-                      ]}
-                    >
-                      {item.content}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.timestamp,
-                        isUser ? styles.userTimestamp : { color: themeColors.textSecondary },
-                      ]}
-                    >
-                      {item.timestamp}
-                    </Text>
-
-                    {/* Clean, responsive Fytro response action bar */}
-                    {!isUser && (
-                      <MobileFytroActionBar
-                        messageId={item.id}
-                        sessionId={currentSessionId}
-                        content={item.content}
-                        isStreaming={thinking && messages[messages.length - 1]?.id === item.id}
-                        isSpeaking={isSpeaking}
-                        currentReaction={feedbackMap[item.id] || null}
-                        onRegenerate={() => handleRegenerate(item.id)}
-                        onToggleSpeech={(txt) => {
-                          setIsSpeaking((prev) => !prev)
-                          Alert.alert(
-                            `Speaking with "${FYTRO_VOICE_OPTIONS.find((v) => v.id === selectedVoice)?.name}"`,
-                            txt.slice(0, 150) + (txt.length > 150 ? '...' : ''),
-                            [{ text: 'Stop', onPress: () => setIsSpeaking(false) }]
-                          )
-                        }}
-                        onReactionChange={(reaction) => {
-                          setFeedbackMap((prev) => {
-                            const updated = { ...prev }
-                            if (reaction) {
-                              updated[item.id] = reaction
-                            } else {
-                              delete updated[item.id]
-                            }
-                            return updated
-                          })
-                        }}
-                      />
-                    )}
+            keyboardShouldPersistTaps="handled"
+            renderItem={({ item }) =>
+              item.role === 'user' ? (
+                <View style={styles.userRow}>
+                  <View style={styles.userBubble}>
+                    {item.imageUrl && <Image source={{ uri: item.imageUrl }} style={styles.userImage} />}
+                    <Text style={styles.userText}>{item.content}</Text>
                   </View>
                 </View>
+              ) : (
+                <View style={styles.botBlock}>
+                  <View style={styles.botHeader}>
+                    <Image source={require('../assets/images/fytro-emblem.jpg')} style={styles.botAvatar} />
+                    <Text style={styles.botName}>Fytro</Text>
+                  </View>
+                  {cleanContent(item.content)
+                    .split('\n\n')
+                    .map((p, i) => (
+                      <Text key={i} style={styles.botText}>
+                        {p.trim()}
+                      </Text>
+                    ))}
+                  <MobileFytroActionBar
+                    messageId={item.id}
+                    sessionId={currentSessionId}
+                    content={item.content}
+                    isSpeaking={isSpeaking}
+                    currentReaction={feedbackMap[item.id] || null}
+                    onRegenerate={() => handleRegenerate(item.id)}
+                    onToggleSpeech={(txt) => {
+                      setIsSpeaking((p) => !p)
+                      Alert.alert(
+                        `Reading with ${FYTRO_VOICE_OPTIONS.find((v) => v.id === selectedVoice)?.name}`,
+                        txt.slice(0, 150) + (txt.length > 150 ? '...' : ''),
+                        [{ text: 'Stop', onPress: () => setIsSpeaking(false) }]
+                      )
+                    }}
+                    onReactionChange={(r) =>
+                      setFeedbackMap((prev) => {
+                        const u = { ...prev }
+                        if (r) u[item.id] = r
+                        else delete u[item.id]
+                        return u
+                      })
+                    }
+                  />
+                </View>
               )
-            }}
+            }
             ListFooterComponent={
               thinking ? (
                 <View style={styles.thinkingRow}>
-                  <ActivityIndicator size="small" color="#7c3aed" />
-                  <Text style={[styles.thinkingText, { color: themeColors.textSecondary }]}>
-                    Thinking...
-                  </Text>
+                  <ActivityIndicator size="small" color={VIOLET} />
+                  <Text style={styles.thinkingText}>{speed === 'thinking' ? 'Thinking deeply...' : 'Thinking...'}</Text>
                 </View>
               ) : null
             }
           />
         )}
 
-        {/* Input Bar */}
-        <View
-          style={[
-            styles.inputBar,
-            {
-              backgroundColor: themeColors.surface,
-              borderTopColor: themeColors.surfaceBorder,
-              paddingBottom: inTabs && !keyboardVisible ? Math.max(insets.bottom + 84, 96) : 12,
-            },
-          ]}
-        >
-          <TextInput
-            style={[styles.input, { color: themeColors.textPrimary, backgroundColor: isDark ? '#0f172a' : '#f8fafc', borderColor: themeColors.surfaceBorder }]}
-            value={input}
-            onChangeText={setInput}
-            placeholder="Tell Fytro what's on your mind..."
-            placeholderTextColor={themeColors.textSecondary}
-            multiline
-            textAlignVertical="top"
-            maxLength={1000}
-          />
-          <TouchableOpacity
-            style={[styles.sendBtn, (!input.trim() || thinking) && styles.sendBtnDisabled]}
-            onPress={() => handleSend()}
-            disabled={!input.trim() || thinking}
-          >
-            <Send size={16} color="#ffffff" />
-          </TouchableOpacity>
-        </View>
-      </KeyboardAvoidingView>
-
-      {/* ── Modal: Self-Sovereign Memory Vault ── */}
-      <Modal visible={showVaultModal} animationType="slide" transparent>
-        <SafeAreaView style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: themeColors.surface }]}>
-            <View style={styles.modalHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Brain size={20} color="#7c3aed" />
-                <Text style={[styles.modalTitle, { color: themeColors.textPrimary }]}>Memory Vault</Text>
-              </View>
-              <TouchableOpacity onPress={() => setShowVaultModal(false)}>
-                <X size={20} color={themeColors.textSecondary} />
+        {/* Composer */}
+        <View style={[styles.composerWrap, { paddingBottom: composerBottomPad }]}>
+          {selectedImage && (
+            <View style={styles.previewWrap}>
+              <Image source={{ uri: selectedImage }} style={styles.preview} />
+              <TouchableOpacity style={styles.previewClose} onPress={() => setSelectedImage(null)}>
+                <X size={12} color="#fff" />
               </TouchableOpacity>
             </View>
-
-            <Text style={[styles.modalSubtitle, { color: themeColors.textSecondary }]}>
-              Control everything Fytro retains across sessions. Delete or burn anytime.
-            </Text>
-
-            {/* Add memory field */}
-            <View style={styles.addMemoryBox}>
-              <TextInput
-                style={[styles.memoryInput, { color: themeColors.textPrimary, borderColor: themeColors.surfaceBorder }]}
-                value={newMemoryText}
-                onChangeText={setNewMemoryText}
-                placeholder="Teach Fytro a core perspective (e.g., 'I prefer direct feedback')..."
-                placeholderTextColor={themeColors.textSecondary}
-              />
-              <TouchableOpacity style={styles.addMemoryBtn} onPress={handleAddMemory}>
-                <Plus size={16} color="#fff" />
-                <Text style={styles.addMemoryBtnText}>Remember</Text>
+          )}
+          <View style={styles.composer}>
+            <TouchableOpacity style={styles.plusBtn} onPress={() => setShowAttachMenu(true)} accessibilityLabel="Attach">
+              <Plus size={24} color={TEXT} />
+            </TouchableOpacity>
+            <TextInput
+              style={styles.input}
+              value={input}
+              onChangeText={setInput}
+              placeholder={isRecording ? 'Listening...' : transcribing ? 'Transcribing...' : 'Ask anything...'}
+              placeholderTextColor="rgba(167,155,255,0.75)"
+              multiline
+              textAlignVertical="top"
+              maxLength={2000}
+            />
+            <TouchableOpacity style={styles.speedBtn} onPress={() => setShowSpeedMenu(true)} accessibilityLabel="Response mode">
+              <Text style={styles.speedText}>{speed === 'fast' ? 'Fast' : 'Thinking'}</Text>
+              <ChevronDown size={16} color={TEXT} />
+            </TouchableOpacity>
+            {canSend ? (
+              <TouchableOpacity style={styles.voiceBtn} onPress={() => handleSend()} accessibilityLabel="Send">
+                <ArrowUp size={20} color="#0b0820" strokeWidth={2.6} />
               </TouchableOpacity>
-            </View>
-
-            <ScrollView style={{ flex: 1 }}>
-              {memories.length === 0 ? (
-                <Text style={[styles.emptyText, { color: themeColors.textSecondary }]}>
-                  Vault is empty. Fytro currently holds zero persistent profile memories.
-                </Text>
-              ) : (
-                memories.map((m) => (
-                  <View key={m.id} style={[styles.memoryCard, { borderColor: themeColors.surfaceBorder }]}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.memoryCategory}>[{m.category}]</Text>
-                      <Text style={[styles.memoryText, { color: themeColors.textPrimary }]}>{m.memoryText}</Text>
-                    </View>
-                    <TouchableOpacity onPress={() => handleDeleteMemory(m.id)}>
-                      <Trash2 size={16} color="#ef4444" />
-                    </TouchableOpacity>
-                  </View>
-                ))
-              )}
-            </ScrollView>
-
-            {memories.length > 0 && (
-              <TouchableOpacity style={styles.burnAllBtn} onPress={handleBurnAllMemories}>
-                <Flame size={16} color="#ef4444" />
-                <Text style={styles.burnAllBtnText}>Burn All Vault Memories</Text>
+            ) : (
+              <TouchableOpacity
+                style={[styles.voiceBtn, isRecording && { backgroundColor: '#f43f5e' }]}
+                onPress={isRecording ? stopRecording : startRecording}
+                disabled={transcribing || thinking}
+                accessibilityLabel="Voice"
+              >
+                {transcribing ? (
+                  <ActivityIndicator size="small" color="#0b0820" />
+                ) : isRecording ? (
+                  <Square size={14} color="#fff" fill="#fff" />
+                ) : (
+                  <WaveIcon />
+                )}
               </TouchableOpacity>
             )}
           </View>
-        </SafeAreaView>
-      </Modal>
+        </View>
+      </KeyboardAvoidingView>
 
-      {/* ── Modal: Chat Sessions History ── */}
-      <Modal visible={showSessionsModal} animationType="slide" transparent>
-        <SafeAreaView style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: themeColors.surface }]}>
-            <View style={styles.modalHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <History size={20} color="#7c3aed" />
-                <Text style={[styles.modalTitle, { color: themeColors.textPrimary }]}>Explorations</Text>
+      {/* Mode menu */}
+      <Sheet visible={showModeMenu} onClose={() => setShowModeMenu(false)} title="Fytro">
+        {MODE_MENU.map((m) => {
+          const selected = m.id === 'incognito' ? isIncognito : !isIncognito && activeMode === m.id
+          return (
+            <TouchableOpacity key={m.id} style={styles.sheetRow} onPress={() => handleSelectMode(m.id)}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sheetRowTitle}>{m.label}</Text>
+                <Text style={styles.sheetRowDesc}>{m.desc}</Text>
               </View>
-              <TouchableOpacity onPress={() => setShowSessionsModal(false)}>
-                <X size={20} color={themeColors.textSecondary} />
-              </TouchableOpacity>
+              {selected && <Check size={18} color={VIOLET} />}
+            </TouchableOpacity>
+          )
+        })}
+      </Sheet>
+
+      {/* Speed menu */}
+      <Sheet visible={showSpeedMenu} onClose={() => setShowSpeedMenu(false)} title="Response mode">
+        {FYTRO_SPEED_OPTIONS.map((o) => (
+          <TouchableOpacity
+            key={o.id}
+            style={styles.sheetRow}
+            onPress={() => {
+              setSpeed(o.id)
+              setShowSpeedMenu(false)
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sheetRowTitle}>{o.label}</Text>
+              <Text style={styles.sheetRowDesc}>{o.description}</Text>
             </View>
+            {speed === o.id && <Check size={18} color={VIOLET} />}
+          </TouchableOpacity>
+        ))}
+      </Sheet>
 
-            <TouchableOpacity style={styles.newSessionBtn} onPress={handleCreateNewSession}>
-              <Plus size={16} color="#fff" />
-              <Text style={styles.newSessionBtnText}>Start Fresh Exploration</Text>
+      {/* Attach menu */}
+      <Sheet visible={showAttachMenu} onClose={() => setShowAttachMenu(false)} title="Attach">
+        <TouchableOpacity style={styles.sheetRow} onPress={() => pickImage('library')}>
+          <ImageIcon size={20} color={TEXT} />
+          <Text style={[styles.sheetRowTitle, { marginLeft: 12 }]}>Photo library</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.sheetRow} onPress={() => pickImage('camera')}>
+          <Camera size={20} color={TEXT} />
+          <Text style={[styles.sheetRowTitle, { marginLeft: 12 }]}>Camera</Text>
+        </TouchableOpacity>
+      </Sheet>
+
+      {/* Settings */}
+      <Sheet visible={showSettings} onClose={() => setShowSettings(false)} title="Fytro settings">
+        <TouchableOpacity
+          style={styles.sheetRow}
+          onPress={() => {
+            setShowSettings(false)
+            setShowVoiceModal(true)
+          }}
+        >
+          <Volume2 size={20} color={TEXT} />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={styles.sheetRowTitle}>Voice persona</Text>
+            <Text style={styles.sheetRowDesc}>{FYTRO_VOICE_OPTIONS.find((v) => v.id === selectedVoice)?.name}</Text>
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.sheetRow}
+          onPress={() => {
+            setShowSettings(false)
+            setShowVaultModal(true)
+          }}
+        >
+          <Brain size={20} color={TEXT} />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={styles.sheetRowTitle}>Memory Vault</Text>
+            <Text style={styles.sheetRowDesc}>{memories.length} saved memories</Text>
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.sheetRow}
+          onPress={() => {
+            setShowSettings(false)
+            setShowSpeedMenu(true)
+          }}
+        >
+          <ArrowUp size={20} color={TEXT} />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={styles.sheetRowTitle}>Default response mode</Text>
+            <Text style={styles.sheetRowDesc}>{speed === 'fast' ? 'Fast' : 'Thinking'}</Text>
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.sheetRow}
+          onPress={() => {
+            setShowSettings(false)
+            resetConversation()
+          }}
+        >
+          <Flame size={20} color="#f87171" />
+          <Text style={[styles.sheetRowTitle, { marginLeft: 12, color: '#f87171' }]}>Clear conversation</Text>
+        </TouchableOpacity>
+      </Sheet>
+
+      {/* Voice persona */}
+      <Sheet visible={showVoiceModal} onClose={() => setShowVoiceModal(false)} title="Voice persona">
+        <ScrollView style={{ maxHeight: 420 }}>
+          {FYTRO_VOICE_OPTIONS.map((v) => (
+            <TouchableOpacity
+              key={v.id}
+              style={styles.sheetRow}
+              onPress={() => {
+                setSelectedVoice(v.id)
+                setShowVoiceModal(false)
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sheetRowTitle}>{v.name}</Text>
+                <Text style={styles.sheetRowDesc}>{v.tone}</Text>
+              </View>
+              {selectedVoice === v.id && <Check size={18} color={VIOLET} />}
             </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </Sheet>
 
-            <TouchableOpacity style={styles.newTempBtn} onPress={() => toggleTemporaryChat(true)}>
-              <EyeOff size={15} color="#4f46e5" />
-              <Text style={styles.newTempBtnText}>New Temporary Chat</Text>
-            </TouchableOpacity>
-
-            <ScrollView style={{ flex: 1, marginTop: 12 }}>
-              {sessions.length === 0 ? (
-                <Text style={[styles.emptyText, { color: themeColors.textSecondary }]}>
-                  No past sessions yet. Start chatting to build your thought history.
+      {/* History */}
+      <Sheet visible={showSessionsModal} onClose={() => setShowSessionsModal(false)} title="History">
+        <TouchableOpacity style={styles.primaryBtn} onPress={handleNewChat}>
+          <Plus size={16} color="#fff" />
+          <Text style={styles.primaryBtnText}>New chat</Text>
+        </TouchableOpacity>
+        <ScrollView style={{ maxHeight: 420, marginTop: 10 }}>
+          {sessions.length === 0 ? (
+            <Text style={styles.emptyText}>No conversations yet.</Text>
+          ) : (
+            sessions.map((s) => (
+              <TouchableOpacity
+                key={s.id}
+                style={[styles.sheetRow, currentSessionId === s.id && { backgroundColor: 'rgba(139,124,246,0.12)' }]}
+                onPress={() => handleSelectSession(s)}
+              >
+                <MessageSquare size={16} color={VIOLET} />
+                <Text style={[styles.sheetRowTitle, { flex: 1, marginLeft: 10 }]} numberOfLines={1}>
+                  {s.title}
                 </Text>
-              ) : (
-                sessions.map((s) => (
-                  <TouchableOpacity
-                    key={s.id}
-                    onPress={() => handleSelectSession(s)}
-                    style={[
-                      styles.sessionCard,
-                      currentSessionId === s.id && styles.sessionCardActive,
-                      { borderColor: themeColors.surfaceBorder },
-                    ]}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-                      <MessageSquare size={16} color="#7c3aed" />
-                      <Text style={[styles.sessionTitle, { color: themeColors.textPrimary }]} numberOfLines={1}>
-                        {s.title}
-                      </Text>
-                    </View>
-                    <TouchableOpacity onPress={() => handleDeleteSession(s.id)}>
-                      <Trash2 size={15} color="#9ca3af" />
-                    </TouchableOpacity>
-                  </TouchableOpacity>
-                ))
-              )}
-            </ScrollView>
-          </View>
-        </SafeAreaView>
-      </Modal>
-
-      {/* Multi-Voice Selection Modal */}
-      <Modal
-        visible={showVoiceModal}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setShowVoiceModal(false)}
-      >
-        <SafeAreaView style={[styles.modalOverlay, { justifyContent: 'flex-end' }]}>
-          <View style={[styles.modalContent, { backgroundColor: themeColors.surface, borderTopColor: themeColors.surfaceBorder, maxHeight: '75%' }]}>
-            <View style={styles.modalHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Volume2 size={20} color="#7c3aed" />
-                <View>
-                  <Text style={[styles.modalTitle, { color: themeColors.textPrimary }]}>Fytro Voice Persona</Text>
-                  <Text style={{ fontSize: 11, color: themeColors.textSecondary }}>Choose from 5 distinct vocal tones</Text>
-                </View>
-              </View>
-              <TouchableOpacity onPress={() => setShowVoiceModal(false)} style={styles.iconBtn}>
-                <X size={18} color={themeColors.textSecondary} />
+                <TouchableOpacity onPress={() => handleDeleteSession(s.id)} hitSlop={10}>
+                  <Trash2 size={15} color={MUTED} />
+                </TouchableOpacity>
               </TouchableOpacity>
-            </View>
+            ))
+          )}
+        </ScrollView>
+      </Sheet>
 
-            <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
-              {FYTRO_VOICE_OPTIONS.map((v) => {
-                const isSelected = selectedVoice === v.id
-                return (
-                  <TouchableOpacity
-                    key={v.id}
-                    onPress={() => {
-                      setSelectedVoice(v.id)
-                      setShowVoiceModal(false)
-                    }}
-                    style={[
-                      styles.sessionCard,
-                      isSelected && { borderColor: '#7c3aed', backgroundColor: isDark ? '#2E1065' : '#F5F3FF' },
-                      { padding: 14 }
-                    ]}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                        <Text style={[styles.sessionTitle, { color: themeColors.textPrimary, fontWeight: '700' }]}>
-                          {v.name}
-                        </Text>
-                        <View style={[styles.pill, { backgroundColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                          <Text style={[styles.pillText, { color: themeColors.textSecondary }]}>{v.gender}</Text>
-                        </View>
-                      </View>
-                      <Text style={{ fontSize: 12, color: '#7c3aed', fontWeight: '600', marginBottom: 2 }}>
-                        {v.tone}
-                      </Text>
-                      <Text style={{ fontSize: 11, color: themeColors.textSecondary }}>
-                        {v.description}
-                      </Text>
-                    </View>
-                    {isSelected && <Check size={18} color="#7c3aed" />}
-                  </TouchableOpacity>
-                )
-              })}
-            </ScrollView>
-          </View>
-        </SafeAreaView>
-      </Modal>
+      {/* Memory Vault */}
+      <Sheet visible={showVaultModal} onClose={() => setShowVaultModal(false)} title="Memory Vault">
+        <Text style={styles.sheetRowDesc}>Control everything Fytro remembers across chats.</Text>
+        <View style={styles.memoryAddRow}>
+          <TextInput
+            style={styles.memoryInput}
+            value={newMemoryText}
+            onChangeText={setNewMemoryText}
+            placeholder="Teach Fytro something about you..."
+            placeholderTextColor={MUTED}
+          />
+          <TouchableOpacity style={styles.memoryAddBtn} onPress={handleAddMemory}>
+            <Plus size={16} color="#fff" />
+          </TouchableOpacity>
+        </View>
+        <ScrollView style={{ maxHeight: 320 }}>
+          {memories.length === 0 ? (
+            <Text style={styles.emptyText}>Vault is empty.</Text>
+          ) : (
+            memories.map((m) => (
+              <View key={m.id} style={styles.sheetRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.memoryCat}>{m.category}</Text>
+                  <Text style={styles.sheetRowTitle}>{m.memoryText}</Text>
+                </View>
+                <TouchableOpacity onPress={() => handleDeleteMemory(m.id)}>
+                  <Trash2 size={15} color="#f87171" />
+                </TouchableOpacity>
+              </View>
+            ))
+          )}
+        </ScrollView>
+        {memories.length > 0 && (
+          <TouchableOpacity style={{ alignSelf: 'center', padding: 10 }} onPress={handleBurnAllMemories}>
+            <Text style={{ color: '#f87171', fontWeight: '700', fontSize: 13 }}>Burn all memories</Text>
+          </TouchableOpacity>
+        )}
+      </Sheet>
     </SafeAreaView>
   )
 }
 
+function Sheet({
+  visible,
+  onClose,
+  title,
+  children,
+}: {
+  visible: boolean
+  onClose: () => void
+  title: string
+  children: React.ReactNode
+}) {
+  const insets = useSafeAreaInsets()
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.sheetOverlay} onPress={onClose}>
+        <Pressable style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]} onPress={() => {}}>
+          <View style={styles.sheetHandle} />
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>{title}</Text>
+            <TouchableOpacity onPress={onClose} hitSlop={10}>
+              <X size={20} color={MUTED} />
+            </TouchableOpacity>
+          </View>
+          {children}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  )
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: {
+  container: { flex: 1, backgroundColor: BG },
+  glow: {
+    position: 'absolute',
+    width: 360,
+    height: 360,
+    borderRadius: 180,
+    backgroundColor: 'rgba(91, 33, 182, 0.22)',
+  },
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  backBtn: { padding: 4 },
-  iconBtn: { padding: 7, borderRadius: 20 },
-  avatarWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#1e1b4b',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  avatarImg: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-  },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  title: { fontSize: 16, fontWeight: '700' },
-  pill: {
-    backgroundColor: '#ede9fe',
-    borderRadius: 8,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  pillText: { fontSize: 10, fontWeight: '700', color: '#7c3aed' },
-  subtitle: { fontSize: 11 },
-  burnBtn: {
-    padding: 7,
-    borderRadius: 20,
-    backgroundColor: '#fef2f2',
-  },
-  modeRow: {
-    borderBottomWidth: 1,
+    paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  modeScroll: { paddingHorizontal: 16, gap: 8 },
-  modeChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  modeChipActive: {
-    backgroundColor: '#7c3aed',
-  },
-  modeChipText: { fontSize: 12, fontWeight: '600' },
-  modeChipTextActive: { color: '#ffffff' },
-  listContent: { padding: 16, paddingBottom: 24 },
-  privacyBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: 10,
-    backgroundColor: '#f5f3ff',
-    marginBottom: 16,
-  },
-  privacyBannerText: { fontSize: 11, color: '#6d28d9', flex: 1 },
-  msgRow: { flexDirection: 'row', marginBottom: 12, alignItems: 'flex-end' },
-  msgRowUser: { justifyContent: 'flex-end' },
-  msgRowBot: { justifyContent: 'flex-start' },
-  botIconSmall: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#1e1b4b',
+  topLeft: { flexDirection: 'row', alignItems: 'center', minWidth: 110 },
+  topRight: { flexDirection: 'row', alignItems: 'center', minWidth: 110, justifyContent: 'flex-end' },
+  topIcon: { padding: 7, borderRadius: 20 },
+  topIconActive: { backgroundColor: 'rgba(139,124,246,0.18)' },
+  titleBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 8 },
+  titleText: { color: TEXT, fontSize: 19, fontWeight: '700' },
+  landing: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  orbHalo: {
+    width: 176,
+    height: 176,
+    borderRadius: 88,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 6,
-    marginBottom: 4,
-    overflow: 'hidden',
+    marginBottom: 24,
+    shadowColor: '#7c3aed',
+    shadowOpacity: 0.8,
+    shadowRadius: 40,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 20,
   },
-  botIconImg: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-  },
-  msgBubble: {
+  orb: { width: 176, height: 176, borderRadius: 88 },
+  heading: { color: TEXT, fontSize: 25, fontWeight: '800', textAlign: 'center' },
+  subheading: { color: VIOLET, fontSize: 18, marginTop: 6, textAlign: 'center' },
+  modeHint: { color: MUTED, fontSize: 12, marginTop: 10 },
+  listContent: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 },
+  userRow: { alignItems: 'flex-end', marginVertical: 10 },
+  userBubble: {
     maxWidth: '82%',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderRadius: 20,
+    borderBottomRightRadius: 6,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 18,
   },
-  userBubble: {
-    backgroundColor: '#7c3aed',
-    borderBottomRightRadius: 4,
-  },
-  botBubble: {
-    borderBottomLeftRadius: 4,
-    borderWidth: 1,
-  },
-  msgText: { fontSize: 14, lineHeight: 20 },
-  userMsgText: { color: '#ffffff' },
-  timestamp: { fontSize: 9, marginTop: 4, textAlign: 'right' },
-  userTimestamp: { color: '#ddd6fe' },
-  thinkingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, marginLeft: 28 },
-  thinkingText: { fontSize: 12, fontStyle: 'italic' },
-  promptScroll: { paddingHorizontal: 16, gap: 10, paddingBottom: 10 },
-  promptCard: {
-    width: 170,
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  promptIcon: { fontSize: 20, marginBottom: 4 },
-  promptTitle: { fontSize: 12, fontWeight: '700', color: '#5b21b6' },
-  promptDesc: { fontSize: 10, color: '#6b7280', marginTop: 2 },
-  inputBar: {
+  userImage: { width: 200, height: 160, borderRadius: 12, marginBottom: 8 },
+  userText: { color: TEXT, fontSize: 15, lineHeight: 21 },
+  botBlock: { marginVertical: 8 },
+  botHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  botAvatar: { width: 22, height: 22, borderRadius: 11 },
+  botName: { color: TEXT, fontWeight: '700', fontSize: 14 },
+  botText: { color: 'rgba(255,255,255,0.92)', fontSize: 15, lineHeight: 23, marginBottom: 10 },
+  thinkingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+  thinkingText: { color: MUTED, fontSize: 13, fontStyle: 'italic' },
+  composerWrap: { paddingHorizontal: 14, paddingTop: 6 },
+  composer: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    padding: 12,
-    borderTopWidth: 1,
-    gap: 10,
+    alignItems: 'center',
+    backgroundColor: 'rgba(20, 16, 40, 0.85)',
+    borderWidth: 1,
+    borderColor: BORDER,
+    borderRadius: 32,
+    paddingLeft: 8,
+    paddingRight: 6,
+    paddingVertical: 6,
+    minHeight: 62,
   },
+  plusBtn: { padding: 8 },
   input: {
     flex: 1,
-    minHeight: 40,
-    maxHeight: 100,
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderWidth: 1,
-    fontSize: 14,
+    color: TEXT,
+    fontSize: 16,
+    maxHeight: 120,
+    paddingHorizontal: 6,
+    paddingTop: Platform.OS === 'ios' ? 10 : 6,
+    paddingBottom: Platform.OS === 'ios' ? 10 : 6,
   },
-  sendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#7c3aed',
+  speedBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 6 },
+  speedText: { color: TEXT, fontSize: 15, fontWeight: '500' },
+  voiceBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: 4,
   },
-  sendBtnDisabled: { opacity: 0.4 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  modalContent: {
-    height: '75%',
+  previewWrap: { alignSelf: 'flex-start', marginBottom: 8, marginLeft: 8 },
+  preview: { width: 64, height: 64, borderRadius: 12, borderWidth: 1, borderColor: VIOLET },
+  previewClose: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    backgroundColor: '#111',
+    borderRadius: 10,
+    padding: 3,
+  },
+  sheetOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  sheet: {
+    backgroundColor: '#100c22',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    padding: 20,
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    borderWidth: 1,
+    borderColor: BORDER,
   },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  modalTitle: { fontSize: 18, fontWeight: '700' },
-  modalSubtitle: { fontSize: 12, marginTop: 4, marginBottom: 14 },
-  addMemoryBox: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    marginBottom: 10,
+  },
+  sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  sheetTitle: { color: TEXT, fontSize: 18, fontWeight: '700' },
+  sheetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+  },
+  sheetRowTitle: { color: TEXT, fontSize: 15, fontWeight: '600' },
+  sheetRowDesc: { color: MUTED, fontSize: 12, marginTop: 2 },
+  primaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#7c3aed',
+    borderRadius: 14,
+    paddingVertical: 11,
+  },
+  primaryBtnText: { color: '#fff', fontWeight: '700' },
+  emptyText: { color: MUTED, textAlign: 'center', paddingVertical: 24, fontSize: 13 },
+  memoryAddRow: { flexDirection: 'row', gap: 8, marginVertical: 12 },
   memoryInput: {
     flex: 1,
+    color: TEXT,
+    backgroundColor: SURFACE,
     borderWidth: 1,
+    borderColor: BORDER,
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 12,
+    paddingVertical: 9,
   },
-  addMemoryBtn: {
+  memoryAddBtn: {
     backgroundColor: '#7c3aed',
     borderRadius: 12,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  addMemoryBtnText: { color: '#fff', fontSize: 12, fontWeight: '600' },
-  memoryCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 8,
-  },
-  memoryCategory: { fontSize: 10, fontWeight: '700', color: '#7c3aed', textTransform: 'uppercase' },
-  memoryText: { fontSize: 12, marginTop: 2 },
-  emptyText: { textAlign: 'center', fontSize: 12, marginTop: 40 },
-  burnAllBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 10,
-    paddingVertical: 10,
-  },
-  burnAllBtnText: { color: '#ef4444', fontSize: 12, fontWeight: '700' },
-  newSessionBtn: {
-    backgroundColor: '#7c3aed',
-    borderRadius: 12,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 10,
-  },
-  newSessionBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  newTempBtn: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#6366f1',
-    borderRadius: 12,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 8,
-  },
-  newTempBtnText: { color: '#4f46e5', fontWeight: '700', fontSize: 13 },
-  tempBanner: {
-    marginHorizontal: 14,
-    marginTop: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#818cf8',
-    backgroundColor: 'rgba(99, 102, 241, 0.08)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  tempBannerText: { fontSize: 11, fontWeight: '600', color: '#4f46e5', flex: 1 },
-  tempBannerExit: { fontSize: 11, fontWeight: '700', color: '#4f46e5' },
-  sessionCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 8,
-  },
-  sessionCardActive: {
-    borderColor: '#7c3aed',
-    backgroundColor: 'rgba(124, 58, 237, 0.08)',
-  },
-  sessionTitle: { fontSize: 13, fontWeight: '600' },
-  landingContainer: {
-    padding: 20,
-    paddingTop: 10,
-    paddingBottom: 24,
-  },
-  landingHero: {
-    marginBottom: 20,
-  },
-  landingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignSelf: 'flex-start',
-    marginBottom: 14,
-  },
-  landingBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#8B5CF6',
-  },
-  landingTitle: {
-    fontSize: 28,
-    fontWeight: '900',
-    lineHeight: 34,
-    letterSpacing: -0.5,
-    marginBottom: 8,
-  },
-  landingSubtitle: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  modeChipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 20,
-  },
-  promptGrid: {
-    gap: 10,
-    marginBottom: 20,
-  },
-  modernPromptCard: {
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  iconWrapper: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 42,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardBadge: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#8B5CF6',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  cardTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  cardDesc: {
-    fontSize: 11,
-    lineHeight: 15,
-  },
-  privacyTrustRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingTop: 8,
-  },
-  privacyTrustText: {
-    fontSize: 10,
-    color: '#94a3b8',
-    textAlign: 'center',
-  },
+  memoryCat: { color: VIOLET, fontSize: 10, fontWeight: '700', textTransform: 'uppercase' },
 })

@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase'
 import type { FytroMode, FytroMemory } from '@private-voices/shared'
-import { FYTRO_SYSTEM_PROMPT, FYTRO_MODE_INSTRUCTIONS } from '@private-voices/shared'
+import { FYTRO_SYSTEM_PROMPT, FYTRO_MODE_INSTRUCTIONS, FYTRO_SPEED_INSTRUCTIONS } from '@private-voices/shared'
 
 export interface FytroMobileSession {
   id: string
@@ -202,14 +202,34 @@ export class FytroService {
   }
 
   // ── 7. Send chat query to Fytro engine ──
+  // ── 7a. Transcribe a recorded voice clip (Groq Whisper via the web API) ──
+  static async transcribeAudio(uri: string): Promise<string> {
+    const ext = uri.split('.').pop()?.split('?')[0]?.toLowerCase() || 'm4a'
+    const mime = ext === 'wav' ? 'audio/wav' : ext === 'webm' ? 'audio/webm' : 'audio/m4a'
+    const form = new FormData()
+    form.append('file', { uri, name: `fytro-voice.${ext}`, type: mime } as any)
+
+    const res = await fetch(`${WEB_API_URL}/api/fytro/transcribe`, {
+      method: 'POST',
+      body: form,
+    })
+    if (!res.ok) {
+      throw new Error(`Transcription failed (${res.status})`)
+    }
+    const json = await res.json()
+    return String(json?.text || '').trim()
+  }
+
   static async queryFytro({
     messages,
     mode,
     memories,
+    speed = 'fast',
   }: {
-    messages: Array<{ role: 'user' | 'assistant'; content: string }>
+    messages: Array<{ role: 'user' | 'assistant'; content: string; imageUrl?: string }>
     mode: FytroMode
     memories: FytroMemory[]
+    speed?: 'fast' | 'thinking'
   }): Promise<string> {
     // 1. Try hitting the web app API endpoint first (with Groq LPUs)
     try {
@@ -219,6 +239,7 @@ export class FytroService {
         body: JSON.stringify({
           messages,
           mode,
+          speed,
           memories: memories.map((m) => ({ category: m.category, memoryText: m.memoryText })),
         }),
       })
@@ -242,15 +263,19 @@ export class FytroService {
         }
 
         const activeModeGuidance = FYTRO_MODE_INSTRUCTIONS[mode] || FYTRO_MODE_INSTRUCTIONS.sanctuary
-        const systemPrompt = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${memoryContextPrompt}`
+        const systemPrompt = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${FYTRO_SPEED_INSTRUCTIONS[speed] || ''}${memoryContextPrompt}`
 
         const groqMessages = [
           { role: 'system', content: systemPrompt },
           ...messages.map((m) => ({ role: m.role, content: m.content })),
         ]
 
-        // Try qwen/qwen3.8-27b first for fast, direct factual answers, then fall back to openai/gpt-oss-120b
-        for (const groqModel of ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']) {
+        // Fast: qwen first for quick answers. Thinking: reasoning model first.
+        const fallbackModels =
+          speed === 'thinking'
+            ? ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']
+            : ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
+        for (const groqModel of fallbackModels) {
           try {
             const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
               method: 'POST',

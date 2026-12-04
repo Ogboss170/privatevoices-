@@ -25,6 +25,14 @@ export default function AppShell({
   const [guestAuthOpen, setGuestAuthOpen] = useState(false)
   const [guestModalContext, setGuestModalContext] = useState({ title: '', desc: '' })
   const [fytroDrawerOpen, setFytroDrawerOpen] = useState(false)
+  const [fytroChatActive, setFytroChatActive] = useState(false)
+
+  useEffect(() => {
+    const onActive = (e: Event) => setFytroChatActive(!!(e as CustomEvent).detail?.active)
+    window.addEventListener('fytro:chat-active', onActive)
+    return () => window.removeEventListener('fytro:chat-active', onActive)
+  }, [])
+  const hideMobileDock = pathname === '/fytro' && fytroChatActive
 
   const desktopNavItems = [
     { href: '/feed',          label: t.home,          Icon: Home, protected: false },
@@ -259,7 +267,13 @@ export default function AppShell({
 
         {/* ── Main Feed Content ── */}
         <div className="flex-1 min-w-0 min-h-screen border-r border-gray-200/60 dark:border-slate-800/60 bg-white/40 dark:bg-slate-900/40">
-          <main className="max-w-2xl w-full mx-auto px-4 py-4 md:py-6 pb-24 md:pb-6">
+          <main
+            className={
+              pathname === '/fytro'
+                ? 'w-full'
+                : 'max-w-2xl w-full mx-auto px-4 py-4 md:py-6 pb-24 md:pb-6'
+            }
+          >
             {children}
           </main>
         </div>
@@ -307,6 +321,7 @@ export default function AppShell({
       />
 
         {/* ── Bottom tab bar (mobile view: fixed icon dock) ── */}
+      {!hideMobileDock && (
       <nav
         aria-label="Mobile Navigation"
         className="md:hidden fixed bottom-0 inset-x-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-gray-100 dark:border-slate-800 flex items-center justify-around px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-20 transition-colors shadow-lg"
@@ -365,6 +380,7 @@ export default function AppShell({
           )
         })}
       </nav>
+      )}
     </div>
   )
 }

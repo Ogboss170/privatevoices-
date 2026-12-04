@@ -3,7 +3,9 @@ import https from 'node:https'
 import {
   FYTRO_SYSTEM_PROMPT,
   FYTRO_MODE_INSTRUCTIONS,
+  FYTRO_SPEED_INSTRUCTIONS,
   FytroMode,
+  FytroSpeed,
 } from '@private-voices/shared'
 
 interface ChatMessage {
@@ -95,10 +97,12 @@ export async function POST(req: NextRequest) {
     const {
       messages = [],
       mode = 'sanctuary',
+      speed = 'fast',
       memories = [],
     }: {
       messages: ChatMessage[]
       mode: FytroMode
+      speed?: FytroSpeed
       memories?: Array<{ category: string; memoryText: string }>
     } = body
 
@@ -112,9 +116,16 @@ export async function POST(req: NextRequest) {
     }
 
     const activeModeGuidance = FYTRO_MODE_INSTRUCTIONS[mode] || FYTRO_MODE_INSTRUCTIONS.sanctuary
-    const completeSystemInstruction = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${memoryContextPrompt}`
+    const speedGuidance = FYTRO_SPEED_INSTRUCTIONS[speed as FytroSpeed] || FYTRO_SPEED_INSTRUCTIONS.fast
+    const completeSystemInstruction = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${speedGuidance}${memoryContextPrompt}`
 
     const hasImages = messages.some((m) => m.imageUrl)
+
+    // Fast: qwen first. Thinking: reasoning model first. Images always use the multimodal qwen model.
+    const textModelOrder =
+      speed === 'thinking'
+        ? ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']
+        : ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
 
     const groqMessages = [
       { role: 'system', content: completeSystemInstruction },
@@ -137,9 +148,7 @@ export async function POST(req: NextRequest) {
     // ── Tier 1: Groq Engine (Ultra-fast LPUs, Qwen / Llama models) ──
     if (GROQ_KEY) {
       // Prioritize qwen/qwen3.8-27b which has native multimodal image understanding & fast text reasoning
-      const groqModels = hasImages
-        ? ['qwen/qwen3.8-27b']
-        : ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
+      const groqModels = hasImages ? ['qwen/qwen3.8-27b'] : textModelOrder
 
       for (const groqModel of groqModels) {
         try {
@@ -218,9 +227,7 @@ export async function POST(req: NextRequest) {
 
     // ── Tier 1B: If streaming attempt was not returned, try fast direct completion ──
     if (GROQ_KEY) {
-      const fallbackGroqModels = hasImages
-        ? ['qwen/qwen3.8-27b']
-        : ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
+      const fallbackGroqModels = hasImages ? ['qwen/qwen3.8-27b'] : textModelOrder
       for (const groqModel of fallbackGroqModels) {
         try {
           const directText = await callGroqHttps(GROQ_KEY, {

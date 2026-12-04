@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import React, { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
@@ -33,6 +33,11 @@ import {
   Shield,
   Zap,
   Image as ImageIcon,
+  ChevronDown,
+  Settings,
+  ArrowUp,
+  Square,
+  SquarePen,
 } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import type {
@@ -41,7 +46,8 @@ import type {
   FytroReaction,
   FytroVoiceId,
 } from '@private-voices/shared'
-import { FYTRO_VOICE_OPTIONS } from '@private-voices/shared'
+import { FYTRO_VOICE_OPTIONS, FYTRO_SPEED_OPTIONS } from '@private-voices/shared'
+import type { FytroSpeed } from '@private-voices/shared'
 import { FytroResponseActionBar } from '@/components/fytro/FytroResponseActionBar'
 
 interface Message {
@@ -138,6 +144,21 @@ export default function FytroPage(): React.JSX.Element {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const recognitionRef = useRef<any>(null)
+  const [speed, setSpeed] = useState<FytroSpeed>('fast')
+  const [isIncognito, setIsIncognito] = useState(false)
+  const [showModeMenu, setShowModeMenu] = useState(false)
+  const [showSpeedMenu, setShowSpeedMenu] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
+
+  // Tell AppShell to hide the mobile dock once a conversation starts
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('fytro:chat-active', { detail: { active: messages.length > 0 } }))
+  }, [messages.length])
+  useEffect(() => {
+    return () => {
+      window.dispatchEvent(new CustomEvent('fytro:chat-active', { detail: { active: false } }))
+    }
+  }, [])
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -574,6 +595,7 @@ export default function FytroPage(): React.JSX.Element {
             imageUrl: m.imageUrl,
           })),
           mode: activeMode,
+          speed,
           memories: isTemporaryChat
             ? []
             : memories.map((m) => ({
@@ -693,516 +715,341 @@ export default function FytroPage(): React.JSX.Element {
     handleSend(precedingUserText)
   }
 
+  const ephemeral = isTemporaryChat || isIncognito
+  const chatActive = messages.length > 0
+
+  const resetConversation = () => {
+    setMessages([])
+    setCurrentSessionId(null)
+    setFeedbackMap({})
+    setSelectedImage(null)
+    setInput('')
+    setShowVault(false)
+  }
+
+  const handleSelectMode = (choice: FytroMode | 'incognito') => {
+    setShowModeMenu(false)
+    if (choice === 'incognito') {
+      setActiveMode('shield')
+      setIsIncognito(true)
+      setIsTemporaryChat(true)
+      resetConversation()
+      return
+    }
+    if (isIncognito) {
+      setIsIncognito(false)
+      setIsTemporaryChat(false)
+      resetConversation()
+    }
+    setActiveMode(choice)
+  }
+
+  const MODE_MENU: Array<{ id: FytroMode | 'incognito'; label: string; desc: string }> = [
+    { id: 'sanctuary', label: 'Sanctuary', desc: 'Warm, thoughtful and accurate' },
+    { id: 'challenger', label: 'Challenger', desc: 'Stress-test ideas and assumptions' },
+    { id: 'creative', label: 'Creative', desc: 'Brainstorm and write vividly' },
+    { id: 'incognito', label: 'Masked Incognito', desc: 'Anonymity Shield, nothing saved' },
+  ]
+
+  const subtitle = isIncognito
+    ? 'Masked Incognito Â· nothing is saved'
+    : isTemporaryChat
+    ? 'Temporary chat Â· not saved to history'
+    : 'Ask Fytro anything...'
+
+  const canSend = (!!input.trim() || !!selectedImage) && !thinking
+
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] max-w-2xl mx-auto border-x border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm relative">
-      {/* Header */}
-      <div className="px-4 py-3 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-20">
-        <div className="flex items-center gap-2.5">
-          <Link
-            href="/feed"
-            className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors"
-          >
-            <ArrowLeft size={18} />
-          </Link>
-          <div className="flex items-center gap-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/images/fytro-emblem.jpg"
-              alt="Fytro"
-              className="w-8 h-8 rounded-full object-cover shadow-sm ring-1 ring-purple-400/30"
-            />
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h1 className="font-extrabold text-sm text-gray-900 dark:text-white tracking-tight">
-                  Fytro
-                </h1>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60">
-                  Mind Space
-                </span>
-              </div>
-              <p className="text-[10px] text-gray-400">Think freely. Explore deeply.</p>
-            </div>
-          </div>
-        </div>
+    <div
+      className={`fytro-root flex flex-col relative overflow-hidden bg-[#05030f] text-white ${
+        chatActive ? 'h-[100dvh]' : 'h-[calc(100dvh-4rem)]'
+      } md:h-screen`}
+    >
+      {/* Ambient glows */}
+      <div className="pointer-events-none absolute -top-32 -right-40 w-[420px] h-[420px] rounded-full bg-violet-700/25 blur-3xl" />
+      <div className="pointer-events-none absolute bottom-10 -left-48 w-[420px] h-[420px] rounded-full bg-indigo-700/20 blur-3xl" />
 
-        {/* History, Mode Selector Chips, Memory Vault & Burn */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Temporary Chat Toggle */}
-          <button
-            onClick={() => toggleTemporaryChat()}
-            title={isTemporaryChat ? 'Exit Temporary Chat' : 'Start Temporary Chat (not saved)'}
-            className={`p-2 rounded-full transition-all text-xs flex items-center gap-1 font-semibold ${
-              isTemporaryChat
-                ? 'bg-indigo-600 text-white shadow-xs ring-2 ring-indigo-300 dark:ring-indigo-800'
-                : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <EyeOff size={16} />
-            <span className="hidden sm:inline">{isTemporaryChat ? 'Temporary' : 'Temp'}</span>
-          </button>
-
-          {/* Multi-Session History Drawer Button */}
+      {/* Top bar */}
+      <div className="relative z-20 flex items-center justify-between px-3 py-2.5">
+        <div className="flex items-center min-w-[120px]">
           <button
             onClick={() => {
-              setShowHistoryDrawer(!showHistoryDrawer)
-              setShowVault(false)
+              const next = !isTemporaryChat
+              setIsTemporaryChat(next)
+              if (!next) setIsIncognito(false)
+              resetConversation()
             }}
-            title="Chat History & Sessions"
-            className={`p-2 rounded-full transition-all text-xs flex items-center gap-1 font-semibold ${
-              showHistoryDrawer
-                ? 'bg-purple-600 text-white shadow-xs'
-                : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'
-            }`}
+            title={isTemporaryChat ? 'Exit temporary chat' : 'Temporary chat'}
+            aria-label="Temporary Chat"
+            className={`p-2 rounded-full transition-colors ${isTemporaryChat ? 'bg-violet-500/20 text-violet-300' : 'hover:bg-white/10'}`}
           >
-            <History size={16} />
-            <span className="hidden sm:inline">Sessions</span>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 3a9 9 0 0 1 7.8 13.5L21 21l-4.6-1.2A9 9 0 1 1 12 3z"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeDasharray="2.6 2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </button>
+        </div>
 
-          <div className="hidden md:flex items-center bg-gray-100 dark:bg-slate-800/80 p-0.5 rounded-full border border-gray-200/60 dark:border-slate-700/60 text-[11px]">
-            <button
-              onClick={() => setActiveMode('sanctuary')}
-              className={`px-2.5 py-1 rounded-full font-bold transition-all ${
-                activeMode === 'sanctuary'
-                  ? 'bg-white dark:bg-slate-900 text-purple-600 dark:text-purple-300 shadow-xs'
-                  : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'
-              }`}
-            >
-              Sanctuary
-            </button>
-            <button
-              onClick={() => setActiveMode('challenger')}
-              className={`px-2.5 py-1 rounded-full font-bold transition-all ${
-                activeMode === 'challenger'
-                  ? 'bg-white dark:bg-slate-900 text-purple-600 dark:text-purple-300 shadow-xs'
-                  : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'
-              }`}
-            >
-              Challenger
-            </button>
-            <button
-              onClick={() => setActiveMode('creative')}
-              className={`px-2.5 py-1 rounded-full font-bold transition-all ${
-                activeMode === 'creative'
-                  ? 'bg-white dark:bg-slate-900 text-purple-600 dark:text-purple-300 shadow-xs'
-                  : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'
-              }`}
-            >
-              Creative
-            </button>
-          </div>
+        <div className="relative">
+          <button
+            onClick={() => setShowModeMenu((v) => !v)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-white/10 text-lg font-bold"
+            aria-label="Fytro modes"
+          >
+            Fytro <ChevronDown size={18} />
+          </button>
+          {showModeMenu && (
+            <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 rounded-2xl bg-[#100c22] border border-white/10 shadow-2xl p-1.5 z-40">
+              {MODE_MENU.map((m) => {
+                const selected = m.id === 'incognito' ? isIncognito : !isIncognito && activeMode === m.id
+                return (
+                  <button
+                    key={m.id}
+                    onClick={() => handleSelectMode(m.id)}
+                    className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/5 flex items-center justify-between"
+                  >
+                    <span>
+                      <span className="block text-sm font-semibold">{m.label}</span>
+                      <span className="block text-xs text-white/50">{m.desc}</span>
+                    </span>
+                    {selected && <Check size={16} className="text-violet-400" />}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
 
-          {/* Multi-Voice Selector Dropdown Button */}
-          <div className="relative">
+        <div className="flex items-center justify-end min-w-[120px]">
+          <button
+            onClick={() => setShowHistoryDrawer(true)}
+            className="p-2 rounded-full hover:bg-white/10"
+            title="History"
+            aria-label="History"
+          >
+            <History size={21} />
+          </button>
+          <button onClick={resetConversation} className="p-2 rounded-full hover:bg-white/10" title="New chat" aria-label="New chat">
+            <SquarePen size={20} />
+          </button>
+          <button
+            onClick={() => setShowSettings((v) => !v)}
+            className="p-2 rounded-full hover:bg-white/10"
+            title="Settings"
+            aria-label="Settings"
+          >
+            <Settings size={21} />
+          </button>
+        </div>
+
+        {showSettings && (
+          <div className="absolute right-3 top-full mt-1 w-72 rounded-2xl bg-[#100c22] border border-white/10 shadow-2xl p-1.5 z-40">
+            <p className="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wider text-white/40 font-bold">Voice persona</p>
+            {FYTRO_VOICE_OPTIONS.map((v) => (
+              <button
+                key={v.id}
+                onClick={() => handleSelectVoice(v.id)}
+                className="w-full text-left px-3 py-2 rounded-xl hover:bg-white/5 flex items-center justify-between text-sm"
+              >
+                <span>
+                  {v.name}
+                  <span className="block text-xs text-white/50">{v.tone}</span>
+                </span>
+                {selectedVoice === v.id && <Check size={14} className="text-violet-400" />}
+              </button>
+            ))}
+            <div className="h-px bg-white/10 my-1" />
             <button
               onClick={() => {
-                setShowVoiceMenu(!showVoiceMenu)
-                setShowVault(false)
-                setShowHistoryDrawer(false)
+                setShowVault(true)
+                setShowSettings(false)
               }}
-              title="Voice Selection"
-              className={`p-2 rounded-full transition-all text-xs flex items-center gap-1 font-semibold ${
-                showVoiceMenu
-                  ? 'bg-purple-600 text-white shadow-xs'
-                  : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'
-              }`}
+              className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/5 flex items-center gap-2 text-sm"
             >
-              <Volume2 size={16} />
-              <span className="hidden sm:inline capitalize">
-                {FYTRO_VOICE_OPTIONS.find((v) => v.id === selectedVoice)?.name.split(' ')[0] || 'Voice'}
-              </span>
+              <Brain size={16} /> Memory Vault ({memories.length})
             </button>
-
-            {/* Voice Menu Popover */}
-            {showVoiceMenu && (
-              <div className="absolute right-0 top-full mt-2 w-72 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-200/80 dark:border-slate-800 p-2 z-40">
-                <div className="px-3 py-2 border-b border-gray-100 dark:border-slate-800 mb-1">
-                  <p className="text-xs font-bold text-gray-900 dark:text-white flex items-center justify-between">
-                    <span>Fytro Voice Persona</span>
-                    <span className="text-[10px] text-purple-600 dark:text-purple-400 font-semibold uppercase tracking-wider">
-                      5 Voices
-                    </span>
-                  </p>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                    Select the vocal tone for reading answers aloud.
-                  </p>
-                </div>
-                <div className="space-y-1">
-                  {FYTRO_VOICE_OPTIONS.map((v) => {
-                    const isSelected = selectedVoice === v.id
-                    return (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => handleSelectVoice(v.id)}
-                        className={`w-full text-left p-2 rounded-xl transition-all flex items-start justify-between gap-2 ${
-                          isSelected
-                            ? 'bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/60'
-                            : 'hover:bg-gray-50 dark:hover:bg-slate-800/70'
-                        }`}
-                      >
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-bold text-gray-900 dark:text-white">
-                              {v.name}
-                            </span>
-                            <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-gray-400 capitalize">
-                              {v.gender}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-purple-600 dark:text-purple-400 font-medium truncate mt-0.5">
-                            {v.tone}
-                          </p>
-                          <p className="text-[10px] text-gray-400 dark:text-gray-500 line-clamp-1 mt-0.5">
-                            {v.description}
-                          </p>
-                        </div>
-                        {isSelected && (
-                          <Check size={14} className="text-purple-600 dark:text-purple-400 shrink-0 mt-1" />
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
+            <button
+              onClick={() => {
+                setShowSettings(false)
+                setShowSpeedMenu(true)
+              }}
+              className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/5 flex items-center gap-2 text-sm"
+            >
+              <Zap size={16} /> Response mode: {speed === 'fast' ? 'Fast' : 'Thinking'}
+            </button>
+            <button
+              onClick={() => {
+                setShowSettings(false)
+                resetConversation()
+              }}
+              className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/5 flex items-center gap-2 text-sm text-rose-400"
+            >
+              <Flame size={16} /> Clear conversation
+            </button>
           </div>
-
-          <button
-            onClick={() => {
-              setShowVault(!showVault)
-              setShowHistoryDrawer(false)
-            }}
-            title="Memory Vault (User-Governed Memory)"
-            className={`p-2 rounded-full transition-all text-xs flex items-center gap-1 font-semibold ${
-              showVault
-                ? 'bg-purple-600 text-white shadow-xs'
-                : 'text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40'
-            }`}
-          >
-            <Brain size={16} />
-            <span className="hidden sm:inline">Vault ({memories.length})</span>
-          </button>
-
-          <button
-            onClick={handleClear}
-            title="Clear Screen"
-            className="p-2 text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-full transition-all text-xs flex items-center gap-1 font-semibold"
-          >
-            <Flame size={16} />
-            <span className="hidden sm:inline">Clear</span>
-          </button>
-        </div>
+        )}
       </div>
 
-      {/* Slide-over Drawer: Sessions History */}
+      {/* History drawer */}
       {showHistoryDrawer && (
-        <div className="absolute inset-y-0 right-0 w-80 bg-white dark:bg-slate-900 border-l border-gray-200 dark:border-slate-800 z-30 shadow-xl flex flex-col p-4">
-          <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-              <History size={18} className="text-purple-600" />
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white">Past Explorations</h3>
+        <div className="absolute inset-0 z-30 flex justify-end bg-black/50" onClick={() => setShowHistoryDrawer(false)}>
+          <div
+            className="w-80 max-w-[85%] h-full bg-[#100c22] border-l border-white/10 p-4 flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3">
+              <h3 className="font-bold">History</h3>
+              <button onClick={() => setShowHistoryDrawer(false)} className="p-1 text-white/60 hover:text-white">
+                <X size={18} />
+              </button>
             </div>
             <button
-              onClick={() => setShowHistoryDrawer(false)}
-              className="p-1 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              onClick={() => {
+                resetConversation()
+                setShowHistoryDrawer(false)
+              }}
+              className="w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-sm font-bold flex items-center justify-center gap-2"
             >
-              <X size={16} />
+              <Plus size={15} /> New chat
             </button>
-          </div>
-
-          <button
-            onClick={startNewSession}
-            className="mt-3 w-full py-2 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-xs"
-          >
-            <Plus size={14} />
-            <span>Start Fresh Exploration</span>
-          </button>
-
-          <button
-            onClick={() => toggleTemporaryChat(true)}
-            className="mt-2 w-full py-2 px-3 rounded-xl border border-dashed border-indigo-400 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-xs font-bold transition-all flex items-center justify-center gap-2"
-          >
-            <EyeOff size={14} />
-            <span>New Temporary Chat</span>
-          </button>
-
-          <div className="flex-1 overflow-y-auto mt-4 space-y-1.5">
-            {sessions.length === 0 ? (
-              <p className="text-xs text-gray-400 text-center py-8">
-                No past sessions yet. Start typing to begin an exploration.
-              </p>
-            ) : (
-              sessions.map((s) => {
-                const isSelected = currentSessionId === s.id
-                return (
+            <div className="flex-1 overflow-y-auto mt-3 space-y-1">
+              {loadingSessions ? (
+                <p className="text-xs text-white/40 text-center py-8">Loading...</p>
+              ) : sessions.length === 0 ? (
+                <p className="text-xs text-white/40 text-center py-8">No conversations yet.</p>
+              ) : (
+                sessions.map((s) => (
                   <div
                     key={s.id}
-                    onClick={() => selectSession(s)}
-                    className={`p-2.5 rounded-xl cursor-pointer text-xs flex items-center justify-between group transition-all ${
-                      isSelected
-                        ? 'bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-purple-900 dark:text-purple-200 font-semibold'
-                        : 'hover:bg-gray-50 dark:hover:bg-slate-800/60 text-gray-700 dark:text-gray-300'
+                    onClick={() => {
+                      setIsIncognito(false)
+                      selectSession(s)
+                    }}
+                    className={`group p-2.5 rounded-xl cursor-pointer text-sm flex items-center justify-between ${
+                      currentSessionId === s.id ? 'bg-violet-500/15' : 'hover:bg-white/5'
                     }`}
                   >
-                    <div className="flex items-center gap-2 truncate">
-                      <MessageSquare size={14} className="text-purple-500 shrink-0" />
+                    <span className="flex items-center gap-2 truncate">
+                      <MessageSquare size={14} className="text-violet-400 shrink-0" />
                       <span className="truncate">{s.title}</span>
-                    </div>
+                    </span>
                     <button
                       onClick={(e) => handleDeleteSession(s.id, e)}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-rose-500 rounded transition-all"
-                      title="Delete session"
+                      className="opacity-0 group-hover:opacity-100 p-1 text-white/40 hover:text-rose-400"
                     >
                       <Trash2 size={13} />
                     </button>
                   </div>
-                )
-              })
-            )}
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      {/* Messages or Memory Vault View */}
+      {/* Body */}
       {showVault ? (
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          <div className="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-3">
-            <div>
-              <h2 className="text-base font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
-                <Brain size={18} className="text-purple-600" />
-                <span>Self-Sovereign Memory Vault</span>
-              </h2>
-              <p className="text-xs text-gray-500">
-                You control everything Fytro remembers about you. Review, add, or delete individual memories at any time.
-              </p>
-            </div>
-            {memories.length > 0 && (
-              <button
-                onClick={handleBurnMemories}
-                className="text-xs font-bold text-rose-500 hover:text-rose-600 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/40 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-              >
-                Burn All Memories
-              </button>
-            )}
+        <div className="relative z-10 flex-1 overflow-y-auto px-4 py-3 space-y-4 max-w-2xl w-full mx-auto">
+          <div className="flex items-center justify-between">
+            <h2 className="font-extrabold flex items-center gap-2">
+              <Brain size={18} className="text-violet-400" /> Memory Vault
+            </h2>
+            <button onClick={() => setShowVault(false)} className="p-1 text-white/60 hover:text-white">
+              <X size={18} />
+            </button>
           </div>
-
-          {/* Add New Memory Card */}
-          <form onSubmit={handleAddMemory} className="p-3.5 rounded-2xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/60 dark:border-purple-800/40 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
-                <Plus size={14} />
-                <span>Teach Fytro a Core Memory</span>
-              </span>
-              <select
-                value={newMemoryCategory}
-                onChange={(e) => setNewMemoryCategory(e.target.value as any)}
-                className="text-[11px] font-semibold bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800/60 rounded-lg px-2 py-1 text-purple-800 dark:text-purple-200"
-              >
-                <option value="perspective">Perspective</option>
-                <option value="value">Value</option>
-                <option value="dilemma">Dilemma</option>
-                <option value="goal">Goal</option>
-                <option value="context">Context</option>
-              </select>
-            </div>
-            <textarea
+          <form onSubmit={handleAddMemory} className="flex gap-2">
+            <input
               value={newMemoryText}
               onChange={(e) => setNewMemoryText(e.target.value)}
-              placeholder="e.g., 'I value direct honesty and skepticism toward mainstream consensus' or 'I am building an anonymous social space...'"
-              className="w-full text-xs p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800/60 text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-purple-500 resize-none h-16"
+              placeholder="Teach Fytro something about you..."
+              className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm placeholder-white/40 focus:outline-none focus:ring-1 focus:ring-violet-500"
             />
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={!newMemoryText.trim() || savingMemory}
-                className="text-xs font-bold bg-purple-600 hover:bg-purple-700 disabled:opacity-40 text-white px-3.5 py-1.5 rounded-xl transition-all shadow-xs flex items-center gap-1.5"
-              >
-                <Check size={13} />
-                <span>{savingMemory ? 'Saving...' : 'Add to Vault'}</span>
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={!newMemoryText.trim() || savingMemory}
+              className="px-3 rounded-xl bg-violet-600 disabled:opacity-40"
+            >
+              <Plus size={16} />
+            </button>
           </form>
-
-          {/* List of active memories */}
-          <div className="space-y-2">
-            <h3 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-              Active Context Items ({memories.length})
-            </h3>
-            {vaultLoading ? (
-              <p className="text-xs text-gray-400">Loading memory vault...</p>
-            ) : memories.length === 0 ? (
-              <div className="p-6 rounded-2xl border border-dashed border-gray-200 dark:border-slate-800 text-center space-y-1">
-                <Brain size={24} className="mx-auto text-gray-400 mb-1" />
-                <p className="text-xs font-bold text-gray-700 dark:text-gray-300">Vault is empty</p>
-                <p className="text-[11px] text-gray-400">
-                  Fytro remembers nothing across sessions until you store thoughts above.
-                </p>
-              </div>
-            ) : (
-              memories.map((m) => (
-                <div
-                  key={m.id}
-                  className="p-3 rounded-2xl bg-gray-50 dark:bg-slate-900/60 border border-gray-200/80 dark:border-slate-800 flex items-start justify-between gap-3 group"
-                >
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
-                      {m.category}
-                    </span>
-                    <p className="text-xs text-gray-800 dark:text-gray-200 leading-relaxed pt-0.5">
-                      {m.memoryText}
-                    </p>
+          {vaultLoading ? (
+            <p className="text-xs text-white/40">Loading...</p>
+          ) : memories.length === 0 ? (
+            <p className="text-xs text-white/40 text-center py-8">Vault is empty.</p>
+          ) : (
+            <div className="space-y-2">
+              {memories.map((m) => (
+                <div key={m.id} className="group p-3 rounded-xl bg-white/5 border border-white/10 flex justify-between gap-3">
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-violet-400">{m.category}</span>
+                    <p className="text-sm">{m.memoryText}</p>
                   </div>
-                  <button
-                    onClick={() => handleDeleteMemory(m.id)}
-                    className="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-rose-500 rounded-lg transition-all"
-                    title="Forget this memory"
-                  >
+                  <button onClick={() => handleDeleteMemory(m.id)} className="text-white/40 hover:text-rose-400">
                     <Trash2 size={14} />
                   </button>
                 </div>
-              ))
-            )}
-          </div>
-        </div>
-      ) : (
-        /* Conversation Stream / Front Entry */
-        <div className="flex-1 overflow-y-auto px-4 py-3 flex flex-col justify-between">
-          {isTemporaryChat && (
-            <div className="mb-3 px-3.5 py-2 rounded-2xl border border-dashed border-indigo-300 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/30 flex items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300 min-w-0">
-                <EyeOff size={14} className="shrink-0" />
-                <span className="truncate font-medium">
-                  Temporary Chat • Not saved to history or Memory Vault
-                </span>
-              </div>
-              <button
-                onClick={() => toggleTemporaryChat(false)}
-                className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline shrink-0"
-              >
-                Exit
+              ))}
+              <button onClick={handleBurnMemories} className="text-xs font-bold text-rose-400 hover:underline">
+                Burn all memories
               </button>
             </div>
           )}
-
-          {messages.length === 0 ? (
-            <div className="my-auto py-6 max-w-lg mx-auto w-full space-y-6 text-center animate-in fade-in duration-300">
-              {isTemporaryChat ? (
-                <div className="w-16 h-16 mx-auto rounded-3xl flex items-center justify-center text-white shadow-xl bg-gradient-to-tr from-slate-700 via-indigo-700 to-purple-700 border-2 border-dashed border-indigo-300">
-                  <EyeOff size={30} />
+        </div>
+      ) : !chatActive ? (
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/fytro-emblem.jpg"
+            alt="Fytro"
+            className="w-40 h-40 md:w-44 md:h-44 rounded-full object-cover mb-6 shadow-[0_0_80px_rgba(124,58,237,0.55)]"
+          />
+          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">What should we explore?</h1>
+          <p className="text-lg text-violet-400 mt-1.5">{subtitle}</p>
+        </div>
+      ) : (
+        <div className="relative z-10 flex-1 overflow-y-auto">
+          <div className="max-w-2xl mx-auto px-4 py-3 space-y-5">
+            {messages.map((m) =>
+              m.role === 'user' ? (
+                <div key={m.id} className="flex justify-end">
+                  <div className="max-w-[82%] bg-white/10 rounded-3xl rounded-br-md px-4 py-2.5 text-[15px] leading-relaxed">
+                    {m.imageUrl && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img src={m.imageUrl} alt="Attachment" className="mb-2 max-h-56 rounded-xl object-cover" />
+                    )}
+                    <p className="whitespace-pre-wrap">{m.content}</p>
+                  </div>
                 </div>
               ) : (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src="/images/fytro-emblem.jpg"
-                  alt="Fytro"
-                  className="w-16 h-16 mx-auto rounded-full object-cover shadow-xl shadow-purple-500/25 ring-2 ring-purple-400/30"
-                />
-              )}
-
-              <div className="space-y-2">
-                <h2 className="text-2xl font-black tracking-tight text-gray-900 dark:text-white">
-                  {isTemporaryChat
-                    ? 'Temporary Chat'
-                    : userName
-                    ? `Welcome, ${userName}`
-                    : 'Welcome to Fytro'}
-                </h2>
-                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 max-w-sm mx-auto leading-relaxed">
-                  {isTemporaryChat
-                    ? "This chat won't appear in your session history, won't use Memory Vault, and disappears when you leave or exit."
-                    : 'Your private sanctuary to untangle feelings, think through ideas, or reflect without judgment.'}
-                </p>
-              </div>
-
-              {/* Minimal prompt starters */}
-              <div className="flex items-center justify-center gap-2 flex-wrap pt-2">
-                <button
-                  onClick={() => handleSend('I just need to vent and get this off my chest: ')}
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 hover:border-purple-500 text-gray-700 dark:text-gray-300 shadow-2xs hover:scale-105 transition-all"
-                >
-                  💭 Venting Mode
-                </button>
-                <button
-                  onClick={() => handleSend('Challenge my assumptions on this perspective: ')}
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 hover:border-purple-500 text-gray-700 dark:text-gray-300 shadow-2xs hover:scale-105 transition-all"
-                >
-                  ⚔️ Steel-Man
-                </button>
-                <button
-                  onClick={() => handleSend('Help me reframe this thought without judgment: ')}
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 hover:border-purple-500 text-gray-700 dark:text-gray-300 shadow-2xs hover:scale-105 transition-all"
-                >
-                  ✨ Reframe
-                </button>
-              </div>
-
-              <div className="pt-4 flex items-center justify-center gap-2 text-[11px] text-gray-400">
-                <Lock size={12} className="text-emerald-500" />
-                <span>Private & Encrypted • Never trained on your personal sessions</span>
-              </div>
-            </div>
-          ) : (
-            /* Active Message Flow */
-            <div className="space-y-4">
-              {messages.map((m) => {
-            const isUser = m.role === 'user'
-            return (
-              <div
-                key={m.id}
-                className={`flex gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}
-              >
-                {!isUser && (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src="/images/fytro-emblem.jpg"
-                    alt="Fytro"
-                    className="w-7 h-7 rounded-full object-cover shrink-0 shadow-2xs mt-0.5 ring-1 ring-purple-400/25"
-                  />
-                )}
-                <div
-                  className={`max-w-[85%] sm:max-w-[78%] rounded-2xl px-4 py-2.5 text-xs sm:text-sm leading-relaxed ${
-                    isUser
-                      ? 'bg-purple-600 text-white rounded-br-xs shadow-xs'
-                      : 'bg-gray-100 dark:bg-slate-800/80 text-gray-800 dark:text-gray-100 rounded-bl-xs border border-gray-200/50 dark:border-slate-700/50'
-                  }`}
-                >
-                  {m.imageUrl && (
-                    <div className="mb-2 overflow-hidden rounded-xl border border-white/20 dark:border-slate-700/60 max-w-xs">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={m.imageUrl}
-                        alt="Uploaded context"
-                        className="w-full h-auto max-h-56 object-cover rounded-lg"
-                      />
-                    </div>
-                  )}
-                  {/* Formatted message content */}
-                  <div className="space-y-2 leading-relaxed">
+                <div key={m.id}>
+                  <div className="flex items-center gap-2 mb-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/images/fytro-emblem.jpg" alt="" className="w-6 h-6 rounded-full object-cover" />
+                    <span className="text-sm font-bold">Fytro</span>
+                  </div>
+                  <div className="space-y-3 text-[15px] leading-7 text-white/90">
                     {m.content ? (
                       m.content
-                        .replace(/^#{1,6}\s+/gm, '') // Strip raw markdown headers (#, ##, ###)
-                        .replace(/\n{3,}/g, '\n\n')  // Normalize excessive line breaks
+                        .replace(/^#{1,6}\s+/gm, '')
+                        .replace(/\n{3,}/g, '\n\n')
                         .split('\n\n')
-                        .map((paragraph, idx) => (
-                          <p key={idx} className="whitespace-pre-wrap">
-                            {paragraph.trim()}
+                        .map((p, i) => (
+                          <p key={i} className="whitespace-pre-wrap">
+                            {p.trim()}
                           </p>
                         ))
                     ) : (
-                      <p className="italic opacity-70">Thinking...</p>
+                      <p className="italic text-white/50">{speed === 'thinking' ? 'Thinking deeply...' : 'Thinking...'}</p>
                     )}
                   </div>
-                  <div
-                    className={`text-[9px] mt-1.5 flex items-center justify-between ${
-                      isUser ? 'text-purple-200' : 'text-gray-400'
-                    }`}
-                  >
-                    <span />
-                    <span>{m.timestamp}</span>
-                  </div>
-
-                  {/* Clean, responsive Fytro response action bar */}
-                  {!isUser && (
+                  <div className="dark">
                     <FytroResponseActionBar
                       messageId={m.id}
                       sessionId={currentSessionId}
@@ -1212,134 +1059,146 @@ export default function FytroPage(): React.JSX.Element {
                       currentReaction={feedbackMap[m.id] || null}
                       onRegenerate={() => handleRegenerate(m.id)}
                       onToggleSpeech={speakText}
-                      onReactionChange={(reaction) => {
+                      onReactionChange={(reaction) =>
                         setFeedbackMap((prev) => {
-                          const updated = { ...prev }
-                          if (reaction) {
-                            updated[m.id] = reaction
-                          } else {
-                            delete updated[m.id]
-                          }
-                          return updated
+                          const u = { ...prev }
+                          if (reaction) u[m.id] = reaction
+                          else delete u[m.id]
+                          return u
                         })
-                      }}
+                      }
                     />
-                  )}
+                  </div>
                 </div>
+              )
+            )}
+            {thinking && messages[messages.length - 1]?.role === 'user' && (
+              <div className="flex items-center gap-2 text-white/50 text-sm">
+                <span className="w-2 h-2 rounded-full bg-violet-500 animate-ping" />
+                {speed === 'thinking' ? 'Thinking deeply...' : 'Thinking...'}
               </div>
-            )
-          })}
-
-          {thinking && (
-            <div className="flex gap-2.5 items-center text-gray-400 text-xs pl-9">
-              <span className="w-2 h-2 rounded-full bg-purple-500 animate-ping" />
-              <span>Thinking...</span>
-            </div>
-          )}
-          <div ref={messagesEndRef} />
-            </div>
-          )}
+            )}
+            <div ref={messagesEndRef} />
+          </div>
         </div>
       )}
 
-      {/* Input Tray */}
-      <div className="p-3 border-t border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900">
-        {/* Selected Image Preview */}
-        {selectedImage && (
-          <div className="mb-2 relative inline-block group px-1">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={selectedImage}
-              alt="Selected preview"
-              className="w-16 h-16 object-cover rounded-xl border border-purple-500 shadow-sm"
-            />
-            <button
-              type="button"
-              onClick={() => setSelectedImage(null)}
-              className="absolute -top-1.5 -right-1.5 bg-gray-900/90 text-white rounded-full p-1 hover:bg-black transition-all"
-              title="Remove image"
-            >
-              <X size={12} />
-            </button>
-          </div>
-        )}
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            handleSend()
-          }}
-          className="flex items-end gap-2 bg-gray-50/90 dark:bg-slate-800/90 rounded-2xl px-3 py-2 border border-gray-200/80 dark:border-slate-700/80 focus-within:ring-2 focus-within:ring-purple-500/40 focus-within:border-purple-500/80 shadow-xs transition-all"
-        >
-          {/* Hidden File Input */}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleImageSelect}
-            className="hidden"
-          />
-
-          {/* Add Image Button */}
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-purple-50 dark:hover:bg-slate-700/50 transition-colors shrink-0"
-            title="Attach image"
-          >
-            <ImageIcon size={18} />
-          </button>
-
-          {/* Auto-growing Textarea */}
-          <textarea
-            ref={textareaRef}
-            rows={1}
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value)
-              e.target.style.height = 'auto'
-              e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                handleSend()
-              }
-            }}
-            placeholder={
-              selectedImage
-                ? 'Ask Fytro about this image...'
-                : isListening
-                ? 'Listening to your voice...'
-                : 'Ask Fytro, test an idea, or untangle a dilemma...'
-            }
-            className="flex-1 bg-transparent py-1.5 px-1 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-none resize-none max-h-28 overflow-y-auto leading-relaxed"
-          />
-          {speechSupported && (
-            <button
-              type="button"
-              onClick={toggleListening}
-              className={`p-2 rounded-xl transition-all flex items-center justify-center ${
-                isListening
-                  ? 'bg-rose-500 text-white animate-pulse shadow-sm'
-                  : 'text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-gray-100 dark:hover:bg-slate-700/50'
-              }`}
-              title={isListening ? 'Stop listening' : 'Speak to Fytro'}
-            >
-              {isListening ? <MicOff size={16} /> : <Mic size={16} />}
-            </button>
+      {/* Composer */}
+      <div className="relative z-20 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="max-w-2xl mx-auto">
+          {selectedImage && (
+            <div className="mb-2 ml-2 relative inline-block">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={selectedImage} alt="Selected" className="w-16 h-16 object-cover rounded-xl border border-violet-500" />
+              <button
+                type="button"
+                onClick={() => setSelectedImage(null)}
+                className="absolute -top-1.5 -right-1.5 bg-black/90 rounded-full p-1"
+              >
+                <X size={11} />
+              </button>
+            </div>
           )}
-          <button
-            type="submit"
-            disabled={!input.trim() || thinking}
-            className="p-2 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-40 text-white transition-all shadow-xs flex items-center justify-center hover:scale-105 active:scale-95"
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              handleSend()
+            }}
+            className="flex items-end gap-1 rounded-[32px] bg-[#141028]/90 border border-white/10 pl-2 pr-1.5 py-1.5 backdrop-blur"
           >
-            <Send size={15} />
-          </button>
-        </form>
-        <p className="text-[10px] text-center text-gray-400 mt-1.5">
-          Think freely. Discover more.
-        </p>
+            <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageSelect} className="hidden" />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="p-2.5 rounded-full hover:bg-white/10 shrink-0"
+              title="Attach image"
+              aria-label="Attach"
+            >
+              <Plus size={22} />
+            </button>
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value)
+                e.target.style.height = 'auto'
+                e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  handleSend()
+                }
+              }}
+              placeholder={isListening ? 'Listening...' : 'Ask anything...'}
+              className="flex-1 bg-transparent py-3 px-1 text-[15px] text-white placeholder-violet-300/70 focus:outline-none resize-none max-h-36 leading-relaxed"
+            />
+            <div className="relative shrink-0 self-center">
+              <button
+                type="button"
+                onClick={() => setShowSpeedMenu((v) => !v)}
+                className="flex items-center gap-1 px-2.5 py-2 rounded-full hover:bg-white/10 text-sm"
+                aria-label="Response mode"
+              >
+                {speed === 'fast' ? 'Fast' : 'Thinking'} <ChevronDown size={15} />
+              </button>
+              {showSpeedMenu && (
+                <div className="absolute right-0 bottom-full mb-2 w-56 rounded-2xl bg-[#100c22] border border-white/10 shadow-2xl p-1.5 z-40">
+                  {FYTRO_SPEED_OPTIONS.map((o) => (
+                    <button
+                      key={o.id}
+                      type="button"
+                      onClick={() => {
+                        setSpeed(o.id)
+                        setShowSpeedMenu(false)
+                      }}
+                      className="w-full text-left px-3 py-2 rounded-xl hover:bg-white/5 flex items-center justify-between"
+                    >
+                      <span>
+                        <span className="block text-sm font-semibold">{o.label}</span>
+                        <span className="block text-xs text-white/50">{o.description}</span>
+                      </span>
+                      {speed === o.id && <Check size={14} className="text-violet-400" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {canSend ? (
+              <button
+                type="submit"
+                className="w-12 h-12 rounded-full bg-white text-[#0b0820] flex items-center justify-center shrink-0 hover:scale-105 active:scale-95 transition-transform"
+                aria-label="Send"
+              >
+                <ArrowUp size={20} strokeWidth={2.6} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={toggleListening}
+                disabled={!speechSupported || thinking}
+                className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 transition-transform hover:scale-105 disabled:opacity-60 ${
+                  isListening ? 'bg-rose-500 text-white animate-pulse' : 'bg-white text-[#0b0820]'
+                }`}
+                title={speechSupported ? (isListening ? 'Stop' : 'Voice') : 'Voice not supported in this browser'}
+                aria-label="Voice"
+              >
+                {isListening ? (
+                  <Square size={14} fill="currentColor" />
+                ) : (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="2" y="9" width="2" height="6" rx="1" />
+                    <rect x="6" y="6" width="2" height="12" rx="1" />
+                    <rect x="10" y="3" width="2" height="18" rx="1" />
+                    <rect x="14" y="6" width="2" height="12" rx="1" />
+                    <rect x="18" y="9" width="2" height="6" rx="1" />
+                  </svg>
+                )}
+              </button>
+            )}
+          </form>
+        </div>
       </div>
     </div>
   )

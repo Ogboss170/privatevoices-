@@ -21,6 +21,7 @@ import Animated, {
 
 import { useTheme } from '../context/ThemeContext'
 import { colors } from '../constants/colors'
+import { useFytroChatActive } from '../lib/fytroUiStore'
 
 // ─── Brand colours ──────────────────────────────────────────────────────────
 const ACCENT        = '#7c3aed'
@@ -164,6 +165,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
   const insets = useSafeAreaInsets()
   const { colors: themeColors, isDark, t } = useTheme()
   const [keyboardVisible, setKeyboardVisible] = useState(false)
+  const fytroChatActive = useFytroChatActive()
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'
@@ -176,9 +178,14 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
     }
   }, [])
 
-  // Never render during the create tab or while keyboard is open
+  // Never render during the create tab, while keyboard is open,
+  // or once a Fytro conversation has started (X / Grok style)
   const activeRouteName = state.routes[state.index]?.name
-  if (activeRouteName === 'create' || keyboardVisible) return null
+  if (
+    activeRouteName === 'create' ||
+    keyboardVisible ||
+    (activeRouteName === 'fytro' && fytroChatActive)
+  ) return null
 
   const handlePress = (route: (typeof state.routes)[0]) => {
     const isFocused = state.routes[state.index].key === route.key

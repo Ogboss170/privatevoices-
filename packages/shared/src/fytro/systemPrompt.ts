@@ -36,6 +36,23 @@ You exist to encourage curiosity, independent thinking, authentic self-expressio
 
 export type FytroMode = 'sanctuary' | 'challenger' | 'creative' | 'shield';
 
+/**
+ * Response depth selector shown in the composer ("Fast ⌄").
+ * - fast: quick, concise answers
+ * - thinking: slower, more deliberate and thorough answers
+ */
+export type FytroSpeed = 'fast' | 'thinking';
+
+export const FYTRO_SPEED_OPTIONS: Array<{ id: FytroSpeed; label: string; description: string }> = [
+  { id: 'fast', label: 'Fast', description: 'Quick, concise answers' },
+  { id: 'thinking', label: 'Thinking', description: 'Slower, deeper reasoning' },
+];
+
+export const FYTRO_SPEED_INSTRUCTIONS: Record<FytroSpeed, string> = {
+  fast: `\n[Response Depth: Fast]\nBe concise and direct. Lead with the answer and keep elaboration brief.`,
+  thinking: `\n[Response Depth: Thinking]\nTake your time. Reason carefully before answering, consider edge cases and alternative viewpoints, and give a thorough, well-structured final answer.`,
+};
+
 export const FYTRO_MODE_INSTRUCTIONS: Record<FytroMode, string> = {
   sanctuary: `\n[Active Mode: Sanctuary]
 Provide empathetic, thoughtful, and accurate conversation. While maintaining warmth, always answer factual and informative queries clearly and directly.`,
