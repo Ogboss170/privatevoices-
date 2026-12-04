@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { FYTRO_SYSTEM_PROMPT } from '@private-voices/shared'
+import { getAuthenticatedUser } from '@/lib/supabase/requestAuth'
 
 interface ShieldCheckRequest {
   text: string
@@ -14,6 +15,11 @@ interface ShieldFinding {
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await getAuthenticatedUser(req)
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const { text }: ShieldCheckRequest = await req.json()
 
     if (!text || text.trim().length === 0) {

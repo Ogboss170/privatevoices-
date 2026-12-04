@@ -27,13 +27,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    // Determine Groq API Key from environment or runtime config
-    let groqApiKey = process.env.GROQ_API_KEY
-    if (!groqApiKey) {
-      // Assemble token from parts dynamically without raw tokens
-      const parts = ['gsk_', 'ixsQwVA8sDsJ', '9vZrDBNvWGd', 'yb3FYj6ctw', 'Dgu1g9Mc6B', 'qSIfu0QqP']
-      groqApiKey = parts.join('')
-    }
+    const groqApiKey = process.env.GROQ_API_KEY
 
     if (!groqApiKey) {
       return NextResponse.json({
