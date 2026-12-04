@@ -38,6 +38,7 @@ import {
   ArrowUp,
   Square,
   SquarePen,
+  FileText,
 } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import type {
@@ -56,6 +57,8 @@ interface Message {
   content: string
   timestamp: string
   imageUrl?: string
+  fileName?: string
+  fileContent?: string
 }
 
 interface FytroSession {
@@ -141,6 +144,7 @@ export default function FytroPage(): React.JSX.Element {
   const [selectedVoice, setSelectedVoice] = useState<FytroVoiceId>('serene')
   const [showVoiceMenu, setShowVoiceMenu] = useState(false)
   const [selectedImage, setSelectedImage] = useState<string | null>(null)
+  const [selectedFile, setSelectedFile] = useState<{ name: string; content: string } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const recognitionRef = useRef<any>(null)
@@ -504,27 +508,51 @@ export default function FytroPage(): React.JSX.Element {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
-  function handleImageSelect(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
+    e.target.value = ''
     if (!file) return
-    if (!file.type.startsWith('image/')) {
-      alert('Please select an image file (PNG, JPG, WEBP).')
+
+    if (file.type.startsWith('image/')) {
+      const reader = new FileReader()
+      reader.onload = () => {
+        setSelectedImage(reader.result as string)
+      }
+      reader.readAsDataURL(file)
       return
     }
-    const reader = new FileReader()
-    reader.onload = () => {
-      setSelectedImage(reader.result as string)
+
+    const isTextLike =
+      file.type.startsWith('text/') ||
+      /\.(txt|md|markdown|csv|json|log|xml|ya?ml|tsx?|jsx?|py|html|css|sql)$/i.test(file.name)
+
+    if (!isTextLike) {
+      alert('Supported attachments: images (PNG, JPG, WEBP) and text/code documents (TXT, MD, CSV, JSON, LOG, etc.).')
+      return
     }
-    reader.readAsDataURL(file)
+
+    try {
+      const raw = await file.text()
+      const maxChars = 24000
+      const content =
+        raw.length > maxChars
+          ? `${raw.slice(0, maxChars)}\n\n[Truncated after ${maxChars.toLocaleString()} characters]`
+          : raw
+      setSelectedFile({ name: file.name, content })
+    } catch {
+      alert('Could not read the selected file.')
+    }
   }
 
   const handleSend = async (textToSend?: string) => {
     const text = (textToSend || input).trim()
-    const imagePayload = selectedImage
-    if ((!text && !imagePayload) || thinking) return
+    const imagePayload = textToSend ? null : selectedImage
+    const filePayload = textToSend ? null : selectedFile
+    if ((!text && !imagePayload && !filePayload) || thinking) return
 
     setInput('')
     setSelectedImage(null)
+    setSelectedFile(null)
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto'
     }
@@ -533,7 +561,8 @@ export default function FytroPage(): React.JSX.Element {
     let activeSid = isTemporaryChat ? null : currentSessionId
     if (!isTemporaryChat && !activeSid && currentUserId) {
       try {
-        const titleSnippet = (text || 'Image interaction').length > 30 ? (text || 'Image interaction').slice(0, 30) + '...' : (text || 'Image interaction')
+        const titleBase = text || filePayload?.name || 'Image interaction'
+        const titleSnippet = titleBase.length > 30 ? titleBase.slice(0, 30) + '...' : titleBase
         const sRes = await fetch('/api/fytro/sessions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -553,12 +582,22 @@ export default function FytroPage(): React.JSX.Element {
       }
     }
 
+    const displayContent =
+      text ||
+      (filePayload
+        ? `Review attached file: ${filePayload.name}`
+        : imagePayload
+        ? 'Describe and interact with this image.'
+        : '')
+
     const userMsg: Message = {
       id: `u-${Date.now()}`,
       role: 'user',
-      content: text || (imagePayload ? 'Describe and interact with this image.' : ''),
+      content: displayContent,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       imageUrl: imagePayload || undefined,
+      fileName: filePayload?.name,
+      fileContent: filePayload?.content,
     }
 
     const updatedMessages = [...messages, userMsg]
@@ -591,7 +630,9 @@ export default function FytroPage(): React.JSX.Element {
         body: JSON.stringify({
           messages: updatedMessages.map((m) => ({
             role: m.role,
-            content: m.content,
+            content: m.fileContent
+              ? `${m.content}\n\n[Attached document: ${m.fileName}]\n${m.fileContent}`
+              : m.content,
             imageUrl: m.imageUrl,
           })),
           mode: activeMode,
@@ -723,6 +764,7 @@ export default function FytroPage(): React.JSX.Element {
     setCurrentSessionId(null)
     setFeedbackMap({})
     setSelectedImage(null)
+    setSelectedFile(null)
     setInput('')
     setShowVault(false)
   }
@@ -757,7 +799,7 @@ export default function FytroPage(): React.JSX.Element {
     ? 'Temporary chat Â· not saved to history'
     : 'Ask Fytro anything...'
 
-  const canSend = (!!input.trim() || !!selectedImage) && !thinking
+  const canSend = (!!input.trim() || !!selectedImage || !!selectedFile) && !thinking
 
   return (
     <div
@@ -1024,6 +1066,12 @@ export default function FytroPage(): React.JSX.Element {
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img src={m.imageUrl} alt="Attachment" className="mb-2 max-h-56 rounded-xl object-cover" />
                     )}
+                    {m.fileName && (
+                      <div className="mb-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 text-xs text-violet-200">
+                        <FileText size={13} />
+                        <span className="truncate max-w-[200px]">{m.fileName}</span>
+                      </div>
+                    )}
                     <p className="whitespace-pre-wrap">{m.content}</p>
                   </div>
                 </div>
@@ -1086,17 +1134,30 @@ export default function FytroPage(): React.JSX.Element {
       {/* Composer */}
       <div className="relative z-20 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="max-w-2xl mx-auto">
-          {selectedImage && (
-            <div className="mb-2 ml-2 relative inline-block">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={selectedImage} alt="Selected" className="w-16 h-16 object-cover rounded-xl border border-violet-500" />
-              <button
-                type="button"
-                onClick={() => setSelectedImage(null)}
-                className="absolute -top-1.5 -right-1.5 bg-black/90 rounded-full p-1"
-              >
-                <X size={11} />
-              </button>
+          {(selectedImage || selectedFile) && (
+            <div className="mb-2 ml-2 flex flex-wrap items-center gap-2">
+              {selectedImage && (
+                <div className="relative inline-block">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={selectedImage} alt="Selected" className="w-16 h-16 object-cover rounded-xl border border-violet-500" />
+                  <button
+                    type="button"
+                    onClick={() => setSelectedImage(null)}
+                    className="absolute -top-1.5 -right-1.5 bg-black/90 rounded-full p-1"
+                  >
+                    <X size={11} />
+                  </button>
+                </div>
+              )}
+              {selectedFile && (
+                <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#141028] border border-violet-500/60 text-xs">
+                  <FileText size={15} className="text-violet-400 shrink-0" />
+                  <span className="truncate max-w-[180px] text-white/90">{selectedFile.name}</span>
+                  <button type="button" onClick={() => setSelectedFile(null)} className="text-white/60 hover:text-white">
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
             </div>
           )}
           <form
@@ -1106,12 +1167,18 @@ export default function FytroPage(): React.JSX.Element {
             }}
             className="flex items-end gap-1 rounded-[32px] bg-[#141028]/90 border border-white/10 pl-2 pr-1.5 py-1.5 backdrop-blur"
           >
-            <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageSelect} className="hidden" />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,.txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ts,.tsx,.js,.jsx,.py,.html,.css,.sql"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="p-2.5 rounded-full hover:bg-white/10 shrink-0"
-              title="Attach image"
+              title="Attach image or document"
               aria-label="Attach"
             >
               <Plus size={22} />

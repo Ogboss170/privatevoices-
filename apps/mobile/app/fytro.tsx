@@ -21,6 +21,7 @@ import { useRouter, useSegments, Stack, useFocusEffect } from 'expo-router'
 import Svg, { Path, Rect } from 'react-native-svg'
 import { Audio } from 'expo-av'
 import * as ImagePicker from 'expo-image-picker'
+import * as DocumentPicker from 'expo-document-picker'
 import * as Speech from 'expo-speech'
 import {
   ChevronLeft,
@@ -38,6 +39,7 @@ import {
   MessageSquare,
   Camera,
   Image as ImageIcon,
+  FileText,
   Square,
 } from 'lucide-react-native'
 import { FytroService, FytroMobileSession } from '../lib/fytroService'
@@ -58,6 +60,8 @@ interface Message {
   content: string
   timestamp: string
   imageUrl?: string
+  fileName?: string
+  fileContent?: string
 }
 
 type ModeChoice = FytroMode | 'incognito'
@@ -137,6 +141,7 @@ export default function FytroScreen() {
   const [speed, setSpeed] = useState<FytroSpeed>('fast')
   const [thinking, setThinking] = useState(false)
   const [selectedImage, setSelectedImage] = useState<string | null>(null)
+  const [selectedFile, setSelectedFile] = useState<{ name: string; content: string } | null>(null)
   const flatListRef = useRef<FlatList>(null)
 
   // Sheets
@@ -236,6 +241,7 @@ export default function FytroScreen() {
     setCurrentSessionId(null)
     setFeedbackMap({})
     setSelectedImage(null)
+    setSelectedFile(null)
     setInput('')
   }
 
@@ -358,6 +364,35 @@ export default function FytroScreen() {
     }
   }
 
+  const pickDocument = async () => {
+    setShowAttachMenu(false)
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: ['text/*', 'application/json', 'application/xml', '*/*'],
+        copyToCacheDirectory: true,
+      })
+      if (res.canceled || !res.assets?.[0]) return
+      const asset = res.assets[0]
+      const isTextLike =
+        (asset.mimeType && (asset.mimeType.startsWith('text/') || asset.mimeType.includes('json') || asset.mimeType.includes('xml'))) ||
+        /\.(txt|md|markdown|csv|json|log|xml|ya?ml|tsx?|jsx?|py|html|css|sql)$/i.test(asset.name)
+      if (!isTextLike) {
+        Alert.alert('Unsupported file', 'Please select a text or code document (TXT, MD, CSV, JSON, LOG, etc.).')
+        return
+      }
+      const raw = await (await fetch(asset.uri)).text()
+      const maxChars = 24000
+      const content =
+        raw.length > maxChars
+          ? `${raw.slice(0, maxChars)}\n\n[Truncated after ${maxChars.toLocaleString()} characters]`
+          : raw
+      setSelectedFile({ name: asset.name, content })
+    } catch (e) {
+      console.warn('Document pick failed', e)
+      Alert.alert('Could not read file', 'Please try another text document.')
+    }
+  }
+
   // ── Voice ──
   const startRecording = async () => {
     try {
@@ -401,11 +436,13 @@ export default function FytroScreen() {
   const handleSend = async (textOverride?: string, baseMessages?: Message[]) => {
     const text = (textOverride ?? input).trim()
     const image = textOverride ? null : selectedImage
-    if ((!text && !image) || thinking) return
+    const file = textOverride ? null : selectedFile
+    if ((!text && !image && !file) || thinking) return
 
     let sid = ephemeral ? null : currentSessionId
     if (!ephemeral && !sid) {
-      const title = (text || 'Image').slice(0, 28) + ((text || '').length > 28 ? '...' : '')
+      const titleBase = text || file?.name || 'Image'
+      const title = titleBase.slice(0, 28) + (titleBase.length > 28 ? '...' : '')
       const s = await FytroService.createSession(title, activeMode)
       if (s) {
         sid = s.id
@@ -414,25 +451,38 @@ export default function FytroScreen() {
       }
     }
 
+    const displayContent =
+      text ||
+      (file ? `Review attached file: ${file.name}` : 'Describe and interact with this image.')
+
     const userMsg: Message = {
       id: `u-${Date.now()}`,
       role: 'user',
-      content: text || 'Describe and interact with this image.',
+      content: displayContent,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       imageUrl: image || undefined,
+      fileName: file?.name,
+      fileContent: file?.content,
     }
     const updated = [...(baseMessages ?? messages), userMsg]
     setMessages(updated)
     if (!textOverride) {
       setInput('')
       setSelectedImage(null)
+      setSelectedFile(null)
     }
     setThinking(true)
     if (!ephemeral && sid) FytroService.saveMessage(sid, 'user', userMsg.content).catch(console.warn)
 
     try {
       const reply = await FytroService.queryFytro({
-        messages: updated.map((m) => ({ role: m.role, content: m.content, imageUrl: m.imageUrl })),
+        messages: updated.map((m) => ({
+          role: m.role,
+          content: m.fileContent
+            ? `${m.content}\n\n[Attached document: ${m.fileName}]\n${m.fileContent}`
+            : m.content,
+          imageUrl: m.imageUrl,
+        })),
         mode: activeMode,
         memories: ephemeral ? [] : memories,
         speed,
@@ -467,7 +517,7 @@ export default function FytroScreen() {
     handleSend(messages[userIdx].content, messages.slice(0, userIdx))
   }
 
-  const canSend = (!!input.trim() || !!selectedImage) && !thinking
+  const canSend = (!!input.trim() || !!selectedImage || !!selectedFile) && !thinking
   const modeLabel = isIncognito ? 'Masked Incognito' : MODE_MENU.find((m) => m.id === activeMode)?.label
   const subtitle = isIncognito
     ? 'Masked Incognito · nothing is saved'
@@ -546,6 +596,14 @@ export default function FytroScreen() {
                 <View style={styles.userRow}>
                   <View style={styles.userBubble}>
                     {item.imageUrl && <Image source={{ uri: item.imageUrl }} style={styles.userImage} />}
+                    {item.fileName && (
+                      <View style={styles.fileChip}>
+                        <FileText size={13} color={VIOLET} />
+                        <Text style={styles.fileChipText} numberOfLines={1}>
+                          {item.fileName}
+                        </Text>
+                      </View>
+                    )}
                     <Text style={styles.userText}>{item.content}</Text>
                   </View>
                 </View>
@@ -595,12 +653,27 @@ export default function FytroScreen() {
 
         {/* Composer */}
         <View style={[styles.composerWrap, { paddingBottom: composerBottomPad }]}>
-          {selectedImage && (
-            <View style={styles.previewWrap}>
-              <Image source={{ uri: selectedImage }} style={styles.preview} />
-              <TouchableOpacity style={styles.previewClose} onPress={() => setSelectedImage(null)}>
-                <X size={12} color="#fff" />
-              </TouchableOpacity>
+          {(selectedImage || selectedFile) && (
+            <View style={styles.attachmentsRow}>
+              {selectedImage && (
+                <View style={styles.previewWrap}>
+                  <Image source={{ uri: selectedImage }} style={styles.preview} />
+                  <TouchableOpacity style={styles.previewClose} onPress={() => setSelectedImage(null)}>
+                    <X size={12} color="#fff" />
+                  </TouchableOpacity>
+                </View>
+              )}
+              {selectedFile && (
+                <View style={styles.filePreview}>
+                  <FileText size={15} color={VIOLET} />
+                  <Text style={styles.filePreviewName} numberOfLines={1}>
+                    {selectedFile.name}
+                  </Text>
+                  <TouchableOpacity onPress={() => setSelectedFile(null)} hitSlop={8}>
+                    <X size={14} color={MUTED} />
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
           )}
           <View style={styles.composer}>
@@ -690,6 +763,10 @@ export default function FytroScreen() {
         <TouchableOpacity style={styles.sheetRow} onPress={() => pickImage('camera')}>
           <Camera size={20} color={TEXT} />
           <Text style={[styles.sheetRowTitle, { marginLeft: 12 }]}>Camera</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.sheetRow} onPress={pickDocument}>
+          <FileText size={20} color={TEXT} />
+          <Text style={[styles.sheetRowTitle, { marginLeft: 12 }]}>Document / File</Text>
         </TouchableOpacity>
       </Sheet>
 
@@ -962,7 +1039,33 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: 4,
   },
-  previewWrap: { alignSelf: 'flex-start', marginBottom: 8, marginLeft: 8 },
+  attachmentsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8, marginLeft: 8, flexWrap: 'wrap' },
+  previewWrap: { alignSelf: 'flex-start' },
+  filePreview: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#141028',
+    borderWidth: 1,
+    borderColor: 'rgba(139,124,246,0.55)',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    maxWidth: 220,
+  },
+  filePreviewName: { color: TEXT, fontSize: 12, flexShrink: 1 },
+  fileChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    marginBottom: 6,
+    alignSelf: 'flex-start',
+  },
+  fileChipText: { color: '#ddd6fe', fontSize: 12, maxWidth: 200 },
   preview: { width: 64, height: 64, borderRadius: 12, borderWidth: 1, borderColor: VIOLET },
   previewClose: {
     position: 'absolute',
