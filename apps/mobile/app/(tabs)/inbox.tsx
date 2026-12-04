@@ -22,6 +22,7 @@ import {
   X,
   Lock,
   Users,
+  Check,
 } from 'lucide-react-native'
 import { Image } from 'expo-image'
 import { supabase } from '../../lib/supabase'
@@ -117,8 +118,12 @@ export default function InboxScreen() {
   } | null>(null)
   const [chatModalVisible, setChatModalVisible] = useState(false)
 
-  // New Chat modal state
+  // New Chat / Group modal state
   const [showNewChatModal, setShowNewChatModal] = useState(false)
+  const [composeMode, setComposeMode] = useState<'direct' | 'group'>('direct')
+  const [newGroupTitle, setNewGroupTitle] = useState('')
+  const [selectedGroupUsers, setSelectedGroupUsers] = useState<any[]>([])
+  const [creatingGroup, setCreatingGroup] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<any[]>([])
   const [searching, setSearching] = useState(false)
@@ -284,6 +289,73 @@ export default function InboxScreen() {
     if (data) {
       setSelectedConversation({ id: data.id, partner: targetUser })
       setChatModalVisible(true)
+    }
+  }
+
+  const toggleGroupUser = (user: any) => {
+    setSelectedGroupUsers((prev) =>
+      prev.some((u) => u.id === user.id) ? prev.filter((u) => u.id !== user.id) : [...prev, user]
+    )
+  }
+
+  const closeComposeModal = () => {
+    setShowNewChatModal(false)
+    setComposeMode('direct')
+    setNewGroupTitle('')
+    setSelectedGroupUsers([])
+    setSearchQuery('')
+    setSearchResults([])
+  }
+
+  async function handleCreateGroup() {
+    if (!currentUserId || !newGroupTitle.trim() || selectedGroupUsers.length === 0 || creatingGroup) return
+    setCreatingGroup(true)
+    try {
+      const title = newGroupTitle.trim()
+      const memberIds = [currentUserId, ...selectedGroupUsers.map((u) => u.id)]
+
+      const { data: rpcConvId, error: rpcErr } = await supabase.rpc('create_group_conversation', {
+        p_title: title,
+        p_member_ids: memberIds,
+      })
+
+      let finalConvId = rpcConvId
+      if (rpcErr || !finalConvId) {
+        const { data: newConv, error: convErr } = await supabase
+          .from('conversations')
+          .insert({
+            is_group: true,
+            title,
+            created_by: currentUserId,
+            last_message: 'Group created',
+            last_message_at: new Date().toISOString(),
+          })
+          .select('id')
+          .single()
+        if (convErr || !newConv) throw convErr || new Error('Could not create group')
+        finalConvId = newConv.id
+
+        await supabase.from('conversation_members').insert([
+          { conversation_id: finalConvId, user_id: currentUserId, role: 'admin' },
+          ...selectedGroupUsers.map((u) => ({
+            conversation_id: finalConvId,
+            user_id: u.id,
+            role: 'member',
+          })),
+        ])
+      }
+
+      closeComposeModal()
+      setSelectedConversation({
+        id: finalConvId,
+        partner: { id: 'group', username: 'group', display_name: title, avatar_url: null },
+      })
+      setChatModalVisible(true)
+      fetchInboxData()
+    } catch (e: any) {
+      Alert.alert('Group Creation Failed', e?.message || 'Could not create group.')
+    } finally {
+      setCreatingGroup(false)
     }
   }
 
@@ -595,27 +667,88 @@ export default function InboxScreen() {
         />
       )}
 
-      {/* New Chat Modal */}
+      {/* New Chat / Group Modal */}
       <Modal
         visible={showNewChatModal}
         animationType="slide"
         transparent
-        onRequestClose={() => setShowNewChatModal(false)}
+        onRequestClose={closeComposeModal}
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, 16) }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>New Message</Text>
-              <TouchableOpacity onPress={() => setShowNewChatModal(false)} hitSlop={10}>
+              <Text style={styles.modalTitle}>
+                {composeMode === 'group' ? 'New Group' : 'New Message'}
+              </Text>
+              <TouchableOpacity onPress={closeComposeModal} hitSlop={10}>
                 <X size={20} color={MUTED} />
               </TouchableOpacity>
             </View>
+
+            {/* Mode Switcher */}
+            <View style={styles.composeTabs}>
+              <TouchableOpacity
+                style={[styles.composeTab, composeMode === 'direct' && styles.composeTabActive]}
+                onPress={() => setComposeMode('direct')}
+              >
+                <Text style={[styles.composeTabText, composeMode === 'direct' && { color: TEXT }]}>
+                  New Message
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.composeTab, composeMode === 'group' && styles.composeTabActive]}
+                onPress={() => setComposeMode('group')}
+              >
+                <Text style={[styles.composeTabText, composeMode === 'group' && { color: TEXT }]}>
+                  New Group
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {composeMode === 'group' && (
+              <>
+                <View style={[styles.searchWrap, { marginHorizontal: 0, marginBottom: 10 }]}>
+                  <Users size={16} color={VIOLET_LIGHT} />
+                  <TextInput
+                    style={styles.searchInput}
+                    placeholder="Group name..."
+                    placeholderTextColor={MUTED}
+                    value={newGroupTitle}
+                    onChangeText={setNewGroupTitle}
+                  />
+                </View>
+
+                {selectedGroupUsers.length > 0 && (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={{ maxHeight: 38, marginBottom: 10 }}
+                    contentContainerStyle={{ gap: 8 }}
+                  >
+                    {selectedGroupUsers.map((u) => (
+                      <TouchableOpacity
+                        key={u.id}
+                        style={styles.memberChip}
+                        onPress={() => toggleGroupUser(u)}
+                      >
+                        <Text style={styles.memberChipText}>{u.display_name || u.username}</Text>
+                        <X size={12} color={VIOLET_LIGHT} />
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                )}
+              </>
+            )}
 
             <View style={[styles.searchWrap, { marginHorizontal: 0, marginBottom: 12 }]}>
               <Search size={17} color={MUTED} />
               <TextInput
                 style={styles.searchInput}
-                placeholder="Search by name or @username..."
+                placeholder={
+                  composeMode === 'group'
+                    ? 'Add members by name or @username...'
+                    : 'Search by name or @username...'
+                }
                 placeholderTextColor={MUTED}
                 value={searchQuery}
                 onChangeText={handleSearchUsers}
@@ -635,30 +768,62 @@ export default function InboxScreen() {
               <FlatList
                 data={searchResults}
                 keyExtractor={(item) => item.id}
-                style={{ maxHeight: 320 }}
-                renderItem={({ item }) => (
-                  <TouchableOpacity
-                    style={styles.searchUserRow}
-                    onPress={() => handleStartNewChat(item)}
-                    activeOpacity={0.7}
-                  >
-                    {item.avatar_url ? (
-                      <Image source={{ uri: item.avatar_url }} style={styles.searchUserAvatar} />
-                    ) : (
-                      <View style={styles.searchUserFallback}>
-                        <Text style={styles.avatarLetter}>
-                          {(item.display_name || item.username).charAt(0).toUpperCase()}
-                        </Text>
+                style={{ maxHeight: 260 }}
+                renderItem={({ item }) => {
+                  const selected = selectedGroupUsers.some((u) => u.id === item.id)
+                  return (
+                    <TouchableOpacity
+                      style={styles.searchUserRow}
+                      onPress={() =>
+                        composeMode === 'group' ? toggleGroupUser(item) : handleStartNewChat(item)
+                      }
+                      activeOpacity={0.7}
+                    >
+                      {item.avatar_url ? (
+                        <Image source={{ uri: item.avatar_url }} style={styles.searchUserAvatar} />
+                      ) : (
+                        <View style={styles.searchUserFallback}>
+                          <Text style={styles.avatarLetter}>
+                            {(item.display_name || item.username).charAt(0).toUpperCase()}
+                          </Text>
+                        </View>
+                      )}
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.convTitle}>{item.display_name || item.username}</Text>
+                        <Text style={styles.timeText}>@{item.username}</Text>
                       </View>
-                    )}
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.convTitle}>{item.display_name || item.username}</Text>
-                      <Text style={styles.timeText}>@{item.username}</Text>
-                    </View>
-                    <Text style={{ color: VIOLET_LIGHT, fontWeight: '700', fontSize: 13 }}>Chat</Text>
-                  </TouchableOpacity>
-                )}
+                      {composeMode === 'group' ? (
+                        <View style={[styles.checkCircle, selected && styles.checkCircleActive]}>
+                          {selected && <Check size={13} color="#fff" />}
+                        </View>
+                      ) : (
+                        <Text style={{ color: VIOLET_LIGHT, fontWeight: '700', fontSize: 13 }}>Chat</Text>
+                      )}
+                    </TouchableOpacity>
+                  )
+                }}
               />
+            )}
+
+            {composeMode === 'group' && (
+              <TouchableOpacity
+                style={[
+                  styles.createGroupBtn,
+                  (!newGroupTitle.trim() || selectedGroupUsers.length === 0 || creatingGroup) && {
+                    opacity: 0.45,
+                  },
+                ]}
+                disabled={!newGroupTitle.trim() || selectedGroupUsers.length === 0 || creatingGroup}
+                onPress={handleCreateGroup}
+              >
+                {creatingGroup ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <Text style={styles.createGroupBtnText}>
+                    Create Group ({selectedGroupUsers.length + 1})
+                  </Text>
+                )}
+              </TouchableOpacity>
             )}
           </View>
         </View>
@@ -863,4 +1028,53 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  composeTabs: {
+    flexDirection: 'row',
+    backgroundColor: SURFACE,
+    borderRadius: 16,
+    padding: 4,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: BORDER,
+  },
+  composeTab: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  composeTabActive: {
+    backgroundColor: VIOLET,
+  },
+  composeTabText: { color: MUTED, fontSize: 13, fontWeight: '700' },
+  memberChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(124, 58, 237, 0.25)',
+    borderWidth: 1,
+    borderColor: 'rgba(167, 139, 250, 0.45)',
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  memberChipText: { color: TEXT, fontSize: 12, fontWeight: '600' },
+  checkCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: BORDER,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkCircleActive: { backgroundColor: VIOLET, borderColor: VIOLET },
+  createGroupBtn: {
+    marginTop: 12,
+    backgroundColor: VIOLET,
+    borderRadius: 16,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  createGroupBtnText: { color: TEXT, fontSize: 14, fontWeight: '700' },
 })
