@@ -99,6 +99,7 @@ export default function InlineFeedVideo({
           isMasked: !!row.is_masked,
           maskedPersona: row.masked_persona || null,
           createdAt: row.created_at,
+          updatedAt: row.created_at,
         }))
         setQueue([post, ...extra])
       }
