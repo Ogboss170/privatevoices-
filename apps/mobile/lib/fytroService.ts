@@ -230,6 +230,20 @@ export class FytroService {
     return String(json?.text || '').trim()
   }
 
+  static async generateImage(prompt: string): Promise<{ imageUrl: string; prompt: string }> {
+    const authHeaders = await getAuthHeaders()
+    const res = await fetch(`${WEB_API_URL}/api/fytro/image`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({ prompt }),
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err?.error || `Image generation failed (${res.status})`)
+    }
+    return res.json()
+  }
+
   static async queryFytro({
     messages,
     mode,

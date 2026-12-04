@@ -53,6 +53,13 @@ export const FYTRO_SPEED_INSTRUCTIONS: Record<FytroSpeed, string> = {
   thinking: `\n[Response Depth: Thinking]\nTake your time. Reason carefully before answering, consider edge cases and alternative viewpoints, and give a thorough, well-structured final answer.`,
 };
 
+export function isImageGenerationPrompt(text: string): boolean {
+  const t = text.trim();
+  return /^(?:\/imagine\s+|(?:please\s+)?(?:can you\s+)?(?:generate|create|make|draw|paint|render|design)\s+(?:me\s+)?(?:an?\s+)?(?:image|picture|photo|illustration|art|artwork|wallpaper|logo)\b)/i.test(
+    t
+  );
+}
+
 export const FYTRO_MODE_INSTRUCTIONS: Record<FytroMode, string> = {
   sanctuary: `\n[Active Mode: Sanctuary]
 Provide empathetic, thoughtful, and accurate conversation. While maintaining warmth, always answer factual and informative queries clearly and directly.`,

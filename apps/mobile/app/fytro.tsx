@@ -41,6 +41,7 @@ import {
   Image as ImageIcon,
   FileText,
   Square,
+  Sparkles,
 } from 'lucide-react-native'
 import { FytroService, FytroMobileSession } from '../lib/fytroService'
 import { setFytroChatActive } from '../lib/fytroUiStore'
@@ -51,7 +52,11 @@ import type {
   FytroVoiceId,
   FytroSpeed,
 } from '@private-voices/shared'
-import { FYTRO_VOICE_OPTIONS, FYTRO_SPEED_OPTIONS } from '@private-voices/shared'
+import {
+  FYTRO_VOICE_OPTIONS,
+  FYTRO_SPEED_OPTIONS,
+  isImageGenerationPrompt,
+} from '@private-voices/shared'
 import { MobileFytroActionBar } from '../components/MobileFytroActionBar'
 
 interface Message {
@@ -142,6 +147,7 @@ export default function FytroScreen() {
   const [thinking, setThinking] = useState(false)
   const [selectedImage, setSelectedImage] = useState<string | null>(null)
   const [selectedFile, setSelectedFile] = useState<{ name: string; content: string } | null>(null)
+  const [imageGenMode, setImageGenMode] = useState(false)
   const flatListRef = useRef<FlatList>(null)
 
   // Sheets
@@ -242,6 +248,7 @@ export default function FytroScreen() {
     setFeedbackMap({})
     setSelectedImage(null)
     setSelectedFile(null)
+    setImageGenMode(false)
     setInput('')
   }
 
@@ -437,6 +444,7 @@ export default function FytroScreen() {
     const text = (textOverride ?? input).trim()
     const image = textOverride ? null : selectedImage
     const file = textOverride ? null : selectedFile
+    const wantsImageGen = !image && !file && (imageGenMode || isImageGenerationPrompt(text))
     if ((!text && !image && !file) || thinking) return
 
     let sid = ephemeral ? null : currentSessionId
@@ -470,33 +478,60 @@ export default function FytroScreen() {
       setInput('')
       setSelectedImage(null)
       setSelectedFile(null)
+      setImageGenMode(false)
     }
     setThinking(true)
     if (!ephemeral && sid) FytroService.saveMessage(sid, 'user', userMsg.content).catch(console.warn)
 
     try {
-      const reply = await FytroService.queryFytro({
-        messages: updated.map((m) => ({
-          role: m.role,
-          content: m.fileContent
-            ? `${m.content}\n\n[Attached document: ${m.fileName}]\n${m.fileContent}`
-            : m.content,
-          imageUrl: m.imageUrl,
-        })),
-        mode: activeMode,
-        memories: ephemeral ? [] : memories,
-        speed,
-      })
-      const bot: Message = {
-        id: `b-${Date.now()}`,
-        role: 'assistant',
-        content: reply,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      if (wantsImageGen && text) {
+        const cleanPrompt = text.replace(/^\/imagine\s+/i, '').trim()
+        const generated = await FytroService.generateImage(cleanPrompt)
+        const replyText = `Here is the generated image for "${generated.prompt}".`
+        const bot: Message = {
+          id: `b-${Date.now()}`,
+          role: 'assistant',
+          content: replyText,
+          imageUrl: generated.imageUrl,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        }
+        setMessages((p) => [...p, bot])
+        if (!ephemeral && sid) FytroService.saveMessage(sid, 'assistant', replyText).catch(console.warn)
+      } else {
+        const reply = await FytroService.queryFytro({
+          messages: updated.map((m) => ({
+            role: m.role,
+            content: m.fileContent
+              ? `${m.content}\n\n[Attached document: ${m.fileName}]\n${m.fileContent}`
+              : m.content,
+            imageUrl: m.imageUrl,
+          })),
+          mode: activeMode,
+          memories: ephemeral ? [] : memories,
+          speed,
+        })
+        const bot: Message = {
+          id: `b-${Date.now()}`,
+          role: 'assistant',
+          content: reply,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        }
+        setMessages((p) => [...p, bot])
+        if (!ephemeral && sid) FytroService.saveMessage(sid, 'assistant', reply).catch(console.warn)
       }
-      setMessages((p) => [...p, bot])
-      if (!ephemeral && sid) FytroService.saveMessage(sid, 'assistant', reply).catch(console.warn)
-    } catch (e) {
+    } catch (e: any) {
       console.error(e)
+      if (wantsImageGen) {
+        setMessages((p) => [
+          ...p,
+          {
+            id: `b-${Date.now()}`,
+            role: 'assistant',
+            content: e?.message || 'Could not generate that image right now. Please try again.',
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          },
+        ])
+      }
     } finally {
       setThinking(false)
     }
@@ -613,6 +648,7 @@ export default function FytroScreen() {
                     <Image source={require('../assets/images/fytro-emblem.jpg')} style={styles.botAvatar} />
                     <Text style={styles.botName}>Fytro</Text>
                   </View>
+                  {item.imageUrl && <Image source={{ uri: item.imageUrl }} style={styles.botGeneratedImage} />}
                   {cleanContent(item.content)
                     .split('\n\n')
                     .map((p, i) => (
@@ -653,8 +689,17 @@ export default function FytroScreen() {
 
         {/* Composer */}
         <View style={[styles.composerWrap, { paddingBottom: composerBottomPad }]}>
-          {(selectedImage || selectedFile) && (
+          {(selectedImage || selectedFile || imageGenMode) && (
             <View style={styles.attachmentsRow}>
+              {imageGenMode && (
+                <View style={styles.filePreview}>
+                  <Sparkles size={15} color={VIOLET} />
+                  <Text style={styles.filePreviewName}>Generate image</Text>
+                  <TouchableOpacity onPress={() => setImageGenMode(false)} hitSlop={8}>
+                    <X size={14} color={MUTED} />
+                  </TouchableOpacity>
+                </View>
+              )}
               {selectedImage && (
                 <View style={styles.previewWrap}>
                   <Image source={{ uri: selectedImage }} style={styles.preview} />
@@ -684,7 +729,15 @@ export default function FytroScreen() {
               style={styles.input}
               value={input}
               onChangeText={setInput}
-              placeholder={isRecording ? 'Listening...' : transcribing ? 'Transcribing...' : 'Ask anything...'}
+              placeholder={
+                isRecording
+                  ? 'Listening...'
+                  : transcribing
+                  ? 'Transcribing...'
+                  : imageGenMode
+                  ? 'Describe the image to generate...'
+                  : 'Ask anything...'
+              }
               placeholderTextColor="rgba(167,155,255,0.75)"
               multiline
               textAlignVertical="top"
@@ -767,6 +820,16 @@ export default function FytroScreen() {
         <TouchableOpacity style={styles.sheetRow} onPress={pickDocument}>
           <FileText size={20} color={TEXT} />
           <Text style={[styles.sheetRowTitle, { marginLeft: 12 }]}>Document / File</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.sheetRow}
+          onPress={() => {
+            setShowAttachMenu(false)
+            setImageGenMode(true)
+          }}
+        >
+          <Sparkles size={20} color={VIOLET} />
+          <Text style={[styles.sheetRowTitle, { marginLeft: 12 }]}>Generate image</Text>
         </TouchableOpacity>
       </Sheet>
 
@@ -1001,6 +1064,7 @@ const styles = StyleSheet.create({
   botBlock: { marginVertical: 8 },
   botHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   botAvatar: { width: 22, height: 22, borderRadius: 11 },
+  botGeneratedImage: { width: '100%', maxWidth: 300, height: 280, borderRadius: 16, marginBottom: 10, backgroundColor: 'rgba(255,255,255,0.05)' },
   botName: { color: TEXT, fontWeight: '700', fontSize: 14 },
   botText: { color: 'rgba(255,255,255,0.92)', fontSize: 15, lineHeight: 23, marginBottom: 10 },
   thinkingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
