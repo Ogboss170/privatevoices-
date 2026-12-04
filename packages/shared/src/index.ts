@@ -109,6 +109,15 @@ export interface StoryLocationSticker {
   rotation?: number; // degrees
 }
 
+export interface VideoEditMeta {
+  trimStart?: number;
+  trimEnd?: number;
+  muted?: boolean;
+  aspect?: 'original' | '9:16' | '16:9';
+  voiceMask?: 'original' | 'deep' | 'soft';
+  posterUrl?: string | null;
+}
+
 export interface Post {
   id: string;
   authorId: string;
@@ -120,6 +129,7 @@ export interface Post {
   audioUrl?: string | null;
   audioDuration?: number | null;
   videoUrl?: string | null;
+  videoMeta?: VideoEditMeta | null;
   hashtags: string[];
   likeCount: number;
   commentCount: number;

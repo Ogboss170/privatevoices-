@@ -2,13 +2,14 @@
 
 import React, { useState, useRef } from 'react'
 import Image from 'next/image'
-import { Image as ImageIcon, Send, X, BarChart2, Plus, Trash2, Mic, Film, Square, EyeOff, Sparkles, MapPin } from 'lucide-react'
+import { Image as ImageIcon, Send, X, BarChart2, Plus, Trash2, Mic, Film, Square, EyeOff, Sparkles, MapPin, Scissors } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import MentionAutocomplete from '../common/MentionAutocomplete'
 import { compressImage } from '@/lib/media/imageCompression'
 import VoiceWaveformPlayer from '../common/VoiceWaveformPlayer'
 import { LocationPickerModal } from '../common/LocationPickerModal'
-import type { LocationPlace } from '@private-voices/shared'
+import QuickVideoEditModal from './QuickVideoEditModal'
+import type { LocationPlace, VideoEditMeta } from '@private-voices/shared'
 
 interface CreatePostComposerProps {
   onPostCreated?: () => void
@@ -21,6 +22,8 @@ export default function CreatePostComposer({ onPostCreated }: CreatePostComposer
   const [previewUrls, setPreviewUrls] = useState<string[]>([])
   const [videoFile, setVideoFile] = useState<File | null>(null)
   const [videoPreview, setVideoPreview] = useState<string | null>(null)
+  const [videoMeta, setVideoMeta] = useState<VideoEditMeta | null>(null)
+  const [showVideoEditor, setShowVideoEditor] = useState(false)
   const [audioFile, setAudioFile] = useState<File | null>(null)
   const [audioPreview, setAudioPreview] = useState<string | null>(null)
   const [audioDuration, setAudioDuration] = useState<number>(0)
@@ -97,6 +100,7 @@ export default function CreatePostComposer({ onPostCreated }: CreatePostComposer
     if (videoPreview) URL.revokeObjectURL(videoPreview)
     setVideoFile(null)
     setVideoPreview(null)
+    setVideoMeta(null)
   }
 
   // Audio recording helpers
@@ -274,6 +278,11 @@ export default function CreatePostComposer({ onPostCreated }: CreatePostComposer
       image_urls: uploadedUrls,
     }
 
+    if (uploadedVideoUrl) {
+      insertPayload.video_url = uploadedVideoUrl
+      if (videoMeta) insertPayload.video_meta = videoMeta
+    }
+
     if (isMasked) {
       insertPayload.is_masked = true
       insertPayload.masked_persona = maskedPersona
@@ -296,7 +305,7 @@ export default function CreatePostComposer({ onPostCreated }: CreatePostComposer
       .single()
 
     // Resilient fallback: if Supabase PostgREST schema cache has not yet reloaded the new columns
-    if (postError && /is_masked|masked_persona|location_/i.test(postError.message)) {
+    if (postError && /is_masked|masked_persona|location_|video_url|video_meta/i.test(postError.message)) {
       const fallbackPayload = {
         author_id: user.user.id,
         content: isMasked ? `🎭 [Masked Voice: ${maskedPersona}]\n${finalContent}` : finalContent,
@@ -537,8 +546,17 @@ export default function CreatePostComposer({ onPostCreated }: CreatePostComposer
               src={videoPreview}
               controls
               playsInline
+              muted={videoMeta?.muted ?? false}
               className="w-full max-h-56 object-contain"
             />
+            <button
+              type="button"
+              onClick={() => setShowVideoEditor(true)}
+              className="absolute top-2 left-2 px-2.5 py-1 bg-black/75 hover:bg-black text-white rounded-full text-xs font-bold flex items-center gap-1 shadow z-10"
+              title="Edit video"
+            >
+              <Scissors size={12} /> Edit
+            </button>
             <button
               type="button"
               onClick={handleRemoveVideo}
@@ -548,6 +566,18 @@ export default function CreatePostComposer({ onPostCreated }: CreatePostComposer
               <X size={14} />
             </button>
           </div>
+        )}
+
+        {showVideoEditor && videoPreview && (
+          <QuickVideoEditModal
+            videoUrl={videoPreview}
+            initialMeta={videoMeta}
+            onCancel={() => setShowVideoEditor(false)}
+            onSave={(meta) => {
+              setVideoMeta(meta)
+              setShowVideoEditor(false)
+            }}
+          />
         )}
 
         {/* Audio Waveform Preview */}

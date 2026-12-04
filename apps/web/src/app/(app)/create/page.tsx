@@ -20,12 +20,14 @@ import {
   MapPin,
   ShieldCheck,
   Sparkles,
+  Scissors,
 } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { ModerationService } from '@/lib/moderation/moderation.service'
 import { compressImage } from '@/lib/media/imageCompression'
 import { LocationPickerModal } from '@/components/common/LocationPickerModal'
-import type { LocationPlace } from '@private-voices/shared'
+import QuickVideoEditModal from '@/components/feed/QuickVideoEditModal'
+import type { LocationPlace, VideoEditMeta } from '@private-voices/shared'
 
 const SAMPLE_GIFS = [
   'https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExM2Q1Y2E0MmE5OWIyZTZjNmEzZTVjMjIxM2ZhMWRlYTUwNmNlZjJjZCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/l0HlHJGHe3yAMhdQY/giphy.gif',
@@ -46,6 +48,10 @@ function CreatePostContent(): React.JSX.Element {
   const [audience, setAudience] = useState<'everyone' | 'followers' | 'close_friends'>('everyone')
   const [selectedImages, setSelectedImages] = useState<string[]>([])
   const [imageFiles, setImageFiles] = useState<File[]>([])
+  const [videoFile, setVideoFile] = useState<File | null>(null)
+  const [videoPreview, setVideoPreview] = useState<string | null>(null)
+  const [videoMeta, setVideoMeta] = useState<VideoEditMeta | null>(null)
+  const [showVideoEditor, setShowVideoEditor] = useState(false)
   const [selectedGif, setSelectedGif] = useState<string | null>(null)
   const [showPollCreator, setShowPollCreator] = useState(false)
   const [viewportHeight, setViewportHeight] = useState<number | null>(null)
@@ -144,14 +150,32 @@ function CreatePostContent(): React.JSX.Element {
     if (!files) return
 
     const incoming = Array.from(files)
+    const firstVideo = incoming.find((f) => f.type.startsWith('video/'))
+    if (firstVideo) {
+      if (videoPreview) URL.revokeObjectURL(videoPreview)
+      setVideoFile(firstVideo)
+      setVideoPreview(URL.createObjectURL(firstVideo))
+      setVideoMeta(null)
+      e.target.value = ''
+      return
+    }
+
     const availableSlots = 4 - imageFiles.length
-    const toAdd = incoming.slice(0, availableSlots)
+    const toAdd = incoming.filter((f) => f.type.startsWith('image/')).slice(0, availableSlots)
 
     if (toAdd.length > 0) {
       setImageFiles((prev) => [...prev, ...toAdd])
       const newUrls = toAdd.map((file) => URL.createObjectURL(file))
       setSelectedImages((prev) => [...prev, ...newUrls])
     }
+    e.target.value = ''
+  }
+
+  function handleRemoveVideo() {
+    if (videoPreview) URL.revokeObjectURL(videoPreview)
+    setVideoFile(null)
+    setVideoPreview(null)
+    setVideoMeta(null)
   }
 
   function handleAddPollOption() {
@@ -260,6 +284,26 @@ function CreatePostContent(): React.JSX.Element {
     }
     setUploadProgress(95)
 
+    let uploadedVideoUrl: string | null = null
+    if (videoFile) {
+      setUploadProgress(25)
+      const ext = videoFile.name.split('.').pop() || 'mp4'
+      const vName = `${userRes.user.id}/video_${Date.now()}.${ext}`
+      const { error: vErr } = await supabase.storage
+        .from('post-media')
+        .upload(vName, videoFile, {
+          contentType: videoFile.type || 'video/mp4',
+          upsert: true,
+        })
+      if (!vErr) {
+        const { data: pub } = supabase.storage.from('post-media').getPublicUrl(vName)
+        uploadedVideoUrl = pub.publicUrl
+      } else {
+        console.error('Failed to upload video:', vErr)
+      }
+      setUploadProgress(85)
+    }
+
     if (selectedGif && !uploadedUrls.includes(selectedGif)) {
       uploadedUrls.push(selectedGif)
     }
@@ -281,10 +325,15 @@ function CreatePostContent(): React.JSX.Element {
 
     let insertPayload: any = {
       author_id: userRes.user.id,
-      content: finalContent || 'Voice attachment',
+      content: (finalContent || (uploadedVideoUrl ? '🎥 Video post' : 'Voice attachment')) + (uploadedVideoUrl ? `\n\n${uploadedVideoUrl}` : ''),
       image_urls: uploadedUrls,
       moderation_status: evalResult.action,
       is_sensitive: evalResult.isSensitive || false,
+    }
+
+    if (uploadedVideoUrl) {
+      insertPayload.video_url = uploadedVideoUrl
+      if (videoMeta) insertPayload.video_meta = videoMeta
     }
 
     if (isMasked) {
@@ -381,6 +430,7 @@ function CreatePostContent(): React.JSX.Element {
     !loading &&
     (content.trim().length > 0 ||
       selectedImages.length > 0 ||
+      videoFile !== null ||
       selectedGif !== null ||
       (showPollCreator && pollQuestion.trim() !== '' && pollOptions.filter((o) => o.trim()).length >= 2))
 
@@ -400,7 +450,7 @@ function CreatePostContent(): React.JSX.Element {
       <input
         ref={imageInputRef}
         type="file"
-        accept="image/*"
+        accept="image/*,video/*"
         multiple
         onChange={handleImageUpload}
         className="hidden"
@@ -516,6 +566,45 @@ function CreatePostContent(): React.JSX.Element {
               </div>
             ))}
           </div>
+        )}
+
+        {/* Video Preview with Quick Edit */}
+        {videoPreview && (
+          <div className="relative rounded-2xl overflow-hidden bg-black max-h-80 border border-gray-200">
+            <video
+              src={videoPreview}
+              controls
+              playsInline
+              muted={videoMeta?.muted ?? false}
+              className="w-full max-h-80 object-contain"
+            />
+            <button
+              type="button"
+              onClick={() => setShowVideoEditor(true)}
+              className="absolute top-2.5 left-2.5 px-3 py-1 bg-black/75 hover:bg-black text-white rounded-full text-xs font-bold flex items-center gap-1 shadow z-10"
+            >
+              <Scissors size={12} /> Edit
+            </button>
+            <button
+              type="button"
+              onClick={handleRemoveVideo}
+              className="absolute top-2.5 right-2.5 p-1.5 bg-black/70 hover:bg-black text-white rounded-full transition-all z-10"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
+        {showVideoEditor && videoPreview && (
+          <QuickVideoEditModal
+            videoUrl={videoPreview}
+            initialMeta={videoMeta}
+            onCancel={() => setShowVideoEditor(false)}
+            onSave={(meta) => {
+              setVideoMeta(meta)
+              setShowVideoEditor(false)
+            }}
+          />
         )}
 
         {/* GIF Preview */}

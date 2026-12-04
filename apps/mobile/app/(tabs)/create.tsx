@@ -26,8 +26,12 @@ import {
   Lock,
   ChevronDown,
   EyeOff,
+  Scissors,
 } from 'lucide-react-native'
 import * as ImagePicker from 'expo-image-picker'
+import { Video, ResizeMode } from 'expo-av'
+import { MobileQuickVideoEditModal } from '../../components/MobileQuickVideoEditModal'
+import type { VideoEditMeta } from '@private-voices/shared'
 import { supabase } from '../../lib/supabase'
 import { colors } from '../../constants/colors'
 import { useTheme } from '../../context/ThemeContext'
@@ -49,6 +53,9 @@ export default function CreateScreen() {
   const [selectedAudience, setSelectedAudience] = useState('everyone')
   const [showAudienceModal, setShowAudienceModal] = useState(false)
   const [mediaItems, setMediaItems] = useState<string[]>([])
+  const [videoUri, setVideoUri] = useState<string | null>(null)
+  const [videoMeta, setVideoMeta] = useState<VideoEditMeta | null>(null)
+  const [showVideoEditor, setShowVideoEditor] = useState(false)
   
   // Poll state
   const [showPollCreator, setShowPollCreator] = useState(false)
@@ -96,14 +103,22 @@ export default function CreateScreen() {
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images', 'videos'],
       allowsMultipleSelection: true,
+      allowsEditing: true,
       quality: 0.8,
     })
 
     if (!result.canceled) {
-      const newUris = result.assets.map((asset) => asset.uri)
-      setMediaItems((prev) => [...prev, ...newUris].slice(0, 4))
+      const videoAsset = result.assets.find((a) => a.type === 'video')
+      if (videoAsset) {
+        setVideoUri(videoAsset.uri)
+        setVideoMeta(null)
+      }
+      const imageAssets = result.assets.filter((a) => a.type !== 'video').map((a) => a.uri)
+      if (imageAssets.length > 0) {
+        setMediaItems((prev) => [...prev, ...imageAssets].slice(0, 4))
+      }
     }
   }
 
@@ -133,7 +148,7 @@ export default function CreateScreen() {
   }
 
   async function handlePublish() {
-    if (!content.trim() && mediaItems.length === 0) return
+    if (!content.trim() && mediaItems.length === 0 && !videoUri) return
     setLoading(true)
 
     const { data: user } = await supabase.auth.getUser()
@@ -182,6 +197,31 @@ export default function CreateScreen() {
       }
     }
 
+    let uploadedVideoUrl: string | null = null
+    if (videoUri) {
+      try {
+        const ext = videoUri.split('.').pop()?.split('?')[0]?.toLowerCase() || 'mp4'
+        const vName = `${user.user.id}/video_${Date.now()}.${ext}`
+        const response = await fetch(videoUri)
+        const blob = await response.blob()
+        const arrayBuffer = await new Response(blob).arrayBuffer()
+        const { error: vErr } = await supabase.storage
+          .from('post-media')
+          .upload(vName, arrayBuffer, {
+            contentType: ext === 'mov' ? 'video/quicktime' : ext === 'webm' ? 'video/webm' : 'video/mp4',
+            upsert: true,
+          })
+        if (!vErr) {
+          const { data: pub } = supabase.storage.from('post-media').getPublicUrl(vName)
+          uploadedVideoUrl = pub.publicUrl
+        } else {
+          console.error('Mobile video upload error:', vErr)
+        }
+      } catch (e) {
+        console.error('Failed to read video buffer:', e)
+      }
+    }
+
     if (isStory) {
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
       const { error } = await supabase.from('stories').insert({
@@ -204,8 +244,13 @@ export default function CreateScreen() {
 
     let insertPayload: any = {
       author_id: user.user.id,
-      content: finalContent || (uploadedUrls.length > 0 ? 'Voice attachment' : ''),
+      content: (finalContent || (uploadedVideoUrl ? '🎥 Video post' : uploadedUrls.length > 0 ? 'Voice attachment' : '')) + (uploadedVideoUrl ? `\n\n${uploadedVideoUrl}` : ''),
       image_urls: uploadedUrls,
+    }
+
+    if (uploadedVideoUrl) {
+      insertPayload.video_url = uploadedVideoUrl
+      if (videoMeta) insertPayload.video_meta = videoMeta
     }
 
     if (isMasked) {
@@ -220,7 +265,7 @@ export default function CreateScreen() {
       .single()
 
     // Resilient fallback if schema cache hasn't reloaded
-    if (error && /is_masked|masked_persona/i.test(error.message)) {
+    if (error && /is_masked|masked_persona|video_url|video_meta/i.test(error.message)) {
       const fallbackPayload = {
         author_id: user.user.id,
         content: isMasked ? `🎭 [Masked Voice: ${maskedPersona}]\n${finalContent}` : (finalContent || (uploadedUrls.length > 0 ? 'Voice attachment' : '')),
@@ -292,10 +337,10 @@ export default function CreateScreen() {
             style={[
               styles.postBtn,
               isStory ? { backgroundColor: '#ec4899' } : null,
-              (!content.trim() && mediaItems.length === 0) || loading ? styles.disabledBtn : null,
+              (!content.trim() && mediaItems.length === 0 && !videoUri) || loading ? styles.disabledBtn : null,
             ]}
             onPress={handlePublish}
-            disabled={(!content.trim() && mediaItems.length === 0) || loading}
+            disabled={(!content.trim() && mediaItems.length === 0 && !videoUri) || loading}
           >
             {loading ? (
               <ActivityIndicator color="#ffffff" size="small" />
@@ -355,6 +400,49 @@ export default function CreateScreen() {
                 </View>
               ))}
             </ScrollView>
+          )}
+
+          {/* Video Preview with Quick Edit */}
+          {videoUri && (
+            <View style={styles.videoPreviewBox}>
+              <Video
+                source={{ uri: videoUri }}
+                style={styles.videoPreviewPlayer}
+                resizeMode={ResizeMode.CONTAIN}
+                shouldPlay={false}
+                isMuted={videoMeta?.muted ?? false}
+                useNativeControls
+              />
+              <TouchableOpacity
+                style={styles.editVideoBtn}
+                onPress={() => setShowVideoEditor(true)}
+              >
+                <Scissors size={13} color="#fff" />
+                <Text style={styles.editVideoText}>Edit</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.removeMediaBtn}
+                onPress={() => {
+                  setVideoUri(null)
+                  setVideoMeta(null)
+                }}
+              >
+                <X size={14} color="#fff" />
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {videoUri && (
+            <MobileQuickVideoEditModal
+              visible={showVideoEditor}
+              videoUri={videoUri}
+              initialMeta={videoMeta}
+              onCancel={() => setShowVideoEditor(false)}
+              onSave={(meta) => {
+                setVideoMeta(meta)
+                setShowVideoEditor(false)
+              }}
+            />
           )}
 
           {/* Poll Creator */}
@@ -771,6 +859,28 @@ const styles = StyleSheet.create({
     backgroundColor: '#f3e8ff',
     borderRadius: 8,
   },
+  videoPreviewBox: {
+    position: 'relative',
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#000',
+    height: 220,
+    marginBottom: 14,
+  },
+  videoPreviewPlayer: { width: '100%', height: '100%' },
+  editVideoBtn: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
+  },
+  editVideoText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   maskedBanner: {
     marginTop: 14,
     backgroundColor: '#faf5ff',

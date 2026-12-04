@@ -1,0 +1,247 @@
+'use client'
+
+import React, { useEffect, useRef, useState } from 'react'
+import { Volume2, VolumeX, Crop, Image as ImageIcon, Play, Pause, Check } from 'lucide-react'
+import type { VideoEditMeta } from '@private-voices/shared'
+
+interface QuickVideoEditModalProps {
+  videoUrl: string
+  initialMeta?: VideoEditMeta | null
+  onCancel: () => void
+  onSave: (meta: VideoEditMeta, posterDataUrl?: string | null) => void
+}
+
+const ASPECTS: Array<'original' | '9:16' | '16:9'> = ['original', '9:16', '16:9']
+const VOICES: Array<{ id: 'original' | 'deep' | 'soft'; label: string }> = [
+  { id: 'original', label: 'Original' },
+  { id: 'deep', label: 'Deep Mask' },
+  { id: 'soft', label: 'Soft Pitch' },
+]
+
+function fmt(sec: number) {
+  const s = Math.max(0, Math.floor(sec))
+  return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`
+}
+
+export default function QuickVideoEditModal({
+  videoUrl,
+  initialMeta,
+  onCancel,
+  onSave,
+}: QuickVideoEditModalProps): React.JSX.Element {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [duration, setDuration] = useState(0)
+  const [trimStart, setTrimStart] = useState(initialMeta?.trimStart ?? 0)
+  const [trimEnd, setTrimEnd] = useState(initialMeta?.trimEnd ?? 0)
+  const [muted, setMuted] = useState(initialMeta?.muted ?? false)
+  const [aspect, setAspect] = useState<'original' | '9:16' | '16:9'>(initialMeta?.aspect ?? 'original')
+  const [voiceMask, setVoiceMask] = useState<'original' | 'deep' | 'soft'>(initialMeta?.voiceMask ?? 'original')
+  const [posterUrl, setPosterUrl] = useState<string | null>(initialMeta?.posterUrl ?? null)
+  const [coverFlash, setCoverFlash] = useState(false)
+  const [paused, setPaused] = useState(false)
+
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v) return
+    v.muted = muted
+    v.playbackRate = voiceMask === 'deep' ? 0.88 : voiceMask === 'soft' ? 1.12 : 1
+  }, [muted, voiceMask])
+
+  const handleLoadedMetadata = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    const dur = e.currentTarget.duration || 0
+    setDuration(dur)
+    if (!initialMeta?.trimEnd || initialMeta.trimEnd > dur) {
+      setTrimEnd(Math.floor(dur * 10) / 10)
+    }
+  }
+
+  const handleTimeUpdate = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    const v = e.currentTarget
+    const end = trimEnd > trimStart ? trimEnd : duration
+    if (end > 0 && v.currentTime >= end) {
+      v.currentTime = trimStart
+    }
+  }
+
+  const togglePlay = () => {
+    const v = videoRef.current
+    if (!v) return
+    if (v.paused) {
+      if (v.currentTime < trimStart || (trimEnd > trimStart && v.currentTime >= trimEnd)) {
+        v.currentTime = trimStart
+      }
+      v.play().catch(() => {})
+      setPaused(false)
+    } else {
+      v.pause()
+      setPaused(true)
+    }
+  }
+
+  const captureCover = () => {
+    const v = videoRef.current
+    if (!v || !v.videoWidth || !v.videoHeight) return
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.min(720, v.videoWidth)
+    canvas.height = Math.round((canvas.width / v.videoWidth) * v.videoHeight)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.drawImage(v, 0, 0, canvas.width, canvas.height)
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.8)
+    setPosterUrl(dataUrl)
+    setCoverFlash(true)
+    setTimeout(() => setCoverFlash(false), 1200)
+  }
+
+  const aspectClass =
+    aspect === '9:16'
+      ? 'aspect-[9/16] max-h-[55vh] object-cover'
+      : aspect === '16:9'
+      ? 'aspect-video max-h-[55vh] object-cover'
+      : 'max-h-[55vh] object-contain'
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black text-white flex flex-col justify-between">
+      {/* Top Bar */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+        <button type="button" onClick={onCancel} className="text-sm text-white/75 hover:text-white font-medium">
+          Cancel
+        </button>
+        <span className="text-sm font-bold tracking-tight">Edit Video</span>
+        <button
+          type="button"
+          onClick={() =>
+            onSave(
+              {
+                trimStart: Number(trimStart.toFixed(1)),
+                trimEnd: Number((trimEnd || duration).toFixed(1)),
+                muted,
+                aspect,
+                voiceMask,
+                posterUrl,
+              },
+              posterUrl
+            )
+          }
+          className="px-4 py-1.5 rounded-full bg-violet-600 hover:bg-violet-500 text-xs font-bold"
+        >
+          Done
+        </button>
+      </div>
+
+      {/* Preview */}
+      <div className="flex-1 flex items-center justify-center p-4 min-h-0 relative" onClick={togglePlay}>
+        <video
+          ref={videoRef}
+          src={videoUrl}
+          autoPlay
+          playsInline
+          loop
+          onLoadedMetadata={handleLoadedMetadata}
+          onTimeUpdate={handleTimeUpdate}
+          className={`w-full max-w-md rounded-2xl bg-zinc-950 ${aspectClass}`}
+        />
+        {paused && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="w-14 h-14 rounded-full bg-black/60 flex items-center justify-center">
+              <Play size={24} fill="white" />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Quick Controls + Trim */}
+      <div className="px-4 pb-6 pt-3 bg-zinc-950/90 border-t border-white/10 space-y-3 max-w-lg w-full mx-auto">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMuted((m) => !m)}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border ${
+              muted ? 'bg-rose-500/20 border-rose-500/40 text-rose-200' : 'bg-white/10 border-white/15'
+            }`}
+          >
+            {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+            {muted ? 'Muted' : 'Sound On'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAspect((a) => ASPECTS[(ASPECTS.indexOf(a) + 1) % ASPECTS.length])}
+            className="px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 bg-white/10 border border-white/15"
+          >
+            <Crop size={14} />
+            {aspect === 'original' ? 'Original' : aspect}
+          </button>
+
+          <button
+            type="button"
+            onClick={captureCover}
+            className="px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 bg-white/10 border border-white/15"
+          >
+            {coverFlash ? <Check size={14} className="text-emerald-400" /> : <ImageIcon size={14} />}
+            {coverFlash ? 'Cover Set' : 'Cover'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setVoiceMask((v) => {
+                const idx = VOICES.findIndex((o) => o.id === v)
+                return VOICES[(idx + 1) % VOICES.length].id
+              })
+            }
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border ${
+              voiceMask !== 'original'
+                ? 'bg-violet-600/25 border-violet-400/50 text-violet-200'
+                : 'bg-white/10 border-white/15'
+            }`}
+          >
+            <span>🎭 Voice: {VOICES.find((v) => v.id === voiceMask)?.label}</span>
+          </button>
+        </div>
+
+        {/* Trim Start / End */}
+        {duration > 0 && (
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between text-xs text-white/70">
+              <span>Trim Clip</span>
+              <span className="font-semibold text-violet-300 tabular-nums">
+                {fmt(trimStart)} – {fmt(trimEnd || duration)}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-[11px] text-white/60">
+              <label className="space-y-1">
+                <span>Start ({fmt(trimStart)})</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(0, (trimEnd || duration) - 1)}
+                  step={0.5}
+                  value={trimStart}
+                  onChange={(e) => {
+                    const val = Number(e.target.value)
+                    setTrimStart(val)
+                    if (videoRef.current) videoRef.current.currentTime = val
+                  }}
+                  className="w-full accent-violet-500"
+                />
+              </label>
+              <label className="space-y-1">
+                <span>End ({fmt(trimEnd || duration)})</span>
+                <input
+                  type="range"
+                  min={Math.min(duration, trimStart + 1)}
+                  max={duration}
+                  step={0.5}
+                  value={trimEnd || duration}
+                  onChange={(e) => setTrimEnd(Number(e.target.value))}
+                  className="w-full accent-violet-500"
+                />
+              </label>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
