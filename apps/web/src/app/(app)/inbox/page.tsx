@@ -1,20 +1,41 @@
-'use client'
+﻿'use client'
 
 import React, { useState, useEffect, useCallback, Suspense } from 'react'
 import Image from 'next/image'
 import { useSearchParams } from 'next/navigation'
-import { Trash2, Share2, Shield, Flag, Check, Copy, MessageCircle, Loader2, UserPlus, Search, X, Users, Plus } from 'lucide-react'
+import { Trash2, Share2, Shield, Check, Copy, Loader2, UserPlus, Search, X, Users, SquarePen, Lock } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import ChatDrawer from '@/components/messages/ChatDrawer'
+
+type FilterTab = 'all' | 'unread' | 'whispers' | 'groups'
+
+function formatCompactTime(isoString?: string) {
+  if (!isoString) return ''
+  try {
+    const date = new Date(isoString)
+    const now = new Date()
+    const diffMs = Math.max(0, now.getTime() - date.getTime())
+    const mins = Math.floor(diffMs / 60000)
+    if (mins < 1) return 'now'
+    if (mins < 60) return `${mins}m`
+    const hrs = Math.floor(mins / 60)
+    if (hrs < 24 && date.getDate() === now.getDate()) return `${hrs}h`
+    const days = Math.floor(diffMs / 86400000)
+    if (days <= 1) return 'Yesterday'
+    if (days < 7) return date.toLocaleDateString([], { weekday: 'short' })
+    return date.toLocaleDateString([], { month: 'short', day: 'numeric' })
+  } catch {
+    return ''
+  }
+}
 
 function InboxContent(): React.JSX.Element {
   const supabase = createSupabaseBrowserClient()
   const searchParams = useSearchParams()
   const queryConversationId = searchParams.get('c')
 
-  const [activeTab, setActiveTab] = useState<'whispers' | 'messages'>(
-    queryConversationId ? 'messages' : 'whispers'
-  )
+  const [filter, setFilter] = useState<FilterTab>('all')
+  const [showComposeMenu, setShowComposeMenu] = useState(false)
   const [whispers, setWhispers] = useState<any[]>([])
   const [conversations, setConversations] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -315,15 +336,16 @@ function InboxContent(): React.JSX.Element {
     setLoading(true)
 
     try {
-      if (activeTab === 'whispers') {
-        const { data } = await supabase
-          .from('whispers')
-          .select('*')
-          .eq('recipient_id', resolvedUserId)
-          .order('created_at', { ascending: false })
+      // Fetch whispers and conversations (1-on-1 + group) together so all filter tabs are instant
+      const { data: whisperData } = await supabase
+        .from('whispers')
+        .select('*')
+        .eq('recipient_id', resolvedUserId)
+        .order('created_at', { ascending: false })
 
-        setWhispers(data ?? [])
-      } else {
+      setWhispers(whisperData ?? [])
+
+      {
         // 1. Fetch conversations where user is user_a or user_b (1-on-1)
         // Try joined query first
         let directList: any[] = []
@@ -461,7 +483,7 @@ function InboxContent(): React.JSX.Element {
     } finally {
       setLoading(false)
     }
-  }, [supabase, currentUserId, activeTab, queryConversationId, activeConversation])
+  }, [supabase, currentUserId, queryConversationId, activeConversation])
 
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set())
 
@@ -529,7 +551,7 @@ function InboxContent(): React.JSX.Element {
   }
 
   async function handleShareWhisper(whisper: any) {
-    const textToShare = `Anonymous Whisper:\n"${whisper.content}"\n\n— via Private Voices`
+    const textToShare = `Anonymous Whisper:\n"${whisper.content}"\n\nâ€” via Private Voices`
 
     try {
       if (navigator.share) {
@@ -556,455 +578,288 @@ function InboxContent(): React.JSX.Element {
     }, 3000)
   }
 
-  const totalUnreadMessages = Object.values(unreadCounts).reduce((a, b) => a + b, 0)
+  const q = inboxSearchQuery.trim().toLowerCase().replace(/^@/, '')
+  const filteredConversations = conversations.filter((conv) => {
+    if (filter === 'unread' && (unreadCounts[conv.id] || 0) === 0) return false
+    if (filter === 'groups' && !conv.is_group) return false
+    if (!q) return true
+    if (conv.is_group) {
+      return (
+        (conv.title || '').toLowerCase().includes(q) ||
+        (conv.last_message || '').toLowerCase().includes(q)
+      )
+    }
+    const partner = conv.user_a?.id === currentUserId ? conv.user_b : conv.user_a
+    const name = (partner?.display_name || '').toLowerCase()
+    const username = (partner?.username || '').toLowerCase()
+    const msg = (conv.last_message || '').toLowerCase()
+    return name.includes(q) || username.includes(q) || msg.includes(q)
+  })
+
+  const filteredWhispers = q
+    ? whispers.filter((w) => (w.content || '').toLowerCase().includes(q))
+    : whispers
+
+  const filterChips: Array<{ id: FilterTab; label: string }> = [
+    { id: 'all', label: 'All' },
+    { id: 'unread', label: 'Unread' },
+    { id: 'whispers', label: 'Whispers' },
+    { id: 'groups', label: 'Groups' },
+  ]
 
   return (
-    <div className="space-y-6 max-w-2xl mx-auto">
-      {/* Header */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          {!isSearchActive ? (
-            <>
-              <div>
-                <h1 className="text-xl font-bold text-gray-900">Inbox</h1>
-                <p className="text-xs text-gray-500">One-way anonymous Whispers & direct 1-on-1 chats</p>
-              </div>
-              <div className="flex items-center gap-2">
-                {activeTab === 'messages' && (
-                  <>
-                    <button
-                      onClick={() => setIsSearchActive(true)}
-                      className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5 shadow-xs hover:border-brand-300 hover:text-brand-700 transition-all"
-                      aria-label="Search conversations or people"
-                      title="Search conversations"
-                    >
-                      <Search size={14} className="text-gray-500" />
-                      <span className="hidden sm:inline">Search</span>
-                    </button>
-                    <button
-                      onClick={() => setShowNewGroupModal(true)}
-                      className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5 shadow-xs"
-                      aria-label="Create group chat"
-                    >
-                      <Users size={14} className="text-brand-600" />
-                      <span>New Group</span>
-                    </button>
-                    <button
-                      onClick={() => setShowNewChatModal(true)}
-                      className="btn-primary text-xs py-2 px-3 flex items-center gap-1.5 shadow-sm"
-                      aria-label="Start new chat"
-                    >
-                      <UserPlus size={14} />
-                      <span>New Chat</span>
-                    </button>
-                  </>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="w-full flex items-center gap-2 animate-in fade-in duration-150">
-              <div className="relative flex-1">
-                <Search
-                  size={16}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-                />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={inboxSearchQuery}
-                  onChange={(e) => handleInboxSearchChange(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      handleCloseInboxSearch()
-                    }
-                  }}
-                  placeholder="Search conversations or people..."
-                  aria-label="Search conversations or people"
-                  className="w-full pl-10 pr-9 py-2 text-sm bg-white border border-brand-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 shadow-xs text-gray-900 placeholder-gray-400"
-                />
-                {inboxSearchQuery ? (
-                  <button
-                    onClick={handleClearInboxSearch}
-                    aria-label="Clear search input"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5 rounded-full hover:bg-gray-100 transition-colors"
-                  >
-                    <X size={15} />
-                  </button>
-                ) : searchLoading ? (
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                    <Loader2 size={15} className="animate-spin text-brand-600" />
-                  </div>
-                ) : null}
-              </div>
-              <button
-                onClick={handleCloseInboxSearch}
-                aria-label="Close search"
-                className="btn-secondary text-xs py-2 px-3 text-gray-600 hover:text-gray-900 whitespace-nowrap"
-              >
-                Cancel
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+    <div className="min-h-screen bg-[#05030f] text-white relative overflow-hidden pb-24 md:pb-10">
+      {/* Ambient cosmos glows */}
+      <div className="pointer-events-none absolute -top-28 -right-36 w-[380px] h-[380px] rounded-full bg-violet-700/20 blur-3xl" />
+      <div className="pointer-events-none absolute bottom-12 -left-40 w-[380px] h-[380px] rounded-full bg-indigo-700/20 blur-3xl" />
 
-      {/* Tab Filter */}
-      <div className="flex border-b border-gray-200 bg-white rounded-xl p-1 gap-1 shadow-xs">
-        <button
-          onClick={() => setActiveTab('whispers')}
-          className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-2 ${
-            activeTab === 'whispers'
-              ? 'bg-brand-600 text-white shadow-sm'
-              : 'text-gray-500 hover:text-gray-900 hover:bg-gray-50'
-          }`}
-        >
-          <span>Anonymous Whispers</span>
-          {whispers.length > 0 && (
-            <span
-              className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                activeTab === 'whispers' ? 'bg-white/25 text-white' : 'bg-gray-200 text-gray-700'
-              }`}
+      <div className="relative z-10 max-w-2xl mx-auto px-4 pt-5 space-y-4">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-extrabold tracking-tight">Messages</h1>
+          <div className="relative">
+            <button
+              onClick={() => setShowComposeMenu((v) => !v)}
+              className="p-2 rounded-full hover:bg-white/10 transition-colors"
+              aria-label="New message"
+              title="New message"
             >
-              {whispers.length}
-            </span>
-          )}
-        </button>
-
-        <button
-          onClick={() => setActiveTab('messages')}
-          className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-2 ${
-            activeTab === 'messages'
-              ? 'bg-brand-600 text-white shadow-sm'
-              : 'text-gray-500 hover:text-gray-900 hover:bg-gray-50'
-          }`}
-        >
-          <span>Direct Messages</span>
-          {totalUnreadMessages > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-red-500 text-white font-bold animate-pulse">
-              {totalUnreadMessages}
-            </span>
-          )}
-        </button>
-      </div>
-
-      {/* Content Area */}
-      {loading ? (
-        <div className="card p-12 text-center text-gray-400">
-          <Loader2 size={24} className="animate-spin text-brand-600 mx-auto mb-2" />
-          <p className="text-sm">Loading inbox...</p>
+              <SquarePen size={22} />
+            </button>
+            {showComposeMenu && (
+              <div className="absolute right-0 top-full mt-2 w-48 rounded-2xl bg-[#100c22] border border-white/10 shadow-2xl p-1.5 z-40">
+                <button
+                  onClick={() => {
+                    setShowComposeMenu(false)
+                    setShowNewChatModal(true)
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/5 flex items-center gap-2.5 text-sm"
+                >
+                  <UserPlus size={15} className="text-violet-400" /> New Message
+                </button>
+                <button
+                  onClick={() => {
+                    setShowComposeMenu(false)
+                    setShowNewGroupModal(true)
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/5 flex items-center gap-2.5 text-sm"
+                >
+                  <Users size={15} className="text-violet-400" /> New Group
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      ) : activeTab === 'whispers' ? (
-        whispers.length === 0 ? (
-          <div className="card p-12 text-center space-y-3">
-            <div className="text-5xl">🤫</div>
-            <h3 className="font-bold text-gray-900">No Whispers Yet</h3>
-            <p className="text-xs text-gray-500 max-w-xs mx-auto">
-              Share your profile link to receive anonymous messages from friends and followers.
+
+        {/* Search bar */}
+        <div className="flex items-center gap-2.5 px-4 h-11 rounded-full bg-white/[0.06] border border-white/10 focus-within:border-violet-500/60 transition-colors">
+          <Search size={17} className="text-white/50 shrink-0" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={inboxSearchQuery}
+            onChange={(e) => handleInboxSearchChange(e.target.value)}
+            placeholder="Search messages or people..."
+            className="flex-1 bg-transparent text-[15px] text-white placeholder-white/50 focus:outline-none"
+          />
+          {inboxSearchQuery && (
+            <button onClick={handleClearInboxSearch} className="text-white/50 hover:text-white">
+              <X size={15} />
+            </button>
+          )}
+        </div>
+
+        {/* Filter pills */}
+        <div className="flex items-center gap-2.5 overflow-x-auto pb-1 no-scrollbar">
+          {filterChips.map((c) => {
+            const active = filter === c.id
+            return (
+              <button
+                key={c.id}
+                onClick={() => setFilter(c.id)}
+                className={`px-4 py-1.5 rounded-full text-sm font-semibold transition-all shrink-0 ${
+                  active
+                    ? 'bg-violet-600 text-white shadow-[0_0_16px_rgba(124,58,237,0.45)]'
+                    : 'bg-white/[0.06] border border-white/10 text-white/80 hover:bg-white/10'
+                }`}
+              >
+                {c.label}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* List */}
+        {loading ? (
+          <div className="py-16 text-center text-white/50">
+            <Loader2 size={24} className="animate-spin text-violet-400 mx-auto mb-2" />
+            <p className="text-sm">Loading messages...</p>
+          </div>
+        ) : filter === 'whispers' ? (
+          filteredWhispers.length === 0 ? (
+            <div className="py-16 text-center">
+              <p className="text-lg font-bold">No whispers yet</p>
+              <p className="text-sm text-white/55 mt-1">
+                Share your profile link to receive anonymous whispers.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3 pt-1">
+              {filteredWhispers.map((w) => (
+                <div
+                  key={w.id}
+                  className="rounded-2xl bg-white/[0.06] border border-white/10 p-4 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-1.5 text-violet-300 font-semibold">
+                      <Lock size={13} /> Anonymous Whisper
+                    </span>
+                    <span className="text-white/50">{formatCompactTime(w.created_at)}</span>
+                  </div>
+                  <p className="text-[15px] text-white/95 leading-relaxed">&ldquo;{w.content}&rdquo;</p>
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="inline-flex items-center gap-1.5 text-xs text-emerald-400 font-medium">
+                      <Shield size={13} /> Sender hidden
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={() => handleShareWhisper(w)}
+                        className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-white/10 hover:bg-white/15"
+                      >
+                        {shareStatus[w.id] === 'copied' ? <Check size={13} /> : <Share2 size={13} />}
+                        {shareStatus[w.id] === 'copied' ? 'Copied' : 'Share'}
+                      </button>
+                      <button
+                        onClick={() => handleDeleteWhisper(w.id)}
+                        className="text-white/45 hover:text-rose-400"
+                        title="Delete whisper"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        ) : filteredConversations.length === 0 ? (
+          <div className="py-16 text-center">
+            <p className="text-lg font-bold">
+              {filter === 'unread'
+                ? 'All caught up'
+                : filter === 'groups'
+                ? 'No group chats yet'
+                : 'No messages yet'}
+            </p>
+            <p className="text-sm text-white/55 mt-1">
+              {inboxSearchQuery.trim()
+                ? `No conversations match "${inboxSearchQuery}".`
+                : 'Tap the compose button above to start a private conversation.'}
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
-            {whispers.map((whisper) => (
-              <div key={whisper.id} className="card p-5 space-y-3 relative hover:border-gray-300 transition-colors">
-                <div className="flex items-center justify-between border-b border-gray-100 pb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-base">🤫</span>
-                    <span className="text-xs font-bold text-brand-700">Anonymous Whisper</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-gray-400">
-                    <span>
-                      {new Date(whisper.created_at).toLocaleDateString([], {
-                        month: 'short',
-                        day: 'numeric',
-                      })}
-                    </span>
-                    <button
-                      onClick={async () => {
-                        const reason = prompt('Reason for reporting this whisper:')
-                        if (reason !== null) {
-                          const { error } = await supabase.from('reports').insert({
-                            reporter_id: currentUserId,
-                            target_id: whisper.id,
-                            target_type: 'whisper',
-                            reason: reason || 'Abusive anonymous whisper',
-                          })
-                          if (!error) alert('Whisper reported to moderators.')
-                        }
-                      }}
-                      className="text-gray-400 hover:text-amber-600 p-1 transition-colors"
-                      title="Report whisper"
-                    >
-                      <Flag size={15} />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteWhisper(whisper.id)}
-                      className="text-gray-400 hover:text-red-500 p-1 transition-colors"
-                      title="Delete whisper"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                </div>
+          <div className="divide-y divide-white/[0.04]">
+            {filteredConversations.map((conv) => {
+              const isGroup = !!conv.is_group
+              const partner = conv.user_a?.id === currentUserId ? conv.user_b : conv.user_a
+              const unread = unreadCounts[conv.id] || 0
+              const title = isGroup
+                ? conv.title || 'Group Chat'
+                : partner?.display_name || partner?.username || 'Private User'
+              const avatar = isGroup ? conv.avatar_url : partner?.avatar_url
+              const isOnline = !isGroup && partner?.id ? onlineUsers.has(partner.id) : false
+              const lastMsg = conv.last_message || 'Tap to start chatting'
+              const isVoice = /voice note|audio clip|ðŸŽ¤/i.test(lastMsg)
+              const isEncrypted = /encrypted/i.test(lastMsg)
 
-                <p className="text-sm text-gray-900 italic font-medium bg-gray-50 p-3.5 rounded-xl border border-gray-100">
-                  "{whisper.content}"
-                </p>
-
-                {/* One-Way Share Action & Inline Feedback */}
-                <div className="pt-2 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
-                    <Shield size={13} className="text-emerald-600" />
-                    <span>Sender details completely hidden</span>
-                  </div>
-
-                  <button
-                    onClick={() => handleShareWhisper(whisper)}
-                    className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5 hover:bg-brand-50 hover:text-brand-700 hover:border-brand-200 transition-all"
-                  >
-                    {shareStatus[whisper.id] === 'copied' ? (
-                      <>
-                        <Copy size={13} className="text-emerald-600" />
-                        <span className="text-emerald-700 font-bold">Link Copied!</span>
-                      </>
-                    ) : shareStatus[whisper.id] === 'shared' ? (
-                      <>
-                        <Check size={13} className="text-emerald-600" />
-                        <span className="text-emerald-700 font-bold">Shared!</span>
-                      </>
-                    ) : shareStatus[whisper.id] === 'error' ? (
-                      <span className="text-red-600 font-bold">Share Failed</span>
-                    ) : (
-                      <>
-                        <Share2 size={13} />
-                        <span>Share</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )
-      ) : (
-        /* Direct & Group Messages List */
-        (() => {
-          const cleanQuery = inboxSearchQuery.trim().toLowerCase().replace(/^@/, '')
-          const filteredConversations = cleanQuery
-            ? conversations.filter((conv) => {
-                if (conv.is_group) {
-                  return (conv.title || 'Group Chat').toLowerCase().includes(cleanQuery)
-                }
-                const partner = conv.user_a?.id === currentUserId ? conv.user_b : conv.user_a
-                if (!partner) return false
-                const name = (partner.display_name || '').toLowerCase()
-                const username = (partner.username || '').toLowerCase()
-                return name.includes(cleanQuery) || username.includes(cleanQuery)
-              })
-            : conversations
-
-          if (conversations.length === 0) {
-            return (
-              <div className="card p-12 text-center space-y-3">
-                <div className="text-5xl">💬</div>
-                <h3 className="font-bold text-gray-900">No Conversations Yet</h3>
-                <p className="text-xs text-gray-500 max-w-xs mx-auto">
-                  Start an identity-verified chat with users directly or create a group chat.
-                </p>
-                <div className="pt-2 flex items-center justify-center gap-2">
-                  <button
-                    onClick={() => setShowNewGroupModal(true)}
-                    className="btn-secondary text-xs py-2 px-3.5 inline-flex items-center gap-1.5 shadow-xs"
-                  >
-                    <Users size={14} className="text-brand-600" />
-                    <span>Create Group</span>
-                  </button>
-                  <button
-                    onClick={() => setShowNewChatModal(true)}
-                    className="btn-primary text-xs py-2 px-4 inline-flex items-center gap-1.5 shadow-sm"
-                  >
-                    <UserPlus size={14} />
-                    <span>Start New Chat</span>
-                  </button>
-                </div>
-              </div>
-            )
-          }
-
-          if (searchError) {
-            return (
-              <div className="card p-8 text-center space-y-3 border-red-100 bg-red-50/30">
-                <p className="text-sm text-red-600 font-medium">{searchError}</p>
-                <button
-                  onClick={() => {
-                    setSearchError(null)
-                    handleInboxSearchChange(inboxSearchQuery)
-                  }}
-                  className="btn-secondary text-xs py-1.5 px-3 mx-auto"
-                >
-                  Retry Search
-                </button>
-              </div>
-            )
-          }
-
-          if (cleanQuery && filteredConversations.length === 0) {
-            return (
-              <div className="card p-12 text-center space-y-3">
-                <div className="text-4xl text-gray-400">🔍</div>
-                <h3 className="font-bold text-gray-900">No conversations found</h3>
-                <p className="text-xs text-gray-500 max-w-xs mx-auto">
-                  We couldn't find any chats matching &ldquo;{inboxSearchQuery}&rdquo;. Check the spelling or start a new chat with them.
-                </p>
-                <div className="pt-2 flex items-center justify-center gap-2">
-                  <button
-                    onClick={handleClearInboxSearch}
-                    className="btn-secondary text-xs py-1.5 px-3"
-                  >
-                    Clear Search
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowNewChatModal(true)
-                      setSearchQuery(inboxSearchQuery)
-                      handleSearchUsers(inboxSearchQuery)
-                    }}
-                    className="btn-primary text-xs py-1.5 px-3 flex items-center gap-1.5 shadow-sm"
-                  >
-                    <UserPlus size={13} />
-                    <span>Search People</span>
-                  </button>
-                </div>
-              </div>
-            )
-          }
-
-          return (
-            <div className="card divide-y divide-gray-100 overflow-hidden shadow-xs">
-              {filteredConversations.map((conv) => {
-                const isGroup = !!conv.is_group
-                const partner = !isGroup
-                  ? conv.user_a?.id === currentUserId
-                    ? conv.user_b
-                    : conv.user_a
-                  : null
-
-                if (!isGroup && !partner) return null
-
-                const unread = unreadCounts[conv.id] || 0
-                const isOnline = partner ? onlineUsers.has(partner.id) : false
-
-                return (
-                  <div
-                    key={conv.id}
-                    onClick={() => {
-                      if (isGroup) {
-                        setActiveConversation({
+              return (
+                <div
+                  key={conv.id}
+                  onClick={() =>
+                    isGroup
+                      ? setActiveConversation({
                           id: conv.id,
                           isGroup: true,
-                          title: conv.title || 'Group Chat',
-                          partner: {
-                            id: 'group',
-                            username: 'group',
-                            displayName: conv.title || 'Group Chat',
-                            avatarUrl: conv.avatar_url || null,
-                          },
+                          title,
+                          partner: { id: 'group', username: 'group', displayName: title, avatarUrl: avatar || null },
                         })
-                      } else {
-                        setActiveConversation({
+                      : setActiveConversation({
                           id: conv.id,
-                          isGroup: false,
                           partner: {
-                            id: partner.id,
-                            username: partner.username,
-                            displayName: partner.display_name,
-                            avatarUrl: partner.avatar_url,
+                            id: partner?.id || '',
+                            username: partner?.username || 'user',
+                            displayName: partner?.display_name || partner?.username || 'Private User',
+                            avatarUrl: partner?.avatar_url || null,
                           },
                         })
-                      }
-                      // Clear unread badge locally
-                      setUnreadCounts((prev) => ({ ...prev, [conv.id]: 0 }))
-                    }}
-                    className="p-4 flex items-center justify-between hover:bg-gray-50 transition-colors cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative">
-                        {isGroup ? (
-                          <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-brand-600 to-indigo-600 flex items-center justify-center text-white font-bold flex-shrink-0 shadow-xs">
-                            <Users size={20} />
-                          </div>
-                        ) : (
-                          <>
-                            <div className="w-12 h-12 rounded-full bg-brand-100 flex items-center justify-center font-bold text-brand-600 flex-shrink-0 overflow-hidden border border-gray-100">
-                              {partner.avatar_url ? (
-                                <Image
-                                  src={partner.avatar_url}
-                                  alt={partner.display_name || partner.username || 'User'}
-                                  width={48}
-                                  height={48}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                partner.display_name?.charAt(0)?.toUpperCase() || '?'
-                              )}
-                            </div>
-                            {isOnline && (
-                              <span
-                                className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white shadow-xs"
-                                title="Active now"
-                              />
-                            )}
-                          </>
-                        )}
+                  }
+                  className="flex items-center gap-3.5 py-3.5 px-1 cursor-pointer hover:bg-white/[0.03] rounded-2xl transition-colors"
+                >
+                  {/* Avatar */}
+                  <div className="relative shrink-0">
+                    {isGroup && !avatar ? (
+                      <div className="w-13 h-13 w-[52px] h-[52px] rounded-full bg-violet-600/20 border border-violet-400/30 flex items-center justify-center">
+                        <Users size={22} className="text-violet-300" />
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <h4 className="text-sm font-bold text-gray-900 truncate group-hover:text-brand-600 transition-colors">
-                            {isGroup ? conv.title || 'Group Chat' : partner.display_name}
-                          </h4>
-                          {isGroup ? (
-                            <span className="text-[10px] font-semibold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-full">
-                              Group
-                            </span>
-                          ) : (
-                            <>
-                              <span className="text-xs text-gray-400">@{partner.username}</span>
-                              {isOnline && (
-                                <span className="text-[10px] text-emerald-600 font-semibold bg-emerald-50 px-1.5 py-0.2 rounded-full">
-                                  Online
-                                </span>
-                              )}
-                            </>
-                          )}
-                        </div>
-                        <p className="text-xs text-gray-500 truncate max-w-sm mt-0.5">
-                          {conv.last_message || (isGroup ? 'Tap to view group' : 'Tap to start chatting')}
+                    ) : avatar ? (
+                      <Image
+                        src={avatar}
+                        alt={title}
+                        width={52}
+                        height={52}
+                        className="w-[52px] h-[52px] rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-[52px] h-[52px] rounded-full bg-violet-600/25 border border-violet-400/30 flex items-center justify-center font-bold text-lg text-white">
+                        {title.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    {isOnline && (
+                      <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-[#05030f]" />
+                    )}
+                  </div>
+
+                  {/* Info */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[15px] text-white truncate">{title}</span>
+                      <span className="text-xs text-white/50 shrink-0">
+                        {formatCompactTime(conv.last_message_at || conv.created_at)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 mt-0.5">
+                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                        {isVoice && (
+                          <svg width="16" height="14" viewBox="0 0 20 16" className="text-violet-400 shrink-0" fill="currentColor">
+                            <rect x="1" y="5" width="2" height="6" rx="1" />
+                            <rect x="5" y="2.5" width="2" height="11" rx="1" />
+                            <rect x="9" y="0.5" width="2" height="15" rx="1" />
+                            <rect x="13" y="3" width="2" height="10" rx="1" />
+                            <rect x="17" y="5.5" width="2" height="5" rx="1" />
+                          </svg>
+                        )}
+                        {isEncrypted && !isVoice && <Lock size={12} className="text-white/50 shrink-0" />}
+                        <p
+                          className={`text-sm truncate ${
+                            unread > 0 ? 'text-white/90 font-semibold' : 'text-white/55'
+                          }`}
+                        >
+                          {lastMsg}
                         </p>
                       </div>
-                    </div>
-
-                    <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                      <span className="text-[11px] text-gray-400">
-                        {conv.last_message_at
-                          ? new Date(conv.last_message_at).toLocaleDateString([], {
-                              month: 'short',
-                              day: 'numeric',
-                            })
-                          : ''}
-                      </span>
                       {unread > 0 && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] bg-brand-600 text-white font-bold">
-                          {unread}
+                        <span className="min-w-[22px] h-[22px] px-1.5 rounded-full bg-violet-600 text-white text-xs font-extrabold flex items-center justify-center shadow-[0_0_12px_rgba(124,58,237,0.6)] shrink-0">
+                          {unread > 99 ? '99+' : unread}
                         </span>
                       )}
                     </div>
                   </div>
-                )
-              })}
-            </div>
-          )
-        })()
-      )}
-
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
       {/* Active Chat Drawer */}
       {activeConversation && currentUserId && (
         <ChatDrawer

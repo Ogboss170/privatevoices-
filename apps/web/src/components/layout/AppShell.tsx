@@ -266,14 +266,14 @@ export default function AppShell({
         {/* ── Main Feed Content ── */}
         <div
           className={`flex-1 min-w-0 min-h-screen ${
-            pathname === '/fytro'
+            pathname === '/fytro' || pathname === '/inbox'
               ? 'bg-[#05030f]'
               : 'border-r border-gray-200/60 dark:border-slate-800/60 bg-white/40 dark:bg-slate-900/40'
           }`}
         >
           <main
             className={
-              pathname === '/fytro'
+              pathname === '/fytro' || pathname === '/inbox'
                 ? 'w-full'
                 : 'max-w-2xl w-full mx-auto px-4 py-4 md:py-6 pb-24 md:pb-6'
             }
