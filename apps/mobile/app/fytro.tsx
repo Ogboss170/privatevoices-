@@ -21,6 +21,7 @@ import { useRouter, useSegments, Stack, useFocusEffect } from 'expo-router'
 import Svg, { Path, Rect } from 'react-native-svg'
 import { Audio } from 'expo-av'
 import * as ImagePicker from 'expo-image-picker'
+import * as Speech from 'expo-speech'
 import {
   ChevronLeft,
   ChevronDown,
@@ -155,7 +156,7 @@ export default function FytroScreen() {
   const [feedbackMap, setFeedbackMap] = useState<Record<string, FytroReaction>>({})
   const [isTemporaryChat, setIsTemporaryChat] = useState(false)
   const [selectedVoice, setSelectedVoice] = useState<FytroVoiceId>('serene')
-  const [isSpeaking, setIsSpeaking] = useState(false)
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null)
 
   // Voice recording
   const recordingRef = useRef<Audio.Recording | null>(null)
@@ -180,7 +181,11 @@ export default function FytroScreen() {
   useFocusEffect(
     React.useCallback(() => {
       setFytroChatActive(chatActive)
-      return () => setFytroChatActive(false)
+      return () => {
+        setFytroChatActive(false)
+        Speech.stop().catch(() => {})
+        setSpeakingMessageId(null)
+      }
     }, [chatActive])
   )
 
@@ -197,7 +202,36 @@ export default function FytroScreen() {
   }, [messages, thinking])
 
   // ── Session handlers ──
+  const stopSpeech = () => {
+    Speech.stop().catch(() => {})
+    setSpeakingMessageId(null)
+  }
+
+  const toggleSpeech = (messageId: string, text: string) => {
+    if (speakingMessageId === messageId) {
+      stopSpeech()
+      return
+    }
+    Speech.stop().catch(() => {})
+    const cleanText = text.replace(/[#*`_~[\]()]/g, '').trim()
+    if (!cleanText) return
+
+    const voiceProfile =
+      FYTRO_VOICE_OPTIONS.find((v) => v.id === selectedVoice) || FYTRO_VOICE_OPTIONS[0]
+
+    setSpeakingMessageId(messageId)
+    Speech.speak(cleanText, {
+      language: 'en-US',
+      rate: voiceProfile.rate,
+      pitch: voiceProfile.pitch,
+      onDone: () => setSpeakingMessageId((curr) => (curr === messageId ? null : curr)),
+      onStopped: () => setSpeakingMessageId((curr) => (curr === messageId ? null : curr)),
+      onError: () => setSpeakingMessageId((curr) => (curr === messageId ? null : curr)),
+    })
+  }
+
   const resetConversation = () => {
+    stopSpeech()
     setMessages([])
     setCurrentSessionId(null)
     setFeedbackMap({})
@@ -532,17 +566,10 @@ export default function FytroScreen() {
                     messageId={item.id}
                     sessionId={currentSessionId}
                     content={item.content}
-                    isSpeaking={isSpeaking}
+                    isSpeaking={speakingMessageId === item.id}
                     currentReaction={feedbackMap[item.id] || null}
                     onRegenerate={() => handleRegenerate(item.id)}
-                    onToggleSpeech={(txt) => {
-                      setIsSpeaking((p) => !p)
-                      Alert.alert(
-                        `Reading with ${FYTRO_VOICE_OPTIONS.find((v) => v.id === selectedVoice)?.name}`,
-                        txt.slice(0, 150) + (txt.length > 150 ? '...' : ''),
-                        [{ text: 'Stop', onPress: () => setIsSpeaking(false) }]
-                      )
-                    }}
+                    onToggleSpeech={(txt) => toggleSpeech(item.id, txt)}
                     onReactionChange={(r) =>
                       setFeedbackMap((prev) => {
                         const u = { ...prev }
