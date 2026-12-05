@@ -7,7 +7,7 @@ import {
   FYTRO_SPEED_INSTRUCTIONS,
   FYTRO_INTELLIGENCE_INSTRUCTIONS,
   FYTRO_SKILLS_CATALOG,
-  recommendFytroMode,
+  classifyFytroRequest,
   FytroMode,
   FytroSpeed,
   FytroIntelligenceMode,
@@ -125,9 +125,10 @@ export async function POST(req: NextRequest) {
     } = body
 
     const lastUserText = [...messages].reverse().find((m) => m.role === 'user')?.content || ''
-    const resolvedIntelMode: FytroIntelligenceMode =
-      intelligenceMode ||
-      (speed === 'thinking' ? 'deep' : recommendFytroMode(lastUserText))
+    const requestedIntelMode: FytroIntelligenceMode | undefined =
+      intelligenceMode || (speed === 'thinking' ? 'deep' : undefined)
+    const classification = classifyFytroRequest(lastUserText, requestedIntelMode)
+    const resolvedIntelMode: FytroIntelligenceMode = classification.recommendedMode
 
     let memoryContextPrompt = ''
     if (!temporary && memories && memories.length > 0) {
@@ -180,12 +181,18 @@ export async function POST(req: NextRequest) {
     const activeModeGuidance = FYTRO_MODE_INSTRUCTIONS[mode] || FYTRO_MODE_INSTRUCTIONS.sanctuary
     const speedGuidance = FYTRO_SPEED_INSTRUCTIONS[speed as FytroSpeed] || FYTRO_SPEED_INSTRUCTIONS.fast
     const intelGuidance = FYTRO_INTELLIGENCE_INSTRUCTIONS[resolvedIntelMode] || ''
-    const completeSystemInstruction = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${speedGuidance}${intelGuidance}${skillsContextPrompt}${projectContextPrompt}${memoryContextPrompt}`
+    const requestTypeGuidance =
+      classification.requestType === 'software_dev'
+        ? '\n[Request Type: Software Development]\nProvide clean, production-ready code, architecture reasoning, and edge-case checks.'
+        : classification.requestType === 'background_assignment'
+        ? '\n[Request Type: Background Assignment]\nProvide an initial structured plan and let the user know they can schedule and run this ongoing task from Fytro Workspace → Background Tasks.'
+        : ''
+    const completeSystemInstruction = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${speedGuidance}${intelGuidance}${requestTypeGuidance}${skillsContextPrompt}${projectContextPrompt}${memoryContextPrompt}`
 
     const hasImages = messages.some((m) => m.imageUrl)
 
-    // Genuine Multi-Agent Coordination when Agent mode is selected for a text assignment
-    if (resolvedIntelMode === 'agent' && !hasImages && lastUserText.trim()) {
+    // Selective Multi-Agent Coordination: ONLY spawn specialist agents for genuine multi-step execution
+    if (classification.shouldSpawnAgents && !hasImages && lastUserText.trim()) {
       try {
         const coordinated = await runMultiAgentAssignment({
           goal: lastUserText,
@@ -230,7 +237,12 @@ export async function POST(req: NextRequest) {
           const payload = {
             model: groqModel,
             messages: groqMessages,
-            temperature: mode === 'creative' ? 0.7 : mode === 'challenger' ? 0.4 : 0.2,
+            temperature:
+              mode === 'creative' || classification.requestType === 'creative'
+                ? 0.7
+                : mode === 'challenger'
+                ? 0.4
+                : 0.2,
             max_tokens: hasImages ? 800 : 2000,
             stream: true,
           }

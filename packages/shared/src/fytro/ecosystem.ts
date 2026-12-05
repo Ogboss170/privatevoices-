@@ -44,27 +44,150 @@ export const FYTRO_INTELLIGENCE_INSTRUCTIONS: Record<FytroIntelligenceMode, stri
   background: `\n[Intelligence Mode: Background Execution]\nExecute the assigned monitoring or research task autonomously and produce a concise, verifiable report.`,
 };
 
+export type FytroRequestType =
+  | 'simple_conversation'
+  | 'complex_reasoning'
+  | 'research'
+  | 'creative'
+  | 'software_dev'
+  | 'multi_step_execution'
+  | 'background_assignment';
+
+export interface FytroRequestClassification {
+  requestType: FytroRequestType;
+  recommendedMode: FytroIntelligenceMode;
+  shouldSpawnAgents: boolean;
+  reason: string;
+}
+
+/**
+ * Classifies a user request into one of 7 categories and decides whether
+ * multi-agent orchestration is actually warranted, avoiding wasted latency
+ * and compute on simple, creative, or single-pass requests.
+ */
+export function classifyFytroRequest(
+  text: string,
+  explicitMode?: FytroIntelligenceMode
+): FytroRequestClassification {
+  const t = text.trim();
+  const lower = t.toLowerCase();
+
+  // 1. Simple conversational greetings / short factual lookups never spawn agents
+  if (
+    !t ||
+    t.length < 24 ||
+    /^(hi|hello|hey|yo|sup|good\s+(morning|afternoon|evening)|thanks|thank you|ok|okay)\b[!.\s]*$/i.test(t)
+  ) {
+    return {
+      requestType: 'simple_conversation',
+      recommendedMode: explicitMode === 'deep' ? 'deep' : 'quick',
+      shouldSpawnAgents: false,
+      reason: 'Short or conversational turn handled directly by a single fast model.',
+    };
+  }
+
+  // 2. Background assignment intent
+  if (
+    explicitMode === 'background' ||
+    /\b(every\s+(day|week|morning|monday)|daily|weekly|monitor\s+changes|keep\s+tracking|track\s+this\s+ongoing|in\s+the\s+background|notify\s+me\s+when)\b/i.test(
+      lower
+    )
+  ) {
+    return {
+      requestType: 'background_assignment',
+      recommendedMode: 'background',
+      shouldSpawnAgents: false,
+      reason: 'Detected recurring/background monitoring intent.',
+    };
+  }
+
+  // 3. Multi-step execution (only genuine multi-discipline assignments spawn agents)
+  const isMultiStep =
+    /\b(develop\s+a\s+complete|full\s+(marketing|business|launch|product)\s+(strategy|plan|roadmap)|step[- ]by[- ]step\s+(execution|plan)|coordinate|end[- ]to[- ]end\s+plan|competitor\s+analysis\s+and\s+strategy)\b/i.test(
+      lower
+    ) ||
+    (explicitMode === 'agent' && t.length >= 60 && /\b(and|with|including|strategy|plan|build|audit|launch)\b/i.test(lower));
+
+  if (isMultiStep) {
+    return {
+      requestType: 'multi_step_execution',
+      recommendedMode: 'agent',
+      shouldSpawnAgents: true,
+      reason: 'Complex multi-step assignment benefits from coordinated specialist agents.',
+    };
+  }
+
+  // 4. Software development requests (single deep engineering pass unless multi-step)
+  if (
+    /\b(typescript|javascript|python|react|next\.?js|supabase|sql|api\s+endpoint|bug|stack\s+trace|refactor|database\s+schema|function|component|deploy|docker)\b/i.test(
+      lower
+    )
+  ) {
+    return {
+      requestType: 'software_dev',
+      recommendedMode: explicitMode === 'quick' ? 'quick' : 'deep',
+      shouldSpawnAgents: false,
+      reason: 'Software engineering request routed to single technical reasoning pass.',
+    };
+  }
+
+  // 5. Research requests
+  if (
+    explicitMode === 'research' ||
+    /\b(research|investigate|compare|competitors|market\s+study|fact[- ]check|report\s+on|deep\s+dive|pros\s+and\s+cons\s+of)\b/i.test(
+      lower
+    )
+  ) {
+    return {
+      requestType: 'research',
+      recommendedMode: 'research',
+      shouldSpawnAgents: false,
+      reason: 'Research query handled by single structured research pass.',
+    };
+  }
+
+  // 6. Creative requests
+  if (
+    /\b(write\s+a\s+(story|poem|script|essay|caption|post|song)|brainstorm|creative|metaphor|tagline|naming\s+ideas)\b/i.test(
+      lower
+    )
+  ) {
+    return {
+      requestType: 'creative',
+      recommendedMode: 'quick',
+      shouldSpawnAgents: false,
+      reason: 'Creative request handled directly without agent overhead.',
+    };
+  }
+
+  // 7. Complex reasoning vs simple conversation
+  if (
+    explicitMode === 'deep' ||
+    t.length > 160 ||
+    /\b(why|analyze|tradeoffs|dilemma|architecture|strategy|evaluate|decide|implications)\b/i.test(lower)
+  ) {
+    return {
+      requestType: 'complex_reasoning',
+      recommendedMode: 'deep',
+      shouldSpawnAgents: false,
+      reason: 'Complex reasoning handled by single deep model.',
+    };
+  }
+
+  return {
+    requestType: 'simple_conversation',
+    recommendedMode: 'quick',
+    shouldSpawnAgents: false,
+    reason: 'Standard conversational request handled by fast model.',
+  };
+}
+
 /**
  * Recommends an intelligence mode from natural user phrasing without forcing
  * users to understand AI terminology.
  */
 export function recommendFytroMode(text: string): FytroIntelligenceMode {
-  const t = text.trim().toLowerCase();
-  if (!t) return 'quick';
-  if (
-    /\b(develop a complete|build a plan|marketing strategy|launch plan|step-by-step|execute|coordinate|roadmap|full strategy)\b/.test(
-      t
-    )
-  ) {
-    return 'agent';
-  }
-  if (/\b(research|investigate|compare|competitors|market study|fact-check|report on|deep dive)\b/.test(t)) {
-    return 'research';
-  }
-  if (/\b(why|analyze|tradeoffs|dilemma|architecture|strategy|evaluate|pros and cons|decide)\b/.test(t)) {
-    return 'deep';
-  }
-  return 'quick';
+  return classifyFytroRequest(text).recommendedMode;
 }
 
 export type FytroProjectStageId =
