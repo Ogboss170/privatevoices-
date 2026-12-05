@@ -918,4 +918,5 @@ export interface PromptComment {
 // ─── Fytro AI Assistant ───────────────────────────────────────────────────────
 export * from './fytro/systemPrompt';
 export * from './fytro/ecosystem';
+export * from './fytro/governance';
 

@@ -14,8 +14,15 @@ import {
   MessageSquare,
   Trash2,
   ShieldCheck,
+  AlertTriangle,
+  Activity,
 } from 'lucide-react'
-import { FYTRO_SKILLS_CATALOG, type FytroSkillDefinition } from '@private-voices/shared'
+import {
+  FYTRO_SKILLS_CATALOG,
+  FYTRO_SPECIALIST_AGENTS,
+  FYTRO_TOOL_REGISTRY,
+  type FytroSkillDefinition,
+} from '@private-voices/shared'
 
 interface FytroWorkspaceModalProps {
   isOpen: boolean
@@ -25,7 +32,7 @@ interface FytroWorkspaceModalProps {
   onActivityCountChange?: (unread: number) => void
 }
 
-type TabId = 'activity' | 'projects' | 'tasks' | 'skills'
+type TabId = 'activity' | 'projects' | 'tasks' | 'skills' | 'permissions'
 
 export default function FytroWorkspaceModal({
   isOpen,
@@ -55,21 +62,30 @@ export default function FytroWorkspaceModal({
   const [creatingTask, setCreatingTask] = useState(false)
   const [runningTaskId, setRunningTaskId] = useState<string | null>(null)
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null)
+  const [governance, setGovernance] = useState<{
+    permissions: Array<{ target_type: string; target_id: string; allowed: boolean }>
+    approvals: Array<{ id: string; agent_id: string; tool_name: string; risk_level: number; action_summary: string; status: string; created_at: string }>
+    toolCalls: Array<{ id: string; agent_id: string; tool_name: string; risk_level: number; status: string; created_at: string }>
+    usage: { totalTokens: number; totalRequests: number }
+  }>({ permissions: [], approvals: [], toolCalls: [], usage: { totalTokens: 0, totalRequests: 0 } })
+  const [resolvingApprovalId, setResolvingApprovalId] = useState<string | null>(null)
 
   const loadAll = async () => {
     setLoading(true)
     try {
-      const [pRes, tRes, aRes, sRes] = await Promise.all([
+      const [pRes, tRes, aRes, sRes, gRes] = await Promise.all([
         fetch('/api/fytro/projects'),
         fetch('/api/fytro/tasks'),
         fetch('/api/fytro/activity'),
         fetch('/api/fytro/skills'),
+        fetch('/api/fytro/governance'),
       ])
-      const [pData, tData, aData, sData] = await Promise.all([
+      const [pData, tData, aData, sData, gData] = await Promise.all([
         pRes.ok ? pRes.json() : { projects: [] },
         tRes.ok ? tRes.json() : { tasks: [] },
         aRes.ok ? aRes.json() : { activity: [] },
         sRes.ok ? sRes.json() : { installed: [] },
+        gRes.ok ? gRes.json() : { permissions: [], approvals: [], toolCalls: [], usage: { totalTokens: 0, totalRequests: 0 } },
       ])
       setProjects(pData.projects || [])
       setTasks(tData.tasks || [])
@@ -82,6 +98,12 @@ export default function FytroWorkspaceModal({
         map[row.skill_id] = !!row.enabled
       }
       setInstalledSkills(map)
+      setGovernance({
+        permissions: gData.permissions || [],
+        approvals: gData.approvals || [],
+        toolCalls: gData.toolCalls || [],
+        usage: gData.usage || { totalTokens: 0, totalRequests: 0 },
+      })
     } catch (e) {
       console.warn('Workspace load failed:', e)
     } finally {
@@ -94,6 +116,45 @@ export default function FytroWorkspaceModal({
   }, [isOpen])
 
   if (!isOpen) return null
+
+  const pendingApprovals = governance.approvals.filter((a) => a.status === 'pending')
+
+  const isTargetAllowed = (targetType: 'agent' | 'tool', targetId: string) => {
+    const found = governance.permissions.find((p) => p.target_type === targetType && p.target_id === targetId)
+    return found ? found.allowed : true
+  }
+
+  const handleTogglePermission = async (targetType: 'agent' | 'tool', targetId: string) => {
+    const next = !isTargetAllowed(targetType, targetId)
+    setGovernance((prev) => {
+      const filtered = prev.permissions.filter((p) => !(p.target_type === targetType && p.target_id === targetId))
+      return { ...prev, permissions: [...filtered, { target_type: targetType, target_id: targetId, allowed: next }] }
+    })
+    await fetch('/api/fytro/governance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetType, targetId, allowed: next }),
+    }).catch(() => {})
+  }
+
+  const handleResolveApproval = async (approvalId: string, decision: 'approved' | 'rejected') => {
+    setResolvingApprovalId(approvalId)
+    try {
+      const res = await fetch('/api/fytro/governance', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ approvalId, decision }),
+      })
+      if (res.ok) {
+        setGovernance((prev) => ({
+          ...prev,
+          approvals: prev.approvals.map((a) => (a.id === approvalId ? { ...a, status: decision } : a)),
+        }))
+      }
+    } finally {
+      setResolvingApprovalId(null)
+    }
+  }
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -234,6 +295,7 @@ export default function FytroWorkspaceModal({
             { id: 'activity' as TabId, label: `Activity${unreadCount ? ` (${unreadCount})` : ''}`, Icon: Bell },
             { id: 'tasks' as TabId, label: 'Background Tasks', Icon: Clock },
             { id: 'skills' as TabId, label: 'Skills Library', Icon: Blocks },
+            { id: 'permissions' as TabId, label: `Permissions${pendingApprovals.length ? ` (${pendingApprovals.length})` : ''}`, Icon: ShieldCheck },
           ].map(({ id, label, Icon }) => (
             <button
               key={id}
@@ -489,7 +551,7 @@ export default function FytroWorkspaceModal({
                 </div>
               )}
             </>
-          ) : (
+          ) : tab === 'skills' ? (
             <div className="space-y-2.5">
               <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2 text-xs text-emerald-200">
                 <ShieldCheck size={16} className="shrink-0" />
@@ -524,6 +586,159 @@ export default function FytroWorkspaceModal({
                   </div>
                 )
               })}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Usage & Security Summary */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
+                  <div className="text-[11px] text-white/50 flex items-center gap-1.5">
+                    <Activity size={12} /> Total API Requests
+                  </div>
+                  <div className="text-lg font-bold mt-0.5">{governance.usage.totalRequests}</div>
+                </div>
+                <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
+                  <div className="text-[11px] text-white/50 flex items-center gap-1.5">
+                    <ShieldCheck size={12} /> Total Tokens Used
+                  </div>
+                  <div className="text-lg font-bold mt-0.5">{governance.usage.totalTokens.toLocaleString()}</div>
+                </div>
+              </div>
+
+              {/* Pending Approvals */}
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-white/60 flex items-center gap-1.5">
+                  <AlertTriangle size={13} className="text-amber-400" />
+                  Pending Action Approvals ({pendingApprovals.length})
+                </h3>
+                {pendingApprovals.length === 0 ? (
+                  <p className="text-xs text-white/45 p-3 rounded-xl bg-white/5 border border-white/10">
+                    No Level 2 or Level 3 actions awaiting approval.
+                  </p>
+                ) : (
+                  pendingApprovals.map((app) => (
+                    <div key={app.id} className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="text-xs font-bold text-amber-200">
+                            {app.agent_id} → {app.tool_name}
+                          </span>
+                          <span className="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">
+                            Risk Level {app.risk_level}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-white/50">
+                          {new Date(app.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      <p className="text-xs text-white/85">{app.action_summary}</p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => handleResolveApproval(app.id, 'approved')}
+                          disabled={resolvingApprovalId === app.id}
+                          className="px-3 py-1 rounded-full bg-emerald-600 hover:bg-emerald-500 text-xs font-bold"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          onClick={() => handleResolveApproval(app.id, 'rejected')}
+                          disabled={resolvingApprovalId === app.id}
+                          className="px-3 py-1 rounded-full bg-rose-600/80 hover:bg-rose-500 text-xs font-bold"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Specialist Agents */}
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-white/60">Specialist Agents (8)</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {FYTRO_SPECIALIST_AGENTS.map((agent) => {
+                    const allowed = isTargetAllowed('agent', agent.id)
+                    return (
+                      <div key={agent.id} className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-start justify-between gap-2">
+                        <div className="space-y-0.5">
+                          <div className="font-bold text-xs">{agent.name}</div>
+                          <div className="text-[11px] text-white/60">{agent.role}</div>
+                          <div className="text-[10px] text-white/40">
+                            Max {agent.maxSteps} steps · {agent.permittedTools.length} tools
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => handleTogglePermission('agent', agent.id)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+                            allowed ? 'bg-violet-600 text-white' : 'bg-white/10 text-white/60'
+                          }`}
+                        >
+                          {allowed ? 'Allowed' : 'Revoked'}
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Tool Registry */}
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-white/60">Tool Registry &amp; Risk Gates</h3>
+                <div className="space-y-1.5">
+                  {Object.values(FYTRO_TOOL_REGISTRY).map((tool) => {
+                    const allowed = isTargetAllowed('tool', tool.id)
+                    return (
+                      <div key={tool.id} className="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold">{tool.id}</span>
+                            <span
+                              className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                                tool.riskLevel === 3
+                                  ? 'bg-rose-500/20 text-rose-300'
+                                  : tool.riskLevel === 2
+                                  ? 'bg-amber-500/20 text-amber-300'
+                                  : 'bg-emerald-500/20 text-emerald-300'
+                              }`}
+                            >
+                              Level {tool.riskLevel}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-white/55">{tool.capability}</p>
+                        </div>
+                        <button
+                          onClick={() => handleTogglePermission('tool', tool.id)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+                            allowed ? 'bg-violet-600 text-white' : 'bg-white/10 text-white/60'
+                          }`}
+                        >
+                          {allowed ? 'Enabled' : 'Blocked'}
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Recent Tool Audit Log */}
+              {governance.toolCalls.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-white/60">Recent Tool Audit Log</h3>
+                  <div className="space-y-1.5">
+                    {governance.toolCalls.slice(0, 10).map((tc) => (
+                      <div key={tc.id} className="px-3 py-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-[11px]">
+                        <span>
+                          <strong className="text-violet-300">{tc.agent_id}</strong> → {tc.tool_name}
+                        </span>
+                        <span className="text-white/50 capitalize">
+                          L{tc.risk_level} · {tc.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

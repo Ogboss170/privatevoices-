@@ -10,8 +10,8 @@ import {
   ActivityIndicator,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { X, FolderKanban, Bell, Clock, Blocks, Play, Plus, CheckCircle2, Trash2 } from 'lucide-react-native'
-import { FYTRO_SKILLS_CATALOG } from '@private-voices/shared'
+import { X, FolderKanban, Bell, Clock, Blocks, Play, Plus, CheckCircle2, Trash2, ShieldCheck } from 'lucide-react-native'
+import { FYTRO_SKILLS_CATALOG, FYTRO_SPECIALIST_AGENTS, FYTRO_TOOL_REGISTRY } from '@private-voices/shared'
 import { FytroService } from '../lib/fytroService'
 
 interface MobileFytroWorkspaceModalProps {
@@ -22,7 +22,7 @@ interface MobileFytroWorkspaceModalProps {
   onActivityCountChange?: (unread: number) => void
 }
 
-type TabId = 'projects' | 'activity' | 'tasks' | 'skills'
+type TabId = 'projects' | 'activity' | 'tasks' | 'skills' | 'permissions'
 
 export function MobileFytroWorkspaceModal({
   visible,
@@ -41,15 +41,22 @@ export function MobileFytroWorkspaceModal({
   const [newProjTitle, setNewProjTitle] = useState('')
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [runningId, setRunningId] = useState<string | null>(null)
+  const [governance, setGovernance] = useState<{
+    permissions: Array<{ target_type: string; target_id: string; allowed: boolean }>
+    approvals: Array<{ id: string; agent_id: string; tool_name: string; risk_level: number; action_summary: string; status: string; created_at: string }>
+    toolCalls: Array<{ id: string; agent_id: string; tool_name: string; risk_level: number; status: string; created_at: string }>
+    usage: { totalTokens: number; totalRequests: number }
+  }>({ permissions: [], approvals: [], toolCalls: [], usage: { totalTokens: 0, totalRequests: 0 } })
 
   const loadAll = async () => {
     setLoading(true)
     try {
-      const [p, t, a, s] = await Promise.all([
+      const [p, t, a, s, g] = await Promise.all([
         FytroService.getProjects(),
         FytroService.getTasks(),
         FytroService.getActivity(),
         FytroService.getSkills(),
+        FytroService.getGovernance(),
       ])
       setProjects(p)
       setTasks(t)
@@ -58,8 +65,40 @@ export function MobileFytroWorkspaceModal({
       const map: Record<string, boolean> = {}
       for (const row of s) map[row.skill_id] = !!row.enabled
       setInstalledSkills(map)
+      setGovernance(g)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const pendingApprovals = governance.approvals.filter((a) => a.status === 'pending')
+
+  const isTargetAllowed = (targetType: 'agent' | 'tool', targetId: string) => {
+    const found = governance.permissions.find((p) => p.target_type === targetType && p.target_id === targetId)
+    return found ? found.allowed : true
+  }
+
+  const handleTogglePermission = async (targetType: 'agent' | 'tool', targetId: string) => {
+    const next = !isTargetAllowed(targetType, targetId)
+    setGovernance((prev) => {
+      const filtered = prev.permissions.filter((p) => !(p.target_type === targetType && p.target_id === targetId))
+      return { ...prev, permissions: [...filtered, { target_type: targetType, target_id: targetId, allowed: next }] }
+    })
+    await FytroService.setPermission(targetType, targetId, next)
+  }
+
+  const handleResolveApproval = async (approvalId: string, decision: 'approved' | 'rejected') => {
+    setRunningId(approvalId)
+    try {
+      const ok = await FytroService.resolveApproval(approvalId, decision)
+      if (ok) {
+        setGovernance((prev) => ({
+          ...prev,
+          approvals: prev.approvals.map((a) => (a.id === approvalId ? { ...a, status: decision } : a)),
+        }))
+      }
+    } finally {
+      setRunningId(null)
     }
   }
 
@@ -126,6 +165,7 @@ export function MobileFytroWorkspaceModal({
             { id: 'activity' as TabId, label: 'Activity', Icon: Bell },
             { id: 'tasks' as TabId, label: 'Tasks', Icon: Clock },
             { id: 'skills' as TabId, label: 'Skills', Icon: Blocks },
+            { id: 'permissions' as TabId, label: pendingApprovals.length ? `Permissions (${pendingApprovals.length})` : 'Permissions', Icon: ShieldCheck },
           ].map(({ id, label, Icon }) => (
             <TouchableOpacity
               key={id}
@@ -233,7 +273,7 @@ export function MobileFytroWorkspaceModal({
                 </View>
               ))}
             </>
-          ) : (
+          ) : tab === 'skills' ? (
             FYTRO_SKILLS_CATALOG.map((sk) => {
               const enabled = !!installedSkills[sk.id]
               return (
@@ -252,6 +292,95 @@ export function MobileFytroWorkspaceModal({
                 </View>
               )
             })
+          ) : (
+            <>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Usage & Security</Text>
+                <Text style={styles.cardBody}>
+                  {governance.usage.totalRequests} requests · {governance.usage.totalTokens.toLocaleString()} tokens
+                </Text>
+              </View>
+
+              <Text style={styles.sectionHeader}>Pending Approvals ({pendingApprovals.length})</Text>
+              {pendingApprovals.length === 0 ? (
+                <Text style={styles.cardBody}>No Level 2 or Level 3 actions awaiting approval.</Text>
+              ) : (
+                pendingApprovals.map((app) => (
+                  <View key={app.id} style={[styles.card, { borderColor: '#f59e0b' }]}>
+                    <Text style={styles.cardTitle}>{app.agent_id} → {app.tool_name}</Text>
+                    <Text style={styles.cardMeta}>Risk Level {app.risk_level}</Text>
+                    <Text style={styles.cardBody}>{app.action_summary}</Text>
+                    <View style={styles.cardActions}>
+                      <TouchableOpacity
+                        style={[styles.primaryBtn, { backgroundColor: '#059669' }]}
+                        onPress={() => handleResolveApproval(app.id, 'approved')}
+                        disabled={runningId === app.id}
+                      >
+                        <Text style={styles.btnText}>Approve</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.secondaryBtn, { backgroundColor: '#e11d48' }]}
+                        onPress={() => handleResolveApproval(app.id, 'rejected')}
+                        disabled={runningId === app.id}
+                      >
+                        <Text style={styles.btnText}>Reject</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))
+              )}
+
+              <Text style={styles.sectionHeader}>Specialist Agents (8)</Text>
+              {FYTRO_SPECIALIST_AGENTS.map((agent) => {
+                const allowed = isTargetAllowed('agent', agent.id)
+                return (
+                  <View key={agent.id} style={styles.skillRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.cardTitle}>{agent.name}</Text>
+                      <Text style={styles.cardBody}>{agent.role}</Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.skillBtn, allowed && styles.skillBtnActive]}
+                      onPress={() => handleTogglePermission('agent', agent.id)}
+                    >
+                      <Text style={styles.btnText}>{allowed ? 'Allowed' : 'Revoked'}</Text>
+                    </TouchableOpacity>
+                  </View>
+                )
+              })}
+
+              <Text style={styles.sectionHeader}>Tool Registry</Text>
+              {Object.values(FYTRO_TOOL_REGISTRY).map((tool) => {
+                const allowed = isTargetAllowed('tool', tool.id)
+                return (
+                  <View key={tool.id} style={styles.skillRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.cardTitle}>{tool.id} (L{tool.riskLevel})</Text>
+                      <Text style={styles.cardBody}>{tool.capability}</Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.skillBtn, allowed && styles.skillBtnActive]}
+                      onPress={() => handleTogglePermission('tool', tool.id)}
+                    >
+                      <Text style={styles.btnText}>{allowed ? 'Enabled' : 'Blocked'}</Text>
+                    </TouchableOpacity>
+                  </View>
+                )
+              })}
+
+              {governance.toolCalls.length > 0 && (
+                <>
+                  <Text style={styles.sectionHeader}>Recent Tool Audit Log</Text>
+                  {governance.toolCalls.slice(0, 8).map((tc) => (
+                    <View key={tc.id} style={styles.card}>
+                      <Text style={styles.cardBody}>
+                        {tc.agent_id} → {tc.tool_name} (L{tc.risk_level} · {tc.status})
+                      </Text>
+                    </View>
+                  ))}
+                </>
+              )}
+            </>
           )}
         </ScrollView>
       </SafeAreaView>
@@ -287,4 +416,5 @@ const styles = StyleSheet.create({
   skillRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 16, padding: 14 },
   skillBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14 },
   skillBtnActive: { backgroundColor: '#7c3aed' },
+  sectionHeader: { color: '#a1a1aa', fontSize: 12, fontWeight: '800', textTransform: 'uppercase', marginTop: 8 },
 })

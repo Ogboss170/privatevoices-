@@ -348,6 +348,48 @@ export class FytroService {
     }).catch(() => {})
   }
 
+  static async getGovernance(): Promise<{
+    permissions: Array<{ target_type: string; target_id: string; allowed: boolean }>
+    approvals: Array<{ id: string; agent_id: string; tool_name: string; risk_level: number; action_summary: string; status: string; created_at: string }>
+    toolCalls: Array<{ id: string; agent_id: string; tool_name: string; risk_level: number; status: string; created_at: string }>
+    usage: { totalTokens: number; totalRequests: number }
+  }> {
+    try {
+      const res = await fetch(`${WEB_API_URL}/api/fytro/governance`, { headers: await getAuthHeaders() })
+      if (!res.ok) return { permissions: [], approvals: [], toolCalls: [], usage: { totalTokens: 0, totalRequests: 0 } }
+      const json = await res.json()
+      return {
+        permissions: json.permissions || [],
+        approvals: json.approvals || [],
+        toolCalls: json.toolCalls || [],
+        usage: json.usage || { totalTokens: 0, totalRequests: 0 },
+      }
+    } catch {
+      return { permissions: [], approvals: [], toolCalls: [], usage: { totalTokens: 0, totalRequests: 0 } }
+    }
+  }
+
+  static async setPermission(targetType: 'agent' | 'tool', targetId: string, allowed: boolean): Promise<void> {
+    await fetch(`${WEB_API_URL}/api/fytro/governance`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+      body: JSON.stringify({ targetType, targetId, allowed }),
+    }).catch(() => {})
+  }
+
+  static async resolveApproval(approvalId: string, decision: 'approved' | 'rejected'): Promise<boolean> {
+    try {
+      const res = await fetch(`${WEB_API_URL}/api/fytro/governance`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify({ approvalId, decision }),
+      })
+      return res.ok
+    } catch {
+      return false
+    }
+  }
+
   static async queryFytro({
     messages,
     mode,
