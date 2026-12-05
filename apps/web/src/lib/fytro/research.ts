@@ -2,6 +2,7 @@ export interface TavilySearchResult {
   title: string
   url: string
   content: string
+  favicon?: string
 }
 
 export interface TavilyResearchResponse {
@@ -36,6 +37,8 @@ export async function searchWithTavily(query: string): Promise<TavilyResearchRes
         query: query.slice(0, 400),
         search_depth: 'advanced',
         include_answer: true,
+        include_favicon: true,
+        include_usage: true,
         max_results: 5,
       }),
       signal: AbortSignal.timeout(20000),
@@ -55,6 +58,7 @@ export async function searchWithTavily(query: string): Promise<TavilyResearchRes
           title: String(r?.title || 'Source'),
           url: String(r?.url || ''),
           content: String(r?.content || '').slice(0, 600),
+          favicon: r?.favicon ? String(r.favicon) : undefined,
         }))
       : []
 
