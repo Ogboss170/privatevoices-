@@ -8,6 +8,7 @@ import RightSidebar from '@/components/layout/RightSidebar'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { useWebTheme } from '@/context/WebThemeContext'
 import GuestAuthModal from '@/components/auth/GuestAuthModal'
+import { GlobalCallListener } from '@/components/messages/GlobalCallListener'
 
 export default function AppShell({ 
   children, 
@@ -379,6 +380,7 @@ export default function AppShell({
         })}
       </nav>
       )}
+      {currentUser?.id && <GlobalCallListener currentUserId={currentUser.id} />}
     </div>
   )
 }

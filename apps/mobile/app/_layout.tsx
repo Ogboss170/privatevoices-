@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase'
 import { registerForPushNotificationsAsync, setupNotificationListeners } from '../lib/pushNotifications'
 import { ONBOARDING_STORAGE_KEY } from './onboarding'
 import { ThemeProvider } from '../context/ThemeContext'
+import { MobileGlobalCallListener } from '../components/MobileGlobalCallListener'
 
 Sentry.init({
   dsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
@@ -119,6 +120,7 @@ function RootLayout() {
   return (
     <ThemeProvider>
       <Slot />
+      <MobileGlobalCallListener />
     </ThemeProvider>
   )
 }

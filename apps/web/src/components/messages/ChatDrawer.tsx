@@ -481,7 +481,24 @@ export default function ChatDrawer({
   const callStartTimeRef = useRef<number | null>(null)
 
   // --- Voice & Video Calling Handlers ---
-  function handleStartCall(type: DMCallType) {
+  async function sendUserCallRing(receiverId: string, payload: any) {
+    if (!receiverId) return
+    try {
+      const ch = supabase.channel(`user_calls:${receiverId}`)
+      await new Promise<void>((resolve) => {
+        ch.subscribe((status) => {
+          if (status === 'SUBSCRIBED') resolve()
+        })
+        setTimeout(resolve, 1500)
+      })
+      await ch.send({ type: 'broadcast', event: 'call_signal', payload })
+      setTimeout(() => supabase.removeChannel(ch), 1500)
+    } catch {
+      // non-fatal
+    }
+  }
+
+  async function handleStartCall(type: DMCallType) {
     const newCallId = 'call-' + Date.now()
     setActiveCallId(newCallId)
     setCallType(type)
@@ -491,24 +508,44 @@ export default function ChatDrawer({
     startRingtone('outgoing')
     callStartTimeRef.current = Date.now()
 
-    // Send broadcast signal
+    let callerInfo = { id: currentUserId, username: 'user', displayName: 'Caller', avatarUrl: null as string | null }
+    try {
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('username, display_name, avatar_url')
+        .eq('id', currentUserId)
+        .maybeSingle()
+      if (prof) {
+        callerInfo = {
+          id: currentUserId,
+          username: prof.username || 'user',
+          displayName: prof.display_name || prof.username || 'Caller',
+          avatarUrl: prof.avatar_url || null,
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    const signalPayload = {
+      callId: newCallId,
+      conversationId,
+      type,
+      action: 'call_init',
+      caller: callerInfo,
+      receiver: partner,
+      timestamp: Date.now(),
+    }
+
+    // Send broadcast signal on active DM channel + receiver's global call channel
     channelRef.current?.send({
       type: 'broadcast',
       event: 'call_signal',
-      payload: {
-        callId: newCallId,
-        conversationId,
-        type,
-        action: 'call_init',
-        caller: {
-          id: currentUserId,
-          username: 'you',
-          displayName: 'You',
-        },
-        receiver: partner,
-        timestamp: Date.now(),
-      },
+      payload: signalPayload,
     })
+    if (partner?.id) {
+      sendUserCallRing(partner.id, signalPayload)
+    }
   }
 
   function handleAcceptCall() {
@@ -612,19 +649,23 @@ export default function ChatDrawer({
     const finalStatus = callStatus === 'connected' ? 'ended' : 'cancelled'
     setCallStatus('ended')
     logCallRecord(finalStatus)
+    const endPayload = {
+      callId: activeCallId,
+      conversationId,
+      type: callType,
+      action: 'call_end',
+      caller: partner,
+      receiver: { id: currentUserId, username: 'you', displayName: 'You' },
+      timestamp: Date.now(),
+    }
     channelRef.current?.send({
       type: 'broadcast',
       event: 'call_signal',
-      payload: {
-        callId: activeCallId,
-        conversationId,
-        type: callType,
-        action: 'call_end',
-        caller: partner,
-        receiver: { id: currentUserId, username: 'you', displayName: 'You' },
-        timestamp: Date.now(),
-      },
+      payload: endPayload,
     })
+    if (partner?.id) {
+      sendUserCallRing(partner.id, endPayload)
+    }
     setTimeout(() => {
       setIsCallOpen(false)
       setCallStatus('idle')

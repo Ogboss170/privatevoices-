@@ -487,7 +487,24 @@ export function ChatModal({
     }
   }
 
-  function handleStartCall(type: DMCallType) {
+  async function sendMobileUserCallRing(receiverId: string, payload: any) {
+    if (!receiverId) return
+    try {
+      const ch = supabase.channel(`user_calls:${receiverId}`)
+      await new Promise<void>((resolve) => {
+        ch.subscribe((status) => {
+          if (status === 'SUBSCRIBED') resolve()
+        })
+        setTimeout(resolve, 1500)
+      })
+      await ch.send({ type: 'broadcast', event: 'call_signal', payload })
+      setTimeout(() => supabase.removeChannel(ch), 1500)
+    } catch {
+      // non-fatal
+    }
+  }
+
+  async function handleStartCall(type: DMCallType) {
     const newCallId = `call-${Date.now()}`
     setActiveCallId(newCallId)
     setCallType(type)
@@ -496,28 +513,46 @@ export function ChatModal({
     setIsCallOpen(true)
     mobileCallStartTimeRef.current = Date.now()
 
+    let callerInfo = { id: currentUserId, username: 'user', displayName: 'Caller', avatarUrl: null as string | null }
+    try {
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('username, display_name, avatar_url')
+        .eq('id', currentUserId)
+        .maybeSingle()
+      if (prof) {
+        callerInfo = {
+          id: currentUserId,
+          username: prof.username || 'user',
+          displayName: prof.display_name || prof.username || 'Caller',
+          avatarUrl: prof.avatar_url || null,
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    const signalPayload = {
+      callId: newCallId,
+      conversationId,
+      type,
+      action: 'call_init',
+      caller: callerInfo,
+      receiver: {
+        id: partnerId,
+        username: partnerUsername,
+        displayName: partnerName,
+        avatarUrl: partnerAvatar,
+      },
+      timestamp: Date.now(),
+    }
+
     channelRef.current?.send({
       type: 'broadcast',
       event: 'call_signal',
-      payload: {
-        callId: newCallId,
-        conversationId,
-        type,
-        action: 'call_init',
-        caller: {
-          id: currentUserId,
-          username: 'you',
-          displayName: 'You',
-        },
-        receiver: {
-          id: partnerId,
-          username: partnerUsername,
-          displayName: partnerName,
-          avatarUrl: partnerAvatar,
-        },
-        timestamp: Date.now(),
-      },
+      payload: signalPayload,
     })
+    sendMobileUserCallRing(partnerId, signalPayload)
   }
 
   function handleAcceptCall() {
@@ -572,23 +607,25 @@ export function ChatModal({
     const finalStatus = callStatus === 'connected' ? 'ended' : 'cancelled'
     setCallStatus('ended')
     logMobileCallRecord(finalStatus)
+    const endPayload = {
+      callId: activeCallId,
+      conversationId,
+      type: callType,
+      action: 'call_end',
+      caller: {
+        id: partnerId,
+        username: partnerUsername,
+        displayName: partnerName,
+      },
+      receiver: { id: currentUserId, username: 'you', displayName: 'You' },
+      timestamp: Date.now(),
+    }
     channelRef.current?.send({
       type: 'broadcast',
       event: 'call_signal',
-      payload: {
-        callId: activeCallId,
-        conversationId,
-        type: callType,
-        action: 'call_end',
-        caller: {
-          id: partnerId,
-          username: partnerUsername,
-          displayName: partnerName,
-        },
-        receiver: { id: currentUserId, username: 'you', displayName: 'You' },
-        timestamp: Date.now(),
-      },
+      payload: endPayload,
     })
+    sendMobileUserCallRing(partnerId, endPayload)
     setTimeout(() => {
       setIsCallOpen(false)
       setCallStatus('idle')
