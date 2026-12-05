@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { X, FolderKanban, Bell, Clock, Blocks, Play, Plus, CheckCircle2, Trash2, ShieldCheck } from 'lucide-react-native'
+import { X, FolderKanban, Bell, Clock, Blocks, Play, Plus, CheckCircle2, Trash2, ShieldCheck, Sparkles, Copy } from 'lucide-react-native'
 import { FYTRO_SKILLS_CATALOG, FYTRO_SPECIALIST_AGENTS, FYTRO_TOOL_REGISTRY } from '@private-voices/shared'
 import { FytroService } from '../lib/fytroService'
 
@@ -22,7 +22,7 @@ interface MobileFytroWorkspaceModalProps {
   onActivityCountChange?: (unread: number) => void
 }
 
-type TabId = 'projects' | 'activity' | 'tasks' | 'skills' | 'permissions'
+type TabId = 'projects' | 'activity' | 'tasks' | 'skills' | 'ecosystem' | 'permissions'
 
 export function MobileFytroWorkspaceModal({
   visible,
@@ -41,6 +41,17 @@ export function MobileFytroWorkspaceModal({
   const [newProjTitle, setNewProjTitle] = useState('')
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [runningId, setRunningId] = useState<string | null>(null)
+  const [ecosystem, setEcosystem] = useState<{
+    profile: any
+    customAgents: any[]
+    customSkills: any[]
+    myWorkflows: any[]
+    sharedWorkflows: any[]
+    taskEvents: any[]
+  }>({ profile: {}, customAgents: [], customSkills: [], myWorkflows: [], sharedWorkflows: [], taskEvents: [] })
+  const [agentName, setAgentName] = useState('')
+  const [skillName, setSkillName] = useState('')
+  const [wfTitle, setWfTitle] = useState('')
   const [governance, setGovernance] = useState<{
     permissions: Array<{ target_type: string; target_id: string; allowed: boolean }>
     approvals: Array<{ id: string; agent_id: string; tool_name: string; risk_level: number; action_summary: string; status: string; created_at: string }>
@@ -51,12 +62,13 @@ export function MobileFytroWorkspaceModal({
   const loadAll = async () => {
     setLoading(true)
     try {
-      const [p, t, a, s, g] = await Promise.all([
+      const [p, t, a, s, g, e] = await Promise.all([
         FytroService.getProjects(),
         FytroService.getTasks(),
         FytroService.getActivity(),
         FytroService.getSkills(),
         FytroService.getGovernance(),
+        FytroService.getEcosystem(),
       ])
       setProjects(p)
       setTasks(t)
@@ -66,6 +78,7 @@ export function MobileFytroWorkspaceModal({
       for (const row of s) map[row.skill_id] = !!row.enabled
       setInstalledSkills(map)
       setGovernance(g)
+      setEcosystem(e)
     } finally {
       setLoading(false)
     }
@@ -165,6 +178,7 @@ export function MobileFytroWorkspaceModal({
             { id: 'activity' as TabId, label: 'Activity', Icon: Bell },
             { id: 'tasks' as TabId, label: 'Tasks', Icon: Clock },
             { id: 'skills' as TabId, label: 'Skills', Icon: Blocks },
+            { id: 'ecosystem' as TabId, label: 'Ecosystem', Icon: Sparkles },
             { id: 'permissions' as TabId, label: pendingApprovals.length ? `Permissions (${pendingApprovals.length})` : 'Permissions', Icon: ShieldCheck },
           ].map(({ id, label, Icon }) => (
             <TouchableOpacity
@@ -292,6 +306,210 @@ export function MobileFytroWorkspaceModal({
                 </View>
               )
             })
+          ) : tab === 'ecosystem' ? (
+            <>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Personalized AI Profile</Text>
+                <Text style={styles.cardBody}>
+                  Style: {ecosystem.profile?.response_style || 'balanced'} · Tone: {ecosystem.profile?.tone_preference || 'warm'} · Proactive: {ecosystem.profile?.proactive_cadence || 'daily'}
+                </Text>
+                <View style={styles.cardActions}>
+                  {(['concise', 'balanced', 'detailed'] as const).map((st) => (
+                    <TouchableOpacity
+                      key={st}
+                      style={[styles.skillBtn, (ecosystem.profile?.response_style || 'balanced') === st && styles.skillBtnActive]}
+                      onPress={async () => {
+                        const next = { ...ecosystem.profile, response_style: st }
+                        setEcosystem((p) => ({ ...p, profile: next }))
+                        await FytroService.ecosystemAction({ action: 'save_profile', ...next })
+                      }}
+                    >
+                      <Text style={styles.btnText}>{st}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              <Text style={styles.sectionHeader}>Custom Agents</Text>
+              <View style={styles.addRow}>
+                <TextInput
+                  style={styles.input}
+                  value={agentName}
+                  onChangeText={setAgentName}
+                  placeholder="New custom agent name..."
+                  placeholderTextColor="#71717a"
+                />
+                <TouchableOpacity
+                  style={styles.addBtn}
+                  onPress={async () => {
+                    if (!agentName.trim()) return
+                    const res = await FytroService.ecosystemAction({
+                      action: 'create_agent',
+                      name: agentName.trim(),
+                      role: 'Custom specialist',
+                      instructions: `Act as ${agentName.trim()} specialist.`,
+                    })
+                    if (res?.agent) {
+                      setEcosystem((p) => ({ ...p, customAgents: [res.agent, ...p.customAgents] }))
+                      setAgentName('')
+                    }
+                  }}
+                >
+                  <Plus size={18} color="#fff" />
+                </TouchableOpacity>
+              </View>
+              {ecosystem.customAgents.map((ag) => (
+                <View key={ag.id} style={styles.skillRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.cardTitle}>{ag.name}</Text>
+                    <Text style={styles.cardBody}>{ag.role}</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={[styles.skillBtn, ag.enabled && styles.skillBtnActive]}
+                    onPress={async () => {
+                      const next = !ag.enabled
+                      setEcosystem((p) => ({
+                        ...p,
+                        customAgents: p.customAgents.map((x) => (x.id === ag.id ? { ...x, enabled: next } : x)),
+                      }))
+                      await FytroService.ecosystemAction({ action: 'toggle_agent', id: ag.id, enabled: next })
+                    }}
+                  >
+                    <Text style={styles.btnText}>{ag.enabled ? 'Enabled' : 'Paused'}</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+
+              <Text style={styles.sectionHeader}>User-Created Skills</Text>
+              <View style={styles.addRow}>
+                <TextInput
+                  style={styles.input}
+                  value={skillName}
+                  onChangeText={setSkillName}
+                  placeholder="New custom skill name..."
+                  placeholderTextColor="#71717a"
+                />
+                <TouchableOpacity
+                  style={styles.addBtn}
+                  onPress={async () => {
+                    if (!skillName.trim()) return
+                    const res = await FytroService.ecosystemAction({
+                      action: 'create_skill',
+                      name: skillName.trim(),
+                      description: `User-created skill: ${skillName.trim()}`,
+                    })
+                    if (res?.skill) {
+                      setEcosystem((p) => ({ ...p, customSkills: [res.skill, ...p.customSkills] }))
+                      setSkillName('')
+                    }
+                  }}
+                >
+                  <Plus size={18} color="#fff" />
+                </TouchableOpacity>
+              </View>
+              {ecosystem.customSkills.map((sk) => (
+                <View key={sk.id} style={styles.skillRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.cardTitle}>{sk.name}</Text>
+                    <Text style={styles.cardBody}>{sk.description}</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={[styles.skillBtn, sk.enabled && styles.skillBtnActive]}
+                    onPress={async () => {
+                      const next = !sk.enabled
+                      setEcosystem((p) => ({
+                        ...p,
+                        customSkills: p.customSkills.map((x) => (x.id === sk.id ? { ...x, enabled: next } : x)),
+                      }))
+                      await FytroService.ecosystemAction({ action: 'toggle_skill', id: sk.id, enabled: next })
+                    }}
+                  >
+                    <Text style={styles.btnText}>{sk.enabled ? 'Enabled' : 'Disabled'}</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+
+              <Text style={styles.sectionHeader}>Shared Workflows</Text>
+              <View style={styles.addRow}>
+                <TextInput
+                  style={styles.input}
+                  value={wfTitle}
+                  onChangeText={setWfTitle}
+                  placeholder="New workflow title..."
+                  placeholderTextColor="#71717a"
+                />
+                <TouchableOpacity
+                  style={styles.addBtn}
+                  onPress={async () => {
+                    if (!wfTitle.trim()) return
+                    const res = await FytroService.ecosystemAction({
+                      action: 'create_workflow',
+                      title: wfTitle.trim(),
+                      description: wfTitle.trim(),
+                      visibility: 'private',
+                      steps: [{ id: 'step-1', title: wfTitle.trim(), agentId: 'planner', prompt: wfTitle.trim() }],
+                    })
+                    if (res?.workflow) {
+                      setEcosystem((p) => ({ ...p, myWorkflows: [res.workflow, ...p.myWorkflows] }))
+                      setWfTitle('')
+                    }
+                  }}
+                >
+                  <Plus size={18} color="#fff" />
+                </TouchableOpacity>
+              </View>
+              {ecosystem.myWorkflows.map((wf) => (
+                <View key={wf.id} style={styles.card}>
+                  <Text style={styles.cardTitle}>{wf.title}</Text>
+                  <Text style={styles.cardMeta}>{wf.visibility} · {wf.clone_count} clones</Text>
+                  <View style={styles.cardActions}>
+                    <TouchableOpacity
+                      style={styles.primaryBtn}
+                      onPress={async () => {
+                        await FytroService.ecosystemAction({ action: 'run_workflow', id: wf.id })
+                        loadAll()
+                      }}
+                    >
+                      <Play size={13} color="#fff" />
+                      <Text style={styles.btnText}>Run</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.secondaryBtn}
+                      onPress={async () => {
+                        const next = wf.visibility === 'shared' ? 'private' : 'shared'
+                        setEcosystem((p) => ({
+                          ...p,
+                          myWorkflows: p.myWorkflows.map((x) => (x.id === wf.id ? { ...x, visibility: next } : x)),
+                        }))
+                        await FytroService.ecosystemAction({ action: 'toggle_workflow_share', id: wf.id, visibility: next })
+                      }}
+                    >
+                      <Text style={styles.btnText}>{wf.visibility === 'shared' ? 'Unshare' : 'Share'}</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+              {ecosystem.sharedWorkflows.map((wf) => (
+                <View key={wf.id} style={styles.skillRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.cardTitle}>{wf.title}</Text>
+                    <Text style={styles.cardBody}>{wf.description}</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.skillBtn}
+                    onPress={async () => {
+                      const res = await FytroService.ecosystemAction({ action: 'clone_workflow', id: wf.id })
+                      if (res?.workflow) {
+                        setEcosystem((p) => ({ ...p, myWorkflows: [res.workflow, ...p.myWorkflows] }))
+                      }
+                    }}
+                  >
+                    <Copy size={13} color="#fff" />
+                    <Text style={styles.btnText}>Clone</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </>
           ) : (
             <>
               <View style={styles.card}>

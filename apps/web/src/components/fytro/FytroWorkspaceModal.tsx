@@ -16,12 +16,19 @@ import {
   ShieldCheck,
   AlertTriangle,
   Activity,
+  Sparkles,
+  Share2,
+  Copy,
 } from 'lucide-react'
 import {
   FYTRO_SKILLS_CATALOG,
   FYTRO_SPECIALIST_AGENTS,
   FYTRO_TOOL_REGISTRY,
   type FytroSkillDefinition,
+  type FytroCustomAgent,
+  type FytroCustomSkill,
+  type FytroSharedWorkflow,
+  type FytroTaskPriority,
 } from '@private-voices/shared'
 
 interface FytroWorkspaceModalProps {
@@ -32,7 +39,7 @@ interface FytroWorkspaceModalProps {
   onActivityCountChange?: (unread: number) => void
 }
 
-type TabId = 'activity' | 'projects' | 'tasks' | 'skills' | 'permissions'
+type TabId = 'activity' | 'projects' | 'tasks' | 'skills' | 'permissions' | 'ecosystem'
 
 export default function FytroWorkspaceModal({
   isOpen,
@@ -59,9 +66,36 @@ export default function FytroWorkspaceModal({
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskPrompt, setNewTaskPrompt] = useState('')
   const [newTaskSchedule, setNewTaskSchedule] = useState<'once' | 'daily' | 'weekly'>('once')
+  const [newTaskPriority, setNewTaskPriority] = useState<FytroTaskPriority>('medium')
+  const [newTaskAgent, setNewTaskAgent] = useState('planner')
   const [creatingTask, setCreatingTask] = useState(false)
   const [runningTaskId, setRunningTaskId] = useState<string | null>(null)
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null)
+  const [ecosystem, setEcosystem] = useState<{
+    profile: any
+    customAgents: FytroCustomAgent[]
+    customSkills: FytroCustomSkill[]
+    myWorkflows: FytroSharedWorkflow[]
+    sharedWorkflows: FytroSharedWorkflow[]
+    taskEvents: Array<{ id: string; task_id: string; event_type: string; detail: string; created_at: string }>
+  }>({
+    profile: { response_style: 'balanced', tone_preference: 'warm', proactive_cadence: 'daily', auto_briefing_enabled: true },
+    customAgents: [],
+    customSkills: [],
+    myWorkflows: [],
+    sharedWorkflows: [],
+    taskEvents: [],
+  })
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [agentName, setAgentName] = useState('')
+  const [agentRole, setAgentRole] = useState('')
+  const [agentInstructions, setAgentInstructions] = useState('')
+  const [skillName, setSkillName] = useState('')
+  const [skillDesc, setSkillDesc] = useState('')
+  const [wfTitle, setWfTitle] = useState('')
+  const [wfPrompt, setWfPrompt] = useState('')
+  const [wfAgent, setWfAgent] = useState('researcher')
+  const [wfShared, setWfShared] = useState(false)
   const [governance, setGovernance] = useState<{
     permissions: Array<{ target_type: string; target_id: string; allowed: boolean }>
     approvals: Array<{ id: string; agent_id: string; tool_name: string; risk_level: number; action_summary: string; status: string; created_at: string }>
@@ -73,19 +107,21 @@ export default function FytroWorkspaceModal({
   const loadAll = async () => {
     setLoading(true)
     try {
-      const [pRes, tRes, aRes, sRes, gRes] = await Promise.all([
+      const [pRes, tRes, aRes, sRes, gRes, eRes] = await Promise.all([
         fetch('/api/fytro/projects'),
         fetch('/api/fytro/tasks'),
         fetch('/api/fytro/activity'),
         fetch('/api/fytro/skills'),
         fetch('/api/fytro/governance'),
+        fetch('/api/fytro/ecosystem'),
       ])
-      const [pData, tData, aData, sData, gData] = await Promise.all([
+      const [pData, tData, aData, sData, gData, eData] = await Promise.all([
         pRes.ok ? pRes.json() : { projects: [] },
         tRes.ok ? tRes.json() : { tasks: [] },
         aRes.ok ? aRes.json() : { activity: [] },
         sRes.ok ? sRes.json() : { installed: [] },
         gRes.ok ? gRes.json() : { permissions: [], approvals: [], toolCalls: [], usage: { totalTokens: 0, totalRequests: 0 } },
+        eRes.ok ? eRes.json() : { profile: {}, customAgents: [], customSkills: [], myWorkflows: [], sharedWorkflows: [], taskEvents: [] },
       ])
       setProjects(pData.projects || [])
       setTasks(tData.tasks || [])
@@ -103,6 +139,14 @@ export default function FytroWorkspaceModal({
         approvals: gData.approvals || [],
         toolCalls: gData.toolCalls || [],
         usage: gData.usage || { totalTokens: 0, totalRequests: 0 },
+      })
+      setEcosystem({
+        profile: eData.profile || { response_style: 'balanced', tone_preference: 'warm', proactive_cadence: 'daily', auto_briefing_enabled: true },
+        customAgents: eData.customAgents || [],
+        customSkills: eData.customSkills || [],
+        myWorkflows: eData.myWorkflows || [],
+        sharedWorkflows: eData.sharedWorkflows || [],
+        taskEvents: eData.taskEvents || [],
       })
     } catch (e) {
       console.warn('Workspace load failed:', e)
@@ -218,6 +262,8 @@ export default function FytroWorkspaceModal({
           title: newTaskTitle.trim(),
           prompt: newTaskPrompt.trim() || newTaskTitle.trim(),
           schedule: newTaskSchedule,
+          priority: newTaskPriority,
+          assignedAgentId: newTaskAgent,
           projectId: activeProjectId,
           runImmediately: true,
         }),
@@ -295,6 +341,7 @@ export default function FytroWorkspaceModal({
             { id: 'activity' as TabId, label: `Activity${unreadCount ? ` (${unreadCount})` : ''}`, Icon: Bell },
             { id: 'tasks' as TabId, label: 'Background Tasks', Icon: Clock },
             { id: 'skills' as TabId, label: 'Skills Library', Icon: Blocks },
+            { id: 'ecosystem' as TabId, label: 'Ecosystem', Icon: Sparkles },
             { id: 'permissions' as TabId, label: `Permissions${pendingApprovals.length ? ` (${pendingApprovals.length})` : ''}`, Icon: ShieldCheck },
           ].map(({ id, label, Icon }) => (
             <button
@@ -491,6 +538,29 @@ export default function FytroWorkspaceModal({
                   </select>
                 </div>
                 <div className="flex items-center gap-2">
+                  <select
+                    value={newTaskPriority}
+                    onChange={(e) => setNewTaskPriority(e.target.value as FytroTaskPriority)}
+                    className="bg-[#141028] border border-white/10 rounded-xl px-2.5 py-2 text-xs"
+                  >
+                    <option value="low">Low Priority</option>
+                    <option value="medium">Medium Priority</option>
+                    <option value="high">High Priority</option>
+                    <option value="urgent">Urgent</option>
+                  </select>
+                  <select
+                    value={newTaskAgent}
+                    onChange={(e) => setNewTaskAgent(e.target.value)}
+                    className="bg-[#141028] border border-white/10 rounded-xl px-2.5 py-2 text-xs flex-1"
+                  >
+                    {FYTRO_SPECIALIST_AGENTS.map((ag) => (
+                      <option key={ag.id} value={ag.id}>
+                        Agent: {ag.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex items-center gap-2">
                   <input
                     value={newTaskPrompt}
                     onChange={(e) => setNewTaskPrompt(e.target.value)}
@@ -518,7 +588,7 @@ export default function FytroWorkspaceModal({
                         <div>
                           <h4 className="font-bold text-sm">{t.title}</h4>
                           <span className="text-[11px] text-white/50 capitalize">
-                            {t.schedule} · {t.status}
+                            {t.schedule} · {t.priority || 'medium'} · {t.assigned_agent_id || 'planner'} · {t.status}
                           </span>
                         </div>
                         <button
@@ -586,6 +656,375 @@ export default function FytroWorkspaceModal({
                   </div>
                 )
               })}
+            </div>
+          ) : tab === 'ecosystem' ? (
+            <div className="space-y-5">
+              {/* 1. Personalized AI Experience */}
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-violet-300">Personalized AI Profile</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <select
+                    value={ecosystem.profile?.response_style || 'balanced'}
+                    onChange={(e) => setEcosystem((p) => ({ ...p, profile: { ...p.profile, response_style: e.target.value } }))}
+                    className="bg-[#141028] border border-white/10 rounded-xl px-2.5 py-2 text-xs"
+                  >
+                    <option value="concise">Style: Concise</option>
+                    <option value="balanced">Style: Balanced</option>
+                    <option value="detailed">Style: Detailed</option>
+                  </select>
+                  <select
+                    value={ecosystem.profile?.tone_preference || 'warm'}
+                    onChange={(e) => setEcosystem((p) => ({ ...p, profile: { ...p.profile, tone_preference: e.target.value } }))}
+                    className="bg-[#141028] border border-white/10 rounded-xl px-2.5 py-2 text-xs"
+                  >
+                    <option value="warm">Tone: Warm</option>
+                    <option value="direct">Tone: Direct</option>
+                    <option value="analytical">Tone: Analytical</option>
+                    <option value="creative">Tone: Creative</option>
+                  </select>
+                  <select
+                    value={ecosystem.profile?.proactive_cadence || 'daily'}
+                    onChange={(e) => setEcosystem((p) => ({ ...p, profile: { ...p.profile, proactive_cadence: e.target.value } }))}
+                    className="bg-[#141028] border border-white/10 rounded-xl px-2.5 py-2 text-xs"
+                  >
+                    <option value="off">Proactive: Off</option>
+                    <option value="daily">Proactive: Daily</option>
+                    <option value="weekly">Proactive: Weekly</option>
+                    <option value="realtime">Proactive: Realtime</option>
+                  </select>
+                </div>
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-2 text-xs text-white/75">
+                    <input
+                      type="checkbox"
+                      checked={ecosystem.profile?.auto_briefing_enabled !== false}
+                      onChange={(e) =>
+                        setEcosystem((p) => ({ ...p, profile: { ...p.profile, auto_briefing_enabled: e.target.checked } }))
+                      }
+                    />
+                    Auto-prepare proactive project briefings
+                  </label>
+                  <button
+                    onClick={async () => {
+                      setSavingProfile(true)
+                      await fetch('/api/fytro/ecosystem', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'save_profile', ...ecosystem.profile }),
+                      }).catch(() => {})
+                      setSavingProfile(false)
+                    }}
+                    disabled={savingProfile}
+                    className="px-3.5 py-1.5 rounded-full bg-violet-600 hover:bg-violet-500 text-xs font-bold"
+                  >
+                    {savingProfile ? 'Saving...' : 'Save Preferences'}
+                  </button>
+                </div>
+              </div>
+
+              {/* 2. Custom Agents */}
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-violet-300">Custom Agents</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    value={agentName}
+                    onChange={(e) => setAgentName(e.target.value)}
+                    placeholder="Agent name (e.g. Growth Strategist)"
+                    className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs placeholder-white/40"
+                  />
+                  <input
+                    value={agentRole}
+                    onChange={(e) => setAgentRole(e.target.value)}
+                    placeholder="Role (e.g. SaaS launch & pricing)"
+                    className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs placeholder-white/40"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    value={agentInstructions}
+                    onChange={(e) => setAgentInstructions(e.target.value)}
+                    placeholder="Custom instructions & evaluation criteria..."
+                    className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs placeholder-white/40"
+                  />
+                  <button
+                    onClick={async () => {
+                      if (!agentName.trim() || !agentRole.trim() || !agentInstructions.trim()) return
+                      const res = await fetch('/api/fytro/ecosystem', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          action: 'create_agent',
+                          name: agentName.trim(),
+                          role: agentRole.trim(),
+                          instructions: agentInstructions.trim(),
+                        }),
+                      })
+                      const data = await res.json()
+                      if (data.agent) {
+                        setEcosystem((p) => ({ ...p, customAgents: [data.agent, ...p.customAgents] }))
+                        setAgentName('')
+                        setAgentRole('')
+                        setAgentInstructions('')
+                      }
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-bold"
+                  >
+                    Create Agent
+                  </button>
+                </div>
+                {ecosystem.customAgents.map((ag) => (
+                  <div key={ag.id} className="p-3 rounded-xl bg-black/30 border border-white/10 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold">{ag.name}</div>
+                      <div className="text-[11px] text-white/60">{ag.role}</div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={async () => {
+                          const next = !ag.enabled
+                          setEcosystem((p) => ({
+                            ...p,
+                            customAgents: p.customAgents.map((x) => (x.id === ag.id ? { ...x, enabled: next } : x)),
+                          }))
+                          await fetch('/api/fytro/ecosystem', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'toggle_agent', id: ag.id, enabled: next }),
+                          })
+                        }}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${ag.enabled ? 'bg-violet-600' : 'bg-white/10 text-white/60'}`}
+                      >
+                        {ag.enabled ? 'Enabled' : 'Paused'}
+                      </button>
+                      <button
+                        onClick={async () => {
+                          await fetch('/api/fytro/ecosystem', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'delete_agent', id: ag.id }),
+                          })
+                          setEcosystem((p) => ({ ...p, customAgents: p.customAgents.filter((x) => x.id !== ag.id) }))
+                        }}
+                        className="p-1.5 rounded-full text-white/50 hover:text-rose-400"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* 3. User-Created Skills */}
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-violet-300">User-Created Skills</h3>
+                <div className="flex items-center gap-2">
+                  <input
+                    value={skillName}
+                    onChange={(e) => setSkillName(e.target.value)}
+                    placeholder="Skill name (e.g. Investor Memo)"
+                    className="w-1/3 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs placeholder-white/40"
+                  />
+                  <input
+                    value={skillDesc}
+                    onChange={(e) => setSkillDesc(e.target.value)}
+                    placeholder="What this skill does & instructions..."
+                    className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs placeholder-white/40"
+                  />
+                  <button
+                    onClick={async () => {
+                      if (!skillName.trim() || !skillDesc.trim()) return
+                      const res = await fetch('/api/fytro/ecosystem', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'create_skill', name: skillName.trim(), description: skillDesc.trim() }),
+                      })
+                      const data = await res.json()
+                      if (data.skill) {
+                        setEcosystem((p) => ({ ...p, customSkills: [data.skill, ...p.customSkills] }))
+                        setSkillName('')
+                        setSkillDesc('')
+                      }
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-bold"
+                  >
+                    Add Skill
+                  </button>
+                </div>
+                {ecosystem.customSkills.map((sk) => (
+                  <div key={sk.id} className="p-3 rounded-xl bg-black/30 border border-white/10 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold">{sk.name}</div>
+                      <div className="text-[11px] text-white/60">{sk.description}</div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={async () => {
+                          const next = !sk.enabled
+                          setEcosystem((p) => ({
+                            ...p,
+                            customSkills: p.customSkills.map((x) => (x.id === sk.id ? { ...x, enabled: next } : x)),
+                          }))
+                          await fetch('/api/fytro/ecosystem', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'toggle_skill', id: sk.id, enabled: next }),
+                          })
+                        }}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${sk.enabled ? 'bg-violet-600' : 'bg-white/10 text-white/60'}`}
+                      >
+                        {sk.enabled ? 'Enabled' : 'Disabled'}
+                      </button>
+                      <button
+                        onClick={async () => {
+                          await fetch('/api/fytro/ecosystem', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'delete_skill', id: sk.id }),
+                          })
+                          setEcosystem((p) => ({ ...p, customSkills: p.customSkills.filter((x) => x.id !== sk.id) }))
+                        }}
+                        className="p-1.5 rounded-full text-white/50 hover:text-rose-400"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* 4. Shared Workflows */}
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-violet-300">Shared Workflows</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    value={wfTitle}
+                    onChange={(e) => setWfTitle(e.target.value)}
+                    placeholder="Workflow title (e.g. Weekly Competitor Pulse)"
+                    className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs placeholder-white/40"
+                  />
+                  <select
+                    value={wfAgent}
+                    onChange={(e) => setWfAgent(e.target.value)}
+                    className="bg-[#141028] border border-white/10 rounded-xl px-2.5 py-2 text-xs"
+                  >
+                    {FYTRO_SPECIALIST_AGENTS.map((ag) => (
+                      <option key={ag.id} value={ag.id}>
+                        Lead Agent: {ag.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    value={wfPrompt}
+                    onChange={(e) => setWfPrompt(e.target.value)}
+                    placeholder="Workflow step prompt..."
+                    className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs placeholder-white/40"
+                  />
+                  <label className="flex items-center gap-1.5 text-[11px] text-white/75">
+                    <input type="checkbox" checked={wfShared} onChange={(e) => setWfShared(e.target.checked)} />
+                    Public
+                  </label>
+                  <button
+                    onClick={async () => {
+                      if (!wfTitle.trim() || !wfPrompt.trim()) return
+                      const res = await fetch('/api/fytro/ecosystem', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          action: 'create_workflow',
+                          title: wfTitle.trim(),
+                          description: wfPrompt.trim(),
+                          visibility: wfShared ? 'shared' : 'private',
+                          steps: [{ id: 'step-1', title: wfTitle.trim(), agentId: wfAgent, prompt: wfPrompt.trim() }],
+                        }),
+                      })
+                      const data = await res.json()
+                      if (data.workflow) {
+                        setEcosystem((p) => ({ ...p, myWorkflows: [data.workflow, ...p.myWorkflows] }))
+                        setWfTitle('')
+                        setWfPrompt('')
+                      }
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-bold"
+                  >
+                    Save Workflow
+                  </button>
+                </div>
+
+                {ecosystem.myWorkflows.map((wf) => (
+                  <div key={wf.id} className="p-3 rounded-xl bg-black/30 border border-white/10 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold">{wf.title}</div>
+                      <div className="text-[11px] text-white/55">
+                        {wf.visibility === 'shared' ? 'Shared publicly' : 'Private'} · {wf.clone_count} clones
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={async () => {
+                          await fetch('/api/fytro/ecosystem', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'run_workflow', id: wf.id }),
+                          })
+                          loadAll()
+                        }}
+                        className="px-2.5 py-1 rounded-full bg-violet-600 text-[11px] font-bold flex items-center gap-1"
+                      >
+                        <Play size={11} /> Run
+                      </button>
+                      <button
+                        onClick={async () => {
+                          const next = wf.visibility === 'shared' ? 'private' : 'shared'
+                          setEcosystem((p) => ({
+                            ...p,
+                            myWorkflows: p.myWorkflows.map((x) => (x.id === wf.id ? { ...x, visibility: next } : x)),
+                          }))
+                          await fetch('/api/fytro/ecosystem', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'toggle_workflow_share', id: wf.id, visibility: next }),
+                          })
+                        }}
+                        className="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-bold flex items-center gap-1"
+                      >
+                        <Share2 size={11} /> {wf.visibility === 'shared' ? 'Unshare' : 'Share'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                {ecosystem.sharedWorkflows.length > 0 && (
+                  <div className="space-y-1.5 pt-2 border-t border-white/10">
+                    <div className="text-[11px] font-bold text-white/60">Community Shared Workflows</div>
+                    {ecosystem.sharedWorkflows.map((wf) => (
+                      <div key={wf.id} className="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-bold">{wf.title}</div>
+                          <div className="text-[11px] text-white/55">{wf.description}</div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            const res = await fetch('/api/fytro/ecosystem', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ action: 'clone_workflow', id: wf.id }),
+                            })
+                            const data = await res.json()
+                            if (data.workflow) {
+                              setEcosystem((p) => ({ ...p, myWorkflows: [data.workflow, ...p.myWorkflows] }))
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-bold flex items-center gap-1"
+                        >
+                          <Copy size={11} /> Clone
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
             <div className="space-y-4">

@@ -31,6 +31,10 @@ export async function POST(req: NextRequest) {
     | 'weekly'
   const projectId = body?.projectId || null
   const runImmediately = !!body?.runImmediately
+  const priority = ['low', 'medium', 'high', 'urgent'].includes(body?.priority) ? body.priority : 'medium'
+  const assignedAgentId = String(body?.assignedAgentId || 'planner').trim()
+  const dependsOnTaskId = body?.dependsOnTaskId || null
+  const subtasks = Array.isArray(body?.subtasks) ? body.subtasks : []
 
   if (!title) return NextResponse.json({ error: 'Task title is required.' }, { status: 400 })
 
@@ -42,12 +46,23 @@ export async function POST(req: NextRequest) {
       title,
       prompt,
       schedule,
+      priority,
+      assigned_agent_id: assignedAgentId,
+      depends_on_task_id: dependsOnTaskId,
+      subtasks,
       status: runImmediately ? 'running' : 'pending',
     })
     .select()
     .single()
 
   if (error || !task) return NextResponse.json({ error: error?.message || 'Create failed' }, { status: 500 })
+
+  await supabase.from('fytro_task_events').insert({
+    task_id: task.id,
+    user_id: user.id,
+    event_type: 'created',
+    detail: `Assigned to ${assignedAgentId} (${priority} priority)`,
+  })
 
   if (runImmediately) {
     const executed = await runAndPersistTask(supabase, user.id, task)
@@ -145,6 +160,13 @@ async function runAndPersistTask(supabase: any, userId: string, task: any) {
       .select()
       .single()
 
+    await supabase.from('fytro_task_events').insert({
+      task_id: task.id,
+      user_id: userId,
+      event_type: 'completed',
+      detail: summary,
+    })
+
     await supabase.from('fytro_activity').insert({
       user_id: userId,
       project_id: task.project_id || null,
@@ -169,6 +191,13 @@ async function runAndPersistTask(supabase: any, userId: string, task: any) {
       .eq('id', task.id)
       .select()
       .single()
+
+    await supabase.from('fytro_task_events').insert({
+      task_id: task.id,
+      user_id: userId,
+      event_type: 'failed',
+      detail: msg,
+    })
 
     await supabase.from('fytro_activity').insert({
       user_id: userId,

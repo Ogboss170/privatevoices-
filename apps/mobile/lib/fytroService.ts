@@ -390,6 +390,45 @@ export class FytroService {
     }
   }
 
+  static async getEcosystem(): Promise<{
+    profile: any
+    customAgents: any[]
+    customSkills: any[]
+    myWorkflows: any[]
+    sharedWorkflows: any[]
+    taskEvents: any[]
+  }> {
+    try {
+      const res = await fetch(`${WEB_API_URL}/api/fytro/ecosystem`, { headers: await getAuthHeaders() })
+      if (!res.ok) return { profile: {}, customAgents: [], customSkills: [], myWorkflows: [], sharedWorkflows: [], taskEvents: [] }
+      const json = await res.json()
+      return {
+        profile: json.profile || {},
+        customAgents: json.customAgents || [],
+        customSkills: json.customSkills || [],
+        myWorkflows: json.myWorkflows || [],
+        sharedWorkflows: json.sharedWorkflows || [],
+        taskEvents: json.taskEvents || [],
+      }
+    } catch {
+      return { profile: {}, customAgents: [], customSkills: [], myWorkflows: [], sharedWorkflows: [], taskEvents: [] }
+    }
+  }
+
+  static async ecosystemAction(payload: Record<string, any>): Promise<any | null> {
+    try {
+      const res = await fetch(`${WEB_API_URL}/api/fytro/ecosystem`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify(payload),
+      })
+      if (!res.ok) return null
+      return await res.json()
+    } catch {
+      return null
+    }
+  }
+
   static async queryFytro({
     messages,
     mode,
