@@ -14,6 +14,7 @@ import {
 } from '@private-voices/shared'
 import { selectModelsForMode } from '@/lib/fytro/modelGateway'
 import { runMultiAgentAssignment } from '@/lib/fytro/orchestrator'
+import { searchWithTavily, formatTavilyContext } from '@/lib/fytro/research'
 
 interface ChatMessage {
   role: 'user' | 'assistant' | 'system'
@@ -187,7 +188,14 @@ export async function POST(req: NextRequest) {
         : classification.requestType === 'background_assignment'
         ? '\n[Request Type: Background Assignment]\nProvide an initial structured plan and let the user know they can schedule and run this ongoing task from Fytro Workspace → Background Tasks.'
         : ''
-    const completeSystemInstruction = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${speedGuidance}${intelGuidance}${requestTypeGuidance}${skillsContextPrompt}${projectContextPrompt}${memoryContextPrompt}`
+
+    let liveResearchContext = ''
+    if (classification.requestType === 'research' && lastUserText.trim()) {
+      const tavily = await searchWithTavily(lastUserText)
+      liveResearchContext = formatTavilyContext(tavily)
+    }
+
+    const completeSystemInstruction = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${speedGuidance}${intelGuidance}${requestTypeGuidance}${skillsContextPrompt}${projectContextPrompt}${memoryContextPrompt}${liveResearchContext}`
 
     const hasImages = messages.some((m) => m.imageUrl)
 

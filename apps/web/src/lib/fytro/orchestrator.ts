@@ -6,6 +6,7 @@ import {
   type FytroProjectStageId,
 } from '@private-voices/shared'
 import { runGatewayCompletion } from './modelGateway'
+import { searchWithTavily, formatTavilyContext } from './research'
 
 /**
  * Multi-Agent Coordinator for complex "Agent" mode assignments.
@@ -33,6 +34,9 @@ export async function runMultiAgentAssignment({
     .filter(Boolean)
     .join('\n')
 
+  const webResearch = await searchWithTavily(goal)
+  const webContext = formatTavilyContext(webResearch)
+
   const [researchOut, analysisOut, strategyOut] = await Promise.all([
     runGatewayCompletion(
       [
@@ -40,7 +44,7 @@ export async function runMultiAgentAssignment({
           role: 'system',
           content: `${sharedContext}\nYou are the Research Agent. Identify key facts, domain context, audience needs, and open unknowns for the assignment. Be concise and grounded.`,
         },
-        { role: 'user', content: goal },
+        { role: 'user', content: `${goal}${webContext}` },
       ],
       { mode: 'research', maxTokens: 700, temperature: 0.25 }
     ),
