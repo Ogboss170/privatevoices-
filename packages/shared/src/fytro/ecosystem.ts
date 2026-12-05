@@ -343,4 +343,13 @@ export const FYTRO_SKILLS_CATALOG: FytroSkillDefinition[] = [
     systemInstructions:
       'Apply Productivity Management: break ambiguous goals into prioritized next actions with realistic timeboxes.',
   },
+  {
+    id: 'translator',
+    name: 'Translator',
+    category: 'Communication',
+    description: 'Instant multilingual translation for posts, messages, and voice notes while preserving tone and nuance.',
+    permissions: ['Translate text & conversations into user preferred language'],
+    systemInstructions:
+      'Act as an expert multilingual Translator: accurately translate text, posts, and messages into the requested target language while preserving tone, idioms, and formatting.',
+  },
 ];

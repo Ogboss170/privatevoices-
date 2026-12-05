@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
-import { X, ArrowLeft, MoreVertical, Send, Loader2, Image as ImageIcon, ExternalLink, Trash2, Mic, Play, Pause, Square, Volume2, Maximize2, Minimize2, Phone, Video, Search, Reply as ReplyIcon, Flame, Smile, Film, Sparkles, History, PhoneIncoming, PhoneOutgoing, PhoneMissed, Lock, ShieldCheck, Users, UserPlus, Settings, Crown, Pin, Timer, Clock, Info, CheckCircle2 } from 'lucide-react'
+import { X, ArrowLeft, MoreVertical, Send, Loader2, Image as ImageIcon, ExternalLink, Trash2, Mic, Play, Pause, Square, Volume2, Maximize2, Minimize2, Phone, Video, Search, Reply as ReplyIcon, Flame, Smile, Film, Sparkles, History, PhoneIncoming, PhoneOutgoing, PhoneMissed, Lock, ShieldCheck, Users, UserPlus, Settings, Crown, Pin, Timer, Clock, Info, CheckCircle2, Languages } from 'lucide-react'
+import { useWebTheme } from '@/context/WebThemeContext'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { compressImage } from '@/lib/media/imageCompression'
 import { DMCallModal } from '@/components/messages/DMCallModal'
@@ -48,6 +49,34 @@ export default function ChatDrawer({
   const [messages, setMessages] = useState<any[]>([])
   const [text, setText] = useState('')
   const [loading, setLoading] = useState(true)
+  const { language } = useWebTheme()
+  const [msgTranslations, setMsgTranslations] = useState<Record<string, string>>({})
+  const [translatingMsgId, setTranslatingMsgId] = useState<string | null>(null)
+
+  const handleTranslateMessage = async (msgId: string, content: string) => {
+    if (msgTranslations[msgId]) {
+      setMsgTranslations((prev) => {
+        const next = { ...prev }
+        delete next[msgId]
+        return next
+      })
+      return
+    }
+    setTranslatingMsgId(msgId)
+    try {
+      const res = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: content, targetLanguage: language }),
+      })
+      const data = await res.json()
+      if (data.translatedText) {
+        setMsgTranslations((prev) => ({ ...prev, [msgId]: data.translatedText }))
+      }
+    } finally {
+      setTranslatingMsgId(null)
+    }
+  }
   const [sending, setSending] = useState(false)
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
@@ -1994,8 +2023,25 @@ export default function ChatDrawer({
 
                       {/* Text Content */}
                       {showText && (
-                        <div className="p-3">
-                          {msg.content}
+                        <div className="p-3 space-y-1">
+                          <div>{msgTranslations[msg.id] || msg.content}</div>
+                          <button
+                            type="button"
+                            onClick={() => handleTranslateMessage(msg.id, msg.content)}
+                            disabled={translatingMsgId === msg.id}
+                            className={`inline-flex items-center gap-1 text-[10px] font-semibold opacity-75 hover:opacity-100 ${
+                              isMe ? 'text-white/90' : 'text-brand-600 dark:text-brand-400'
+                            }`}
+                          >
+                            <Languages size={10} />
+                            <span>
+                              {translatingMsgId === msg.id
+                                ? 'Translating...'
+                                : msgTranslations[msg.id]
+                                ? 'Original'
+                                : 'Translate'}
+                            </span>
+                          </button>
                         </div>
                       )}
                     </div>

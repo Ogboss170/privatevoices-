@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Heart, MessageCircle, Repeat, Bookmark, Share2, Trash2, MoreVertical, Flag, ShieldOff, ChevronLeft, ChevronRight, X, TrendingUp, BarChart2, Pin, Mic, Film, Sparkles, Radio, EyeOff, MapPin } from 'lucide-react'
+import { Heart, MessageCircle, Repeat, Bookmark, Share2, Trash2, MoreVertical, Flag, ShieldOff, ChevronLeft, ChevronRight, X, TrendingUp, BarChart2, Pin, Mic, Film, Sparkles, Radio, EyeOff, MapPin, Languages, Loader2 } from 'lucide-react'
+import { useWebTheme } from '@/context/WebThemeContext'
 import type { Post } from '@private-voices/shared'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import FormattedText from '../common/FormattedText'
@@ -39,6 +40,34 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
   )
   const [guestAuthOpen, setGuestAuthOpen] = useState(false)
   const [guestModalContext, setGuestModalContext] = useState({ title: '', desc: '' })
+  const { language } = useWebTheme()
+  const [translatedText, setTranslatedText] = useState<string | null>(null)
+  const [showTranslated, setShowTranslated] = useState(false)
+  const [translating, setTranslating] = useState(false)
+
+  const handleTranslatePost = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (!post.content) return
+    if (translatedText) {
+      setShowTranslated((prev) => !prev)
+      return
+    }
+    setTranslating(true)
+    try {
+      const res = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: post.content, targetLanguage: language }),
+      })
+      const data = await res.json()
+      if (data.translatedText) {
+        setTranslatedText(data.translatedText)
+        setShowTranslated(true)
+      }
+    } finally {
+      setTranslating(false)
+    }
+  }
 
   const requireAuth = (actionName: string, desc?: string): boolean => {
     if (!currentUserId) {
@@ -997,7 +1026,7 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
           {post.content.length > 280 && !isContentExpanded ? (
             <div className="space-y-1">
               <span className="whitespace-pre-line">
-                <FormattedText text={post.content.slice(0, 260).trim() + '...'} />
+                <FormattedText text={(showTranslated && translatedText ? translatedText : post.content).slice(0, 260).trim() + '...'} />
               </span>
               <button
                 type="button"
@@ -1013,7 +1042,7 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
           ) : (
             <div className="space-y-1">
               <span className="whitespace-pre-line">
-                <FormattedText text={post.content} />
+                <FormattedText text={showTranslated && translatedText ? translatedText : post.content} />
               </span>
               {post.content.length > 280 && (
                 <button
@@ -1029,6 +1058,15 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
               )}
             </div>
           )}
+          <button
+            type="button"
+            onClick={handleTranslatePost}
+            disabled={translating}
+            className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
+          >
+            {translating ? <Loader2 size={11} className="animate-spin" /> : <Languages size={11} />}
+            <span>{translating ? 'Translating...' : showTranslated ? 'Show original' : 'Translate'}</span>
+          </button>
         </div>
       )}
 

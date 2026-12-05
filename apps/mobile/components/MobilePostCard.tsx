@@ -33,6 +33,7 @@ import {
   Sparkles,
   EyeOff,
   MapPin,
+  Languages,
 } from 'lucide-react-native'
 import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
@@ -65,7 +66,36 @@ const mobileAuthorBadgeCache = new Map<string, { badges: string[]; ts: number }>
 
 export function MobilePostCard({ post, currentUserId, communityRole, onDelete, onPressAuthor, onPressMention, onPressHashtag, onToggleSave, onTogglePin }: MobilePostCardProps) {
   const router = useRouter()
-  const { colors: themeColors, isDark } = useTheme()
+  const { colors: themeColors, isDark, language } = useTheme()
+  const [translatedText, setTranslatedText] = useState<string | null>(null)
+  const [showTranslated, setShowTranslated] = useState(false)
+  const [translating, setTranslating] = useState(false)
+
+  const handleTranslatePost = async () => {
+    if (!post.content) return
+    if (translatedText) {
+      setShowTranslated((prev) => !prev)
+      return
+    }
+    setTranslating(true)
+    try {
+      const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://private-voices-web.vercel.app'
+      const res = await fetch(`${apiUrl}/api/translate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: post.content, targetLanguage: language }),
+      })
+      const data = await res.json()
+      if (data.translatedText) {
+        setTranslatedText(data.translatedText)
+        setShowTranslated(true)
+      }
+    } catch {
+      // ignore network error
+    } finally {
+      setTranslating(false)
+    }
+  }
   const [authorBadges, setAuthorBadges] = useState<string[]>([])
   const [authorCommunityRole, setAuthorCommunityRole] = useState<string | null>(null)
   const [isLiked, setIsLiked] = useState(post.isLikedByMe)
@@ -881,7 +911,7 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
         onPress={() => router.push(`/post/${post.id}` as any)}
       >
         <FormattedText
-          text={post.content}
+          text={showTranslated && translatedText ? translatedText : post.content}
           style={[styles.content, { color: themeColors.textPrimary }]}
           onPressMention={onPressMention}
           onPressHashtag={(tag) => {
@@ -896,6 +926,18 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
           }}
         />
       </TouchableOpacity>
+      {!!post.content && (
+        <TouchableOpacity
+          onPress={handleTranslatePost}
+          disabled={translating}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, paddingBottom: 6 }}
+        >
+          <Languages size={12} color={colors.brand} />
+          <Text style={{ fontSize: 11, fontWeight: '600', color: colors.brand }}>
+            {translating ? 'Translating...' : showTranslated ? 'Show original' : 'Translate'}
+          </Text>
+        </TouchableOpacity>
+      )}
 
       {/* Interactive Poll */}
       <MobileInteractivePoll

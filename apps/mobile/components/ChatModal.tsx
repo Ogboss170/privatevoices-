@@ -43,6 +43,7 @@ import {
   PhoneMissed,
   Search,
   Smile,
+  Languages,
   ArrowLeft,
   MoreVertical,
   MessageCircle,
@@ -89,7 +90,37 @@ export function ChatModal({
   currentUserId,
   onClose,
 }: ChatModalProps) {
-  const { colors: themeColors, isDark } = useTheme()
+  const { colors: themeColors, isDark, language } = useTheme()
+  const [msgTranslations, setMsgTranslations] = useState<Record<string, string>>({})
+  const [translatingMsgId, setTranslatingMsgId] = useState<string | null>(null)
+
+  const handleTranslateMessage = async (msgId: string, content: string) => {
+    if (msgTranslations[msgId]) {
+      setMsgTranslations((prev) => {
+        const next = { ...prev }
+        delete next[msgId]
+        return next
+      })
+      return
+    }
+    setTranslatingMsgId(msgId)
+    try {
+      const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://private-voices-web.vercel.app'
+      const res = await fetch(`${apiUrl}/api/translate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: content, targetLanguage: language }),
+      })
+      const data = await res.json()
+      if (data.translatedText) {
+        setMsgTranslations((prev) => ({ ...prev, [msgId]: data.translatedText }))
+      }
+    } catch {
+      // ignore
+    } finally {
+      setTranslatingMsgId(null)
+    }
+  }
   const [messages, setMessages] = useState<any[]>([])
   const [text, setText] = useState('')
   const [loading, setLoading] = useState(true)
@@ -1475,15 +1506,31 @@ export function ChatModal({
 
                           {/* Text Caption */}
                           {showText && (
-                            <Text
-                              style={[
-                                styles.messageText,
-                                isMe ? styles.messageTextMe : [styles.messageTextThem, { color: themeColors.text }],
-                                hasImage && styles.captionText,
-                              ]}
-                            >
-                              {item.content}
-                            </Text>
+                            <View>
+                              <Text
+                                style={[
+                                  styles.messageText,
+                                  isMe ? styles.messageTextMe : [styles.messageTextThem, { color: themeColors.text }],
+                                  hasImage && styles.captionText,
+                                ]}
+                              >
+                                {msgTranslations[item.id] || item.content}
+                              </Text>
+                              <TouchableOpacity
+                                onPress={() => handleTranslateMessage(item.id, item.content)}
+                                disabled={translatingMsgId === item.id}
+                                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}
+                              >
+                                <Languages size={11} color={isMe ? 'rgba(255,255,255,0.8)' : '#8b5cf6'} />
+                                <Text style={{ fontSize: 10, fontWeight: '600', color: isMe ? 'rgba(255,255,255,0.8)' : '#8b5cf6' }}>
+                                  {translatingMsgId === item.id
+                                    ? 'Translating...'
+                                    : msgTranslations[item.id]
+                                    ? 'Original'
+                                    : 'Translate'}
+                                </Text>
+                              </TouchableOpacity>
+                            </View>
                           )}
                         </View>
                       </TouchableOpacity>
