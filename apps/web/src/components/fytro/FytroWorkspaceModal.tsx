@@ -1,0 +1,533 @@
+'use client'
+
+import React, { useEffect, useState } from 'react'
+import {
+  X,
+  FolderKanban,
+  Bell,
+  Clock,
+  Blocks,
+  Plus,
+  Play,
+  CheckCircle2,
+  Loader2,
+  MessageSquare,
+  Trash2,
+  ShieldCheck,
+} from 'lucide-react'
+import { FYTRO_SKILLS_CATALOG, type FytroSkillDefinition } from '@private-voices/shared'
+
+interface FytroWorkspaceModalProps {
+  isOpen: boolean
+  activeProjectId: string | null
+  onSelectProject: (project: any | null) => void
+  onClose: () => void
+  onActivityCountChange?: (unread: number) => void
+}
+
+type TabId = 'activity' | 'projects' | 'tasks' | 'skills'
+
+export default function FytroWorkspaceModal({
+  isOpen,
+  activeProjectId,
+  onSelectProject,
+  onClose,
+  onActivityCountChange,
+}: FytroWorkspaceModalProps): React.JSX.Element | null {
+  const [tab, setTab] = useState<TabId>('projects')
+  const [projects, setProjects] = useState<any[]>([])
+  const [tasks, setTasks] = useState<any[]>([])
+  const [activity, setActivity] = useState<any[]>([])
+  const [installedSkills, setInstalledSkills] = useState<Record<string, boolean>>({})
+  const [loading, setLoading] = useState(false)
+
+  // New project form
+  const [newProjTitle, setNewProjTitle] = useState('')
+  const [newProjGoal, setNewProjGoal] = useState('')
+  const [newProjDomain, setNewProjDomain] = useState('business')
+  const [creatingProj, setCreatingProj] = useState(false)
+  const [runningStageId, setRunningStageId] = useState<string | null>(null)
+
+  // New task form
+  const [newTaskTitle, setNewTaskTitle] = useState('')
+  const [newTaskPrompt, setNewTaskPrompt] = useState('')
+  const [newTaskSchedule, setNewTaskSchedule] = useState<'once' | 'daily' | 'weekly'>('once')
+  const [creatingTask, setCreatingTask] = useState(false)
+  const [runningTaskId, setRunningTaskId] = useState<string | null>(null)
+  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null)
+
+  const loadAll = async () => {
+    setLoading(true)
+    try {
+      const [pRes, tRes, aRes, sRes] = await Promise.all([
+        fetch('/api/fytro/projects'),
+        fetch('/api/fytro/tasks'),
+        fetch('/api/fytro/activity'),
+        fetch('/api/fytro/skills'),
+      ])
+      const [pData, tData, aData, sData] = await Promise.all([
+        pRes.ok ? pRes.json() : { projects: [] },
+        tRes.ok ? tRes.json() : { tasks: [] },
+        aRes.ok ? aRes.json() : { activity: [] },
+        sRes.ok ? sRes.json() : { installed: [] },
+      ])
+      setProjects(pData.projects || [])
+      setTasks(tData.tasks || [])
+      const actList = aData.activity || []
+      setActivity(actList)
+      onActivityCountChange?.(actList.filter((a: any) => !a.is_read).length)
+
+      const map: Record<string, boolean> = {}
+      for (const row of sData.installed || []) {
+        map[row.skill_id] = !!row.enabled
+      }
+      setInstalledSkills(map)
+    } catch (e) {
+      console.warn('Workspace load failed:', e)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (isOpen) loadAll()
+  }, [isOpen])
+
+  if (!isOpen) return null
+
+  const handleCreateProject = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newProjTitle.trim() || creatingProj) return
+    setCreatingProj(true)
+    try {
+      const res = await fetch('/api/fytro/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: newProjTitle.trim(),
+          goal: newProjGoal.trim() || newProjTitle.trim(),
+          domain: newProjDomain,
+        }),
+      })
+      const data = await res.json()
+      if (data.project) {
+        setProjects((prev) => [data.project, ...prev])
+        setNewProjTitle('')
+        setNewProjGoal('')
+      }
+    } finally {
+      setCreatingProj(false)
+    }
+  }
+
+  const handleRunStage = async (project: any) => {
+    if (runningStageId) return
+    setRunningStageId(project.id)
+    try {
+      const res = await fetch('/api/fytro/projects', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: project.id, action: 'run_stage' }),
+      })
+      const data = await res.json()
+      if (data.project) {
+        setProjects((prev) => prev.map((p) => (p.id === project.id ? data.project : p)))
+        loadAll()
+      }
+    } finally {
+      setRunningStageId(null)
+    }
+  }
+
+  const handleDeleteProject = async (id: string) => {
+    await fetch(`/api/fytro/projects?id=${id}`, { method: 'DELETE' })
+    setProjects((prev) => prev.filter((p) => p.id !== id))
+    if (activeProjectId === id) onSelectProject(null)
+  }
+
+  const handleCreateTask = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newTaskTitle.trim() || creatingTask) return
+    setCreatingTask(true)
+    try {
+      const res = await fetch('/api/fytro/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: newTaskTitle.trim(),
+          prompt: newTaskPrompt.trim() || newTaskTitle.trim(),
+          schedule: newTaskSchedule,
+          projectId: activeProjectId,
+          runImmediately: true,
+        }),
+      })
+      const data = await res.json()
+      if (data.task) {
+        setTasks((prev) => [data.task, ...prev])
+        setNewTaskTitle('')
+        setNewTaskPrompt('')
+        loadAll()
+      }
+    } finally {
+      setCreatingTask(false)
+    }
+  }
+
+  const handleRunTaskNow = async (id: string) => {
+    setRunningTaskId(id)
+    try {
+      const res = await fetch('/api/fytro/tasks', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action: 'run_now' }),
+      })
+      const data = await res.json()
+      if (data.task) {
+        setTasks((prev) => prev.map((t) => (t.id === id ? data.task : t)))
+        loadAll()
+      }
+    } finally {
+      setRunningTaskId(null)
+    }
+  }
+
+  const handleToggleSkill = async (skill: FytroSkillDefinition) => {
+    const next = !installedSkills[skill.id]
+    setInstalledSkills((prev) => ({ ...prev, [skill.id]: next }))
+    await fetch('/api/fytro/skills', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ skillId: skill.id, enabled: next }),
+    })
+  }
+
+  const handleMarkAllRead = async () => {
+    await fetch('/api/fytro/activity', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ markAllRead: true }),
+    })
+    setActivity((prev) => prev.map((a) => ({ ...a, is_read: true })))
+    onActivityCountChange?.(0)
+  }
+
+  const unreadCount = activity.filter((a) => !a.is_read).length
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3">
+      <div className="w-full max-w-2xl max-h-[88vh] bg-[#0b081a] border border-white/15 rounded-3xl text-white flex flex-col overflow-hidden shadow-2xl">
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-extrabold tracking-tight">Fytro Intelligence Workspace</h2>
+            <p className="text-xs text-white/55">Projects, background tasks, proactive updates &amp; specialist skills</p>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-white/10 text-white/70">
+            <X size={19} />
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div className="px-4 pt-3 pb-2 flex items-center gap-2 border-b border-white/10 overflow-x-auto">
+          {[
+            { id: 'projects' as TabId, label: 'Projects', Icon: FolderKanban },
+            { id: 'activity' as TabId, label: `Activity${unreadCount ? ` (${unreadCount})` : ''}`, Icon: Bell },
+            { id: 'tasks' as TabId, label: 'Background Tasks', Icon: Clock },
+            { id: 'skills' as TabId, label: 'Skills Library', Icon: Blocks },
+          ].map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors ${
+                tab === id ? 'bg-violet-600 text-white' : 'bg-white/5 text-white/70 hover:bg-white/10'
+              }`}
+            >
+              <Icon size={14} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {loading && projects.length === 0 && tasks.length === 0 ? (
+            <div className="py-12 text-center text-white/50 text-sm">
+              <Loader2 size={22} className="animate-spin mx-auto mb-2 text-violet-400" />
+              Loading workspace...
+            </div>
+          ) : tab === 'projects' ? (
+            <>
+              <form onSubmit={handleCreateProject} className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <input
+                    value={newProjTitle}
+                    onChange={(e) => setNewProjTitle(e.target.value)}
+                    placeholder="New Project (e.g. Launch my online business)..."
+                    className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm placeholder-white/40 focus:outline-none focus:border-violet-500"
+                  />
+                  <select
+                    value={newProjDomain}
+                    onChange={(e) => setNewProjDomain(e.target.value)}
+                    className="bg-[#141028] border border-white/10 rounded-xl px-2.5 py-2 text-xs"
+                  >
+                    <option value="business">Business</option>
+                    <option value="software">Software</option>
+                    <option value="research">Research</option>
+                    <option value="education">Education</option>
+                    <option value="personal">Personal</option>
+                  </select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    value={newProjGoal}
+                    onChange={(e) => setNewProjGoal(e.target.value)}
+                    placeholder="Goal or key context (optional)..."
+                    className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs placeholder-white/40 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!newProjTitle.trim() || creatingProj}
+                    className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-40 text-xs font-bold flex items-center gap-1"
+                  >
+                    <Plus size={14} /> Create
+                  </button>
+                </div>
+              </form>
+
+              {projects.length === 0 ? (
+                <p className="text-center text-xs text-white/50 py-8">
+                  No projects yet. Create one above so Fytro can track stages and continue right where you left off.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {projects.map((p) => {
+                    const isSelected = activeProjectId === p.id
+                    const stages = Array.isArray(p.stages) ? p.stages : []
+                    return (
+                      <div
+                        key={p.id}
+                        className={`p-4 rounded-2xl border space-y-3 ${
+                          isSelected ? 'bg-violet-950/30 border-violet-500/60' : 'bg-white/5 border-white/10'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h3 className="font-bold text-sm">{p.title}</h3>
+                              <span className="text-[10px] uppercase px-2 py-0.5 rounded-full bg-white/10 text-violet-300 font-semibold">
+                                {p.domain}
+                              </span>
+                            </div>
+                            <p className="text-xs text-white/60 mt-0.5">{p.goal}</p>
+                          </div>
+                          <button onClick={() => handleDeleteProject(p.id)} className="text-white/40 hover:text-rose-400">
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+
+                        {/* 6 Stages */}
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                          {stages.map((st: any) => (
+                            <div
+                              key={st.id}
+                              className={`px-2 py-1.5 rounded-lg text-[10px] font-semibold text-center border ${
+                                st.status === 'completed'
+                                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                  : st.id === p.current_stage
+                                  ? 'bg-violet-600/30 border-violet-400/60 text-white'
+                                  : 'bg-white/5 border-white/10 text-white/45'
+                              }`}
+                            >
+                              {st.label}
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <button
+                            onClick={() => handleRunStage(p)}
+                            disabled={runningStageId === p.id}
+                            className="px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-xs font-bold flex items-center gap-1.5"
+                          >
+                            {runningStageId === p.id ? (
+                              <Loader2 size={13} className="animate-spin" />
+                            ) : (
+                              <Play size={13} />
+                            )}
+                            <span>Run {p.current_stage} stage</span>
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              onSelectProject(isSelected ? null : p)
+                              onClose()
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold flex items-center gap-1.5"
+                          >
+                            <MessageSquare size={13} />
+                            <span>{isSelected ? 'Active in Chat' : 'Chat with Project'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </>
+          ) : tab === 'activity' ? (
+            <>
+              {unreadCount > 0 && (
+                <div className="flex justify-end">
+                  <button onClick={handleMarkAllRead} className="text-xs text-violet-400 hover:underline">
+                    Mark all read
+                  </button>
+                </div>
+              )}
+              {activity.length === 0 ? (
+                <p className="text-center text-xs text-white/50 py-10">
+                  No background activity yet. Run a project stage or background task to see proactive updates here.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {activity.map((a) => (
+                    <div
+                      key={a.id}
+                      className={`p-3.5 rounded-2xl border ${
+                        a.is_read ? 'bg-white/5 border-white/10' : 'bg-violet-950/35 border-violet-500/50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-xs text-violet-300">{a.title}</span>
+                        <span className="text-[11px] text-white/45">
+                          {new Date(a.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      <p className="text-xs text-white/80 mt-1 leading-relaxed">{a.summary}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : tab === 'tasks' ? (
+            <>
+              <form onSubmit={handleCreateTask} className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <input
+                    value={newTaskTitle}
+                    onChange={(e) => setNewTaskTitle(e.target.value)}
+                    placeholder="Assign background task (e.g. Research 5 competitors)..."
+                    className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm placeholder-white/40 focus:outline-none"
+                  />
+                  <select
+                    value={newTaskSchedule}
+                    onChange={(e) => setNewTaskSchedule(e.target.value as any)}
+                    className="bg-[#141028] border border-white/10 rounded-xl px-2.5 py-2 text-xs"
+                  >
+                    <option value="once">Run Once</option>
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly</option>
+                  </select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    value={newTaskPrompt}
+                    onChange={(e) => setNewTaskPrompt(e.target.value)}
+                    placeholder="Detailed instructions for Fytro..."
+                    className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs placeholder-white/40 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!newTaskTitle.trim() || creatingTask}
+                    className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-40 text-xs font-bold flex items-center gap-1"
+                  >
+                    {creatingTask ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
+                    <span>Assign &amp; Run</span>
+                  </button>
+                </div>
+              </form>
+
+              {tasks.length === 0 ? (
+                <p className="text-center text-xs text-white/50 py-8">No background tasks assigned yet.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {tasks.map((t) => (
+                    <div key={t.id} className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h4 className="font-bold text-sm">{t.title}</h4>
+                          <span className="text-[11px] text-white/50 capitalize">
+                            {t.schedule} · {t.status}
+                          </span>
+                        </div>
+                        <button
+                          onClick={() => handleRunTaskNow(t.id)}
+                          disabled={runningTaskId === t.id}
+                          className="px-3 py-1 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold flex items-center gap-1"
+                        >
+                          {runningTaskId === t.id ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
+                          Run Now
+                        </button>
+                      </div>
+                      {t.result_summary && (
+                        <p className="text-xs text-white/80 leading-relaxed">{t.result_summary}</p>
+                      )}
+                      {t.result_report && (
+                        <button
+                          onClick={() => setExpandedTaskId(expandedTaskId === t.id ? null : t.id)}
+                          className="text-[11px] text-violet-400 hover:underline"
+                        >
+                          {expandedTaskId === t.id ? 'Hide full report' : 'Read full report'}
+                        </button>
+                      )}
+                      {expandedTaskId === t.id && t.result_report && (
+                        <div className="p-3 rounded-xl bg-black/40 text-xs text-white/85 whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
+                          {t.result_report}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2 text-xs text-emerald-200">
+                <ShieldCheck size={16} className="shrink-0" />
+                <span>Skills are permission-controlled. Only enabled skills shape Fytro&apos;s behavior.</span>
+              </div>
+              {FYTRO_SKILLS_CATALOG.map((skill) => {
+                const enabled = !!installedSkills[skill.id]
+                return (
+                  <div
+                    key={skill.id}
+                    className="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex items-start justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-bold text-sm">{skill.name}</h4>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-violet-300">
+                          {skill.category}
+                        </span>
+                      </div>
+                      <p className="text-xs text-white/65">{skill.description}</p>
+                      <p className="text-[11px] text-white/45">Permissions: {skill.permissions.join(' · ')}</p>
+                    </div>
+                    <button
+                      onClick={() => handleToggleSkill(skill)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 flex items-center gap-1 ${
+                        enabled ? 'bg-violet-600 text-white' : 'bg-white/10 text-white/80 hover:bg-white/15'
+                      }`}
+                    >
+                      {enabled && <CheckCircle2 size={13} />}
+                      {enabled ? 'Enabled' : 'Enable'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

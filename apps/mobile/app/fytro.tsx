@@ -42,19 +42,22 @@ import {
   FileText,
   Square,
   Sparkles,
+  FolderKanban,
 } from 'lucide-react-native'
 import { FytroService, FytroMobileSession } from '../lib/fytroService'
 import { setFytroChatActive } from '../lib/fytroUiStore'
+import { MobileFytroWorkspaceModal } from '../components/MobileFytroWorkspaceModal'
 import type {
   FytroMode,
   FytroMemory,
   FytroReaction,
   FytroVoiceId,
   FytroSpeed,
+  FytroIntelligenceMode,
 } from '@private-voices/shared'
 import {
   FYTRO_VOICE_OPTIONS,
-  FYTRO_SPEED_OPTIONS,
+  FYTRO_INTELLIGENCE_MODES,
   isImageGenerationPrompt,
 } from '@private-voices/shared'
 import { MobileFytroActionBar } from '../components/MobileFytroActionBar'
@@ -144,6 +147,9 @@ export default function FytroScreen() {
   const [activeMode, setActiveMode] = useState<FytroMode>('sanctuary')
   const [isIncognito, setIsIncognito] = useState(false)
   const [speed, setSpeed] = useState<FytroSpeed>('fast')
+  const [intelligenceMode, setIntelligenceMode] = useState<FytroIntelligenceMode>('quick')
+  const [showWorkspace, setShowWorkspace] = useState(false)
+  const [activeProject, setActiveProject] = useState<{ id: string; title: string } | null>(null)
   const [thinking, setThinking] = useState(false)
   const [selectedImage, setSelectedImage] = useState<string | null>(null)
   const [selectedFile, setSelectedFile] = useState<{ name: string; content: string } | null>(null)
@@ -509,6 +515,9 @@ export default function FytroScreen() {
           mode: activeMode,
           memories: ephemeral ? [] : memories,
           speed,
+          intelligenceMode,
+          projectId: activeProject?.id || null,
+          temporary: ephemeral,
         })
         const bot: Message = {
           id: `b-${Date.now()}`,
@@ -595,6 +604,9 @@ export default function FytroScreen() {
         </TouchableOpacity>
 
         <View style={styles.topRight}>
+          <TouchableOpacity style={styles.topIcon} onPress={() => setShowWorkspace(true)} accessibilityLabel="Workspace">
+            <FolderKanban size={20} color={TEXT} />
+          </TouchableOpacity>
           <TouchableOpacity style={styles.topIcon} onPress={() => setShowSessionsModal(true)} accessibilityLabel="History">
             <History size={22} color={TEXT} />
           </TouchableOpacity>
@@ -689,8 +701,19 @@ export default function FytroScreen() {
 
         {/* Composer */}
         <View style={[styles.composerWrap, { paddingBottom: composerBottomPad }]}>
-          {(selectedImage || selectedFile || imageGenMode) && (
+          {(selectedImage || selectedFile || imageGenMode || activeProject) && (
             <View style={styles.attachmentsRow}>
+              {activeProject && (
+                <View style={styles.filePreview}>
+                  <FolderKanban size={15} color={VIOLET} />
+                  <Text style={styles.filePreviewName} numberOfLines={1}>
+                    {activeProject.title}
+                  </Text>
+                  <TouchableOpacity onPress={() => setActiveProject(null)} hitSlop={8}>
+                    <X size={14} color={MUTED} />
+                  </TouchableOpacity>
+                </View>
+              )}
               {imageGenMode && (
                 <View style={styles.filePreview}>
                   <Sparkles size={15} color={VIOLET} />
@@ -743,8 +766,10 @@ export default function FytroScreen() {
               textAlignVertical="top"
               maxLength={2000}
             />
-            <TouchableOpacity style={styles.speedBtn} onPress={() => setShowSpeedMenu(true)} accessibilityLabel="Response mode">
-              <Text style={styles.speedText}>{speed === 'fast' ? 'Fast' : 'Thinking'}</Text>
+            <TouchableOpacity style={styles.speedBtn} onPress={() => setShowSpeedMenu(true)} accessibilityLabel="Intelligence mode">
+              <Text style={styles.speedText}>
+                {FYTRO_INTELLIGENCE_MODES.find((m) => m.id === intelligenceMode)?.shortLabel || 'Quick'}
+              </Text>
               <ChevronDown size={16} color={TEXT} />
             </TouchableOpacity>
             {canSend ? (
@@ -787,14 +812,15 @@ export default function FytroScreen() {
         })}
       </Sheet>
 
-      {/* Speed menu */}
-      <Sheet visible={showSpeedMenu} onClose={() => setShowSpeedMenu(false)} title="Response mode">
-        {FYTRO_SPEED_OPTIONS.map((o) => (
+      {/* Intelligence mode menu */}
+      <Sheet visible={showSpeedMenu} onClose={() => setShowSpeedMenu(false)} title="Intelligence mode">
+        {FYTRO_INTELLIGENCE_MODES.map((o) => (
           <TouchableOpacity
             key={o.id}
             style={styles.sheetRow}
             onPress={() => {
-              setSpeed(o.id)
+              setIntelligenceMode(o.id)
+              setSpeed(o.id === 'quick' ? 'fast' : 'thinking')
               setShowSpeedMenu(false)
             }}
           >
@@ -802,7 +828,7 @@ export default function FytroScreen() {
               <Text style={styles.sheetRowTitle}>{o.label}</Text>
               <Text style={styles.sheetRowDesc}>{o.description}</Text>
             </View>
-            {speed === o.id && <Check size={18} color={VIOLET} />}
+            {intelligenceMode === o.id && <Check size={18} color={VIOLET} />}
           </TouchableOpacity>
         ))}
       </Sheet>
@@ -975,6 +1001,12 @@ export default function FytroScreen() {
           </TouchableOpacity>
         )}
       </Sheet>
+      <MobileFytroWorkspaceModal
+        visible={showWorkspace}
+        activeProjectId={activeProject?.id || null}
+        onSelectProject={(p) => setActiveProject(p ? { id: p.id, title: p.title } : null)}
+        onClose={() => setShowWorkspace(false)}
+      />
     </SafeAreaView>
   )
 }

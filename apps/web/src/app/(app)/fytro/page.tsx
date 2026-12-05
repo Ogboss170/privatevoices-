@@ -40,17 +40,20 @@ import {
   SquarePen,
   FileText,
   Download,
+  FolderKanban,
 } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
+import FytroWorkspaceModal from '@/components/fytro/FytroWorkspaceModal'
 import type {
   FytroMode,
   FytroMemory,
   FytroReaction,
   FytroVoiceId,
+  FytroIntelligenceMode,
 } from '@private-voices/shared'
 import {
   FYTRO_VOICE_OPTIONS,
-  FYTRO_SPEED_OPTIONS,
+  FYTRO_INTELLIGENCE_MODES,
   isImageGenerationPrompt,
 } from '@private-voices/shared'
 import type { FytroSpeed } from '@private-voices/shared'
@@ -156,6 +159,10 @@ export default function FytroPage(): React.JSX.Element {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const recognitionRef = useRef<any>(null)
   const [speed, setSpeed] = useState<FytroSpeed>('fast')
+  const [intelligenceMode, setIntelligenceMode] = useState<FytroIntelligenceMode>('quick')
+  const [showWorkspace, setShowWorkspace] = useState(false)
+  const [activeProject, setActiveProject] = useState<{ id: string; title: string } | null>(null)
+  const [unreadActivity, setUnreadActivity] = useState(0)
   const [isIncognito, setIsIncognito] = useState(false)
   const [showModeMenu, setShowModeMenu] = useState(false)
   const [showSpeedMenu, setShowSpeedMenu] = useState(false)
@@ -682,6 +689,9 @@ export default function FytroPage(): React.JSX.Element {
           })),
           mode: activeMode,
           speed,
+          intelligenceMode,
+          projectId: activeProject?.id || null,
+          temporary: isTemporaryChat || isIncognito,
           memories: isTemporaryChat
             ? []
             : memories.map((m) => ({
@@ -915,6 +925,17 @@ export default function FytroPage(): React.JSX.Element {
         </div>
 
         <div className="flex items-center justify-end min-w-[120px]">
+          <button
+            onClick={() => setShowWorkspace(true)}
+            className="p-2 rounded-full hover:bg-white/10 relative"
+            title="Projects, Background Tasks & Skills"
+            aria-label="Fytro Workspace"
+          >
+            <FolderKanban size={20} />
+            {unreadActivity > 0 && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-violet-400" />
+            )}
+          </button>
           <button
             onClick={() => setShowHistoryDrawer(true)}
             className="p-2 rounded-full hover:bg-white/10"
@@ -1198,8 +1219,17 @@ export default function FytroPage(): React.JSX.Element {
       {/* Composer */}
       <div className="relative z-20 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="max-w-2xl mx-auto">
-          {(selectedImage || selectedFile || imageGenMode) && (
+          {(selectedImage || selectedFile || imageGenMode || activeProject) && (
             <div className="mb-2 ml-2 flex flex-wrap items-center gap-2">
+              {activeProject && (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-violet-950/60 border border-violet-500/50 text-xs">
+                  <FolderKanban size={14} className="text-violet-300 shrink-0" />
+                  <span className="text-white/90 truncate max-w-[180px]">{activeProject.title}</span>
+                  <button type="button" onClick={() => setActiveProject(null)} className="text-white/60 hover:text-white">
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
               {imageGenMode && (
                 <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#141028] border border-violet-500/60 text-xs">
                   <Sparkles size={15} className="text-violet-400 shrink-0" />
@@ -1311,18 +1341,20 @@ export default function FytroPage(): React.JSX.Element {
                 type="button"
                 onClick={() => setShowSpeedMenu((v) => !v)}
                 className="flex items-center gap-1 px-2.5 py-2 rounded-full hover:bg-white/10 text-sm"
-                aria-label="Response mode"
+                aria-label="Intelligence mode"
               >
-                {speed === 'fast' ? 'Fast' : 'Thinking'} <ChevronDown size={15} />
+                {FYTRO_INTELLIGENCE_MODES.find((m) => m.id === intelligenceMode)?.shortLabel || 'Quick'}{' '}
+                <ChevronDown size={15} />
               </button>
               {showSpeedMenu && (
-                <div className="absolute right-0 bottom-full mb-2 w-56 rounded-2xl bg-[#100c22] border border-white/10 shadow-2xl p-1.5 z-40">
-                  {FYTRO_SPEED_OPTIONS.map((o) => (
+                <div className="absolute right-0 bottom-full mb-2 w-64 rounded-2xl bg-[#100c22] border border-white/10 shadow-2xl p-1.5 z-40">
+                  {FYTRO_INTELLIGENCE_MODES.map((o) => (
                     <button
                       key={o.id}
                       type="button"
                       onClick={() => {
-                        setSpeed(o.id)
+                        setIntelligenceMode(o.id)
+                        setSpeed(o.id === 'quick' ? 'fast' : 'thinking')
                         setShowSpeedMenu(false)
                       }}
                       className="w-full text-left px-3 py-2 rounded-xl hover:bg-white/5 flex items-center justify-between"
@@ -1331,7 +1363,7 @@ export default function FytroPage(): React.JSX.Element {
                         <span className="block text-sm font-semibold">{o.label}</span>
                         <span className="block text-xs text-white/50">{o.description}</span>
                       </span>
-                      {speed === o.id && <Check size={14} className="text-violet-400" />}
+                      {intelligenceMode === o.id && <Check size={14} className="text-violet-400" />}
                     </button>
                   ))}
                 </div>
@@ -1372,6 +1404,13 @@ export default function FytroPage(): React.JSX.Element {
           </form>
         </div>
       </div>
+      <FytroWorkspaceModal
+        isOpen={showWorkspace}
+        activeProjectId={activeProject?.id || null}
+        onSelectProject={(p) => setActiveProject(p ? { id: p.id, title: p.title } : null)}
+        onClose={() => setShowWorkspace(false)}
+        onActivityCountChange={setUnreadActivity}
+      />
     </div>
   )
 }

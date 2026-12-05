@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase'
-import type { FytroMode, FytroMemory } from '@private-voices/shared'
+import type { FytroMode, FytroMemory, FytroIntelligenceMode } from '@private-voices/shared'
 
 export interface FytroMobileSession {
   id: string
@@ -244,16 +244,126 @@ export class FytroService {
     return res.json()
   }
 
+  static async getProjects(): Promise<any[]> {
+    try {
+      const res = await fetch(`${WEB_API_URL}/api/fytro/projects`, { headers: await getAuthHeaders() })
+      if (!res.ok) return []
+      const json = await res.json()
+      return json.projects || []
+    } catch {
+      return []
+    }
+  }
+
+  static async createProject(title: string, domain = 'business'): Promise<any | null> {
+    try {
+      const res = await fetch(`${WEB_API_URL}/api/fytro/projects`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify({ title, domain }),
+      })
+      if (!res.ok) return null
+      const json = await res.json()
+      return json.project || null
+    } catch {
+      return null
+    }
+  }
+
+  static async runProjectStage(id: string): Promise<any | null> {
+    try {
+      const res = await fetch(`${WEB_API_URL}/api/fytro/projects`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify({ id, action: 'run_stage' }),
+      })
+      if (!res.ok) return null
+      const json = await res.json()
+      return json.project || null
+    } catch {
+      return null
+    }
+  }
+
+  static async deleteProject(id: string): Promise<void> {
+    await fetch(`${WEB_API_URL}/api/fytro/projects?id=${id}`, {
+      method: 'DELETE',
+      headers: await getAuthHeaders(),
+    }).catch(() => {})
+  }
+
+  static async getTasks(): Promise<any[]> {
+    try {
+      const res = await fetch(`${WEB_API_URL}/api/fytro/tasks`, { headers: await getAuthHeaders() })
+      if (!res.ok) return []
+      const json = await res.json()
+      return json.tasks || []
+    } catch {
+      return []
+    }
+  }
+
+  static async createTask(title: string, projectId?: string | null): Promise<any | null> {
+    try {
+      const res = await fetch(`${WEB_API_URL}/api/fytro/tasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify({ title, prompt: title, projectId, runImmediately: true }),
+      })
+      if (!res.ok) return null
+      const json = await res.json()
+      return json.task || null
+    } catch {
+      return null
+    }
+  }
+
+  static async getActivity(): Promise<any[]> {
+    try {
+      const res = await fetch(`${WEB_API_URL}/api/fytro/activity`, { headers: await getAuthHeaders() })
+      if (!res.ok) return []
+      const json = await res.json()
+      return json.activity || []
+    } catch {
+      return []
+    }
+  }
+
+  static async getSkills(): Promise<any[]> {
+    try {
+      const res = await fetch(`${WEB_API_URL}/api/fytro/skills`, { headers: await getAuthHeaders() })
+      if (!res.ok) return []
+      const json = await res.json()
+      return json.installed || []
+    } catch {
+      return []
+    }
+  }
+
+  static async toggleSkill(skillId: string, enabled: boolean): Promise<void> {
+    await fetch(`${WEB_API_URL}/api/fytro/skills`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+      body: JSON.stringify({ skillId, enabled }),
+    }).catch(() => {})
+  }
+
   static async queryFytro({
     messages,
     mode,
     memories,
     speed = 'fast',
+    intelligenceMode,
+    projectId = null,
+    temporary = false,
   }: {
     messages: Array<{ role: 'user' | 'assistant'; content: string; imageUrl?: string }>
     mode: FytroMode
     memories: FytroMemory[]
     speed?: 'fast' | 'thinking'
+    intelligenceMode?: FytroIntelligenceMode
+    projectId?: string | null
+    temporary?: boolean
   }): Promise<string> {
     // 1. Hit the web app API endpoint (Groq LPUs stay server-side)
     try {
@@ -265,6 +375,9 @@ export class FytroService {
           messages,
           mode,
           speed,
+          intelligenceMode,
+          projectId,
+          temporary,
           memories: memories.map((m) => ({ category: m.category, memoryText: m.memoryText })),
         }),
       })

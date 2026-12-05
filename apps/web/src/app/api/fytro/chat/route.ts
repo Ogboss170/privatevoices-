@@ -1,13 +1,19 @@
 import { NextRequest } from 'next/server'
 import https from 'node:https'
-import { getAuthenticatedUser } from '@/lib/supabase/requestAuth'
+import { getAuthenticatedContext } from '@/lib/supabase/requestAuth'
 import {
   FYTRO_SYSTEM_PROMPT,
   FYTRO_MODE_INSTRUCTIONS,
   FYTRO_SPEED_INSTRUCTIONS,
+  FYTRO_INTELLIGENCE_INSTRUCTIONS,
+  FYTRO_SKILLS_CATALOG,
+  recommendFytroMode,
   FytroMode,
   FytroSpeed,
+  FytroIntelligenceMode,
 } from '@private-voices/shared'
+import { selectModelsForMode } from '@/lib/fytro/modelGateway'
+import { runMultiAgentAssignment } from '@/lib/fytro/orchestrator'
 
 interface ChatMessage {
   role: 'user' | 'assistant' | 'system'
@@ -94,7 +100,7 @@ function streamGroqHttps(apiKey: string, payload: any): Promise<import('node:htt
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await getAuthenticatedUser(req)
+    const { supabase, user } = await getAuthenticatedContext(req)
     if (!user) {
       return new Response('Unauthorized', { status: 401 })
     }
@@ -104,16 +110,27 @@ export async function POST(req: NextRequest) {
       messages = [],
       mode = 'sanctuary',
       speed = 'fast',
+      intelligenceMode,
+      projectId = null,
+      temporary = false,
       memories = [],
     }: {
       messages: ChatMessage[]
       mode: FytroMode
       speed?: FytroSpeed
+      intelligenceMode?: FytroIntelligenceMode
+      projectId?: string | null
+      temporary?: boolean
       memories?: Array<{ category: string; memoryText: string }>
     } = body
 
+    const lastUserText = [...messages].reverse().find((m) => m.role === 'user')?.content || ''
+    const resolvedIntelMode: FytroIntelligenceMode =
+      intelligenceMode ||
+      (speed === 'thinking' ? 'deep' : recommendFytroMode(lastUserText))
+
     let memoryContextPrompt = ''
-    if (memories && memories.length > 0) {
+    if (!temporary && memories && memories.length > 0) {
       memoryContextPrompt =
         '\n\n[USER-GOVERNED MEMORY VAULT]\n' +
         'The user has granted you access to remember the following persistent aspects of their worldview and context:\n' +
@@ -121,17 +138,69 @@ export async function POST(req: NextRequest) {
         '\nUse these memories to maintain organic continuity, but never make assumptions or feel restricted by them.'
     }
 
+    // Load user-enabled specialist skills & active project context (unless Temporary Chat)
+    let projectContextPrompt = ''
+    let skillsContextPrompt = ''
+    let enabledSkillIds: string[] = []
+    if (!temporary) {
+      try {
+        const { data: skillsRows } = await supabase
+          .from('fytro_user_skills')
+          .select('skill_id')
+          .eq('user_id', user.id)
+          .eq('enabled', true)
+
+        enabledSkillIds = (skillsRows || []).map((r: any) => r.skill_id)
+        const activeSkills = FYTRO_SKILLS_CATALOG.filter((s) => enabledSkillIds.includes(s.id))
+        if (activeSkills.length > 0) {
+          skillsContextPrompt =
+            '\n\n[ENABLED SPECIALIST SKILLS]\n' +
+            activeSkills.map((s) => `• ${s.name}: ${s.systemInstructions}`).join('\n')
+        }
+
+        const projQuery = projectId
+          ? supabase.from('fytro_projects').select('*').eq('id', projectId).eq('user_id', user.id).maybeSingle()
+          : supabase.from('fytro_projects').select('*').eq('user_id', user.id).eq('status', 'active').order('updated_at', { ascending: false }).limit(1).maybeSingle()
+
+        const { data: proj } = await projQuery
+        if (proj) {
+          const completed = Array.isArray(proj.stages)
+            ? proj.stages
+                .filter((s: any) => s.status === 'completed' && s.output)
+                .map((s: any) => `${s.label}: ${String(s.output).slice(0, 350)}`)
+                .join('\n')
+            : ''
+          projectContextPrompt = `\n\n[ACTIVE FYTRO PROJECT]\nTitle: ${proj.title} (${proj.domain})\nGoal: ${proj.goal}\nCurrent Stage: ${proj.current_stage}${completed ? `\nCompleted Stage Notes:\n${completed}` : ''}`
+        }
+      } catch {
+        // Resilient if migration 071 hasn't been applied yet
+      }
+    }
+
     const activeModeGuidance = FYTRO_MODE_INSTRUCTIONS[mode] || FYTRO_MODE_INSTRUCTIONS.sanctuary
     const speedGuidance = FYTRO_SPEED_INSTRUCTIONS[speed as FytroSpeed] || FYTRO_SPEED_INSTRUCTIONS.fast
-    const completeSystemInstruction = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${speedGuidance}${memoryContextPrompt}`
+    const intelGuidance = FYTRO_INTELLIGENCE_INSTRUCTIONS[resolvedIntelMode] || ''
+    const completeSystemInstruction = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${speedGuidance}${intelGuidance}${skillsContextPrompt}${projectContextPrompt}${memoryContextPrompt}`
 
     const hasImages = messages.some((m) => m.imageUrl)
 
-    // Fast: qwen first. Thinking: reasoning model first. Images always use the multimodal qwen model.
-    const textModelOrder =
-      speed === 'thinking'
-        ? ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']
-        : ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
+    // Genuine Multi-Agent Coordination when Agent mode is selected for a text assignment
+    if (resolvedIntelMode === 'agent' && !hasImages && lastUserText.trim()) {
+      try {
+        const coordinated = await runMultiAgentAssignment({
+          goal: lastUserText,
+          contextPrompt: `${activeModeGuidance}${projectContextPrompt}${memoryContextPrompt}`,
+          enabledSkillIds,
+        })
+        return new Response(coordinated, {
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        })
+      } catch (agentErr) {
+        console.warn('Multi-agent coordinator fallback to direct stream:', agentErr)
+      }
+    }
+
+    const textModelOrder = selectModelsForMode(resolvedIntelMode, false)
 
     const groqMessages = [
       { role: 'system', content: completeSystemInstruction },
