@@ -1,11 +1,26 @@
 import { useEffect, useState } from 'react'
 import { Slot, useRouter, useSegments } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
+import * as Sentry from '@sentry/react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { supabase } from '../lib/supabase'
 import { registerForPushNotificationsAsync, setupNotificationListeners } from '../lib/pushNotifications'
 import { ONBOARDING_STORAGE_KEY } from './onboarding'
 import { ThemeProvider } from '../context/ThemeContext'
+
+Sentry.init({
+  dsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
+  sendDefaultPii: true,
+  tracesSampleRate: __DEV__ ? 1.0 : 0.1,
+  profilesSampleRate: __DEV__ ? 1.0 : 0.1,
+  enableLogs: true,
+  replaysSessionSampleRate: 0.1,
+  replaysOnErrorSampleRate: 1.0,
+  integrations: [
+    Sentry.mobileReplayIntegration(),
+    Sentry.feedbackIntegration(),
+  ],
+})
 
 // Keep splash screen visible while initializing app state
 SplashScreen.preventAutoHideAsync()
@@ -14,7 +29,7 @@ SplashScreen.preventAutoHideAsync()
  * Root layout — handles native splash screen, onboarding check,
  * Supabase auth state changes, redirects, and push notification tokens.
  */
-export default function RootLayout() {
+function RootLayout() {
   const router = useRouter()
   const segments = useSegments()
   const [isReady, setIsReady] = useState(false)
@@ -107,3 +122,5 @@ export default function RootLayout() {
     </ThemeProvider>
   )
 }
+
+export default Sentry.wrap(RootLayout)

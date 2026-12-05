@@ -59,6 +59,15 @@
         {
           "photosPermission": "Private Voices needs access to your photos to upload a profile picture."
         }
+      ],
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "note": "Use SENTRY_AUTH_TOKEN env to authenticate with Sentry.",
+          "project": "private-voices-mobile",
+          "organization": "fytro-kw"
+        }
       ]
     ],
     "experiments": {

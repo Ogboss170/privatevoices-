@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next'
+import { withSentryConfig } from '@sentry/nextjs/config'
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@private-voices/shared'],
@@ -23,4 +24,8 @@ const nextConfig: NextConfig = {
   },
 }
 
-export default nextConfig
+export default withSentryConfig(nextConfig, {
+  org: 'fytro-kw',
+  project: 'private-voices-web',
+  silent: !process.env.CI,
+})
