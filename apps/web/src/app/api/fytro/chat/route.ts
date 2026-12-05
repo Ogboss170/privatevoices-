@@ -190,7 +190,11 @@ export async function POST(req: NextRequest) {
         : ''
 
     let liveResearchContext = ''
-    if (classification.requestType === 'research' && lastUserText.trim()) {
+    const needsWebSearch =
+      classification.requestType === 'research' ||
+      resolvedIntelMode === 'research' ||
+      /\b(search|deep\s+search|web\s+search|look\s+up|find\s+online|latest|current\s+news)\b/i.test(lastUserText)
+    if (needsWebSearch && lastUserText.trim()) {
       const tavily = await searchWithTavily(lastUserText)
       liveResearchContext = formatTavilyContext(tavily)
     }

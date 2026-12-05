@@ -12,15 +12,9 @@ export interface TavilyResearchResponse {
   note?: string
 }
 
-const TAVILY_KEY = process.env.TAVILY_API_KEY || ''
-
-/**
- * Queries Tavily for live web research & source extraction.
- * Returns available: false honestly when TAVILY_API_KEY is not configured
- * so Fytro never pretends to have searched the live web.
- */
 export async function searchWithTavily(query: string): Promise<TavilyResearchResponse> {
-  if (!TAVILY_KEY) {
+  const tavilyKey = process.env.TAVILY_API_KEY || ''
+  if (!tavilyKey) {
     return {
       available: false,
       results: [],
@@ -33,7 +27,7 @@ export async function searchWithTavily(query: string): Promise<TavilyResearchRes
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        api_key: TAVILY_KEY,
+        api_key: tavilyKey,
         query: query.slice(0, 400),
         search_depth: 'advanced',
         include_answer: true,

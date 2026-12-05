@@ -72,11 +72,19 @@ export function classifyFytroRequest(
   const t = text.trim();
   const lower = t.toLowerCase();
 
-  // 1. Simple conversational greetings / short factual lookups never spawn agents
+  // 1. Explicit research / web search intent (even if short, e.g. "deep search Fytro")
+  const hasSearchIntent =
+    explicitMode === 'research' ||
+    /\b(research|search|deep\s+search|web\s+search|look\s+up|find\s+online|investigate|compare|competitors|market\s+study|fact[- ]check|report\s+on|deep\s+dive|pros\s+and\s+cons\s+of)\b/i.test(
+      lower
+    );
+
+  // 2. Simple conversational greetings / short factual lookups never spawn agents
   if (
-    !t ||
-    t.length < 24 ||
-    /^(hi|hello|hey|yo|sup|good\s+(morning|afternoon|evening)|thanks|thank you|ok|okay)\b[!.\s]*$/i.test(t)
+    !hasSearchIntent &&
+    (!t ||
+      t.length < 24 ||
+      /^(hi|hello|hey|yo|sup|good\s+(morning|afternoon|evening)|thanks|thank you|ok|okay)\b[!.\s]*$/i.test(t))
   ) {
     return {
       requestType: 'simple_conversation',
@@ -132,12 +140,7 @@ export function classifyFytroRequest(
   }
 
   // 5. Research requests
-  if (
-    explicitMode === 'research' ||
-    /\b(research|investigate|compare|competitors|market\s+study|fact[- ]check|report\s+on|deep\s+dive|pros\s+and\s+cons\s+of)\b/i.test(
-      lower
-    )
-  ) {
+  if (hasSearchIntent) {
     return {
       requestType: 'research',
       recommendedMode: 'research',
