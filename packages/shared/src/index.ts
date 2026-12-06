@@ -109,11 +109,14 @@ export interface StoryLocationSticker {
   rotation?: number; // degrees
 }
 
+export type VideoCropAspect = '3:4' | '1:1' | '4:3' | '3:2' | '2:3' | 'custom' | 'original' | '16:9';
+
 export interface VideoEditMeta {
   trimStart?: number;
   trimEnd?: number;
   muted?: boolean;
-  aspect?: 'original' | '9:16' | '16:9';
+  aspect?: VideoCropAspect;
+  customAspect?: { width: number; height: number } | null;
   voiceMask?: 'original' | 'deep' | 'soft';
   posterUrl?: string | null;
 }

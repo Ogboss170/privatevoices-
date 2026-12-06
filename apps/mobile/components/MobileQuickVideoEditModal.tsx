@@ -6,11 +6,13 @@ import {
   TouchableOpacity,
   StyleSheet,
   Pressable,
+  ScrollView,
+  TextInput,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av'
 import { Volume2, VolumeX, Crop, Play, Minus, Plus } from 'lucide-react-native'
-import type { VideoEditMeta } from '@private-voices/shared'
+import type { VideoCropAspect, VideoEditMeta } from '@private-voices/shared'
 
 interface MobileQuickVideoEditModalProps {
   visible: boolean
@@ -20,7 +22,14 @@ interface MobileQuickVideoEditModalProps {
   onSave: (meta: VideoEditMeta) => void
 }
 
-const ASPECTS: Array<'original' | '9:16' | '16:9'> = ['original', '9:16', '16:9']
+const ASPECTS: Array<{ id: VideoCropAspect; label: string }> = [
+  { id: '3:4', label: '3:4' },
+  { id: '1:1', label: '1:1' },
+  { id: '4:3', label: '4:3' },
+  { id: '3:2', label: '3:2' },
+  { id: '2:3', label: '2:3' },
+  { id: 'custom', label: 'Custom' },
+]
 const VOICES: Array<{ id: 'original' | 'deep' | 'soft'; label: string }> = [
   { id: 'original', label: 'Original' },
   { id: 'deep', label: 'Deep Mask' },
@@ -44,7 +53,11 @@ export function MobileQuickVideoEditModal({
   const [trimStart, setTrimStart] = useState(initialMeta?.trimStart ?? 0)
   const [trimEnd, setTrimEnd] = useState(initialMeta?.trimEnd ?? 0)
   const [muted, setMuted] = useState(initialMeta?.muted ?? false)
-  const [aspect, setAspect] = useState<'original' | '9:16' | '16:9'>(initialMeta?.aspect ?? 'original')
+  const [aspect, setAspect] = useState<VideoCropAspect>(
+    initialMeta?.aspect && ASPECTS.some((a) => a.id === initialMeta.aspect) ? initialMeta.aspect : '3:4'
+  )
+  const [customW, setCustomW] = useState(String(initialMeta?.customAspect?.width ?? 4))
+  const [customH, setCustomH] = useState(String(initialMeta?.customAspect?.height ?? 5))
   const [voiceMask, setVoiceMask] = useState<'original' | 'deep' | 'soft'>(initialMeta?.voiceMask ?? 'original')
   const [paused, setPaused] = useState(false)
 
@@ -64,7 +77,22 @@ export function MobileQuickVideoEditModal({
     }
   }
 
-  const rate = voiceMask === 'deep' ? 0.88 : voiceMask === 'soft' ? 1.12 : 1
+  const parsedW = Math.max(1, Number(customW) || 4)
+  const parsedH = Math.max(1, Number(customH) || 5)
+  const previewAspectRatio =
+    aspect === '1:1'
+      ? 1
+      : aspect === '4:3'
+      ? 4 / 3
+      : aspect === '3:4'
+      ? 3 / 4
+      : aspect === '3:2'
+      ? 3 / 2
+      : aspect === '2:3'
+      ? 2 / 3
+      : aspect === 'custom'
+      ? parsedW / parsedH
+      : 3 / 4
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onCancel}>
@@ -83,6 +111,7 @@ export function MobileQuickVideoEditModal({
                 trimEnd: trimEnd || Math.floor(duration),
                 muted,
                 aspect,
+                customAspect: aspect === 'custom' ? { width: parsedW, height: parsedH } : null,
                 voiceMask,
               })
             }
@@ -96,12 +125,12 @@ export function MobileQuickVideoEditModal({
           <Video
             ref={videoRef}
             source={{ uri: videoUri }}
-            style={styles.video}
-            resizeMode={aspect === 'original' ? ResizeMode.CONTAIN : ResizeMode.COVER}
+            style={[styles.video, { aspectRatio: previewAspectRatio, maxHeight: '100%' }]}
+            resizeMode={ResizeMode.COVER}
             shouldPlay={!paused}
             isLooping
             isMuted={muted}
-            rate={rate}
+            rate={voiceMask === 'deep' ? 0.88 : voiceMask === 'soft' ? 1.12 : 1}
             onPlaybackStatusUpdate={onPlaybackStatusUpdate}
           />
           {paused && (
@@ -124,13 +153,36 @@ export function MobileQuickVideoEditModal({
               <Text style={styles.pillText}>{muted ? 'Muted' : 'Sound On'}</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.pill}
-              onPress={() => setAspect((a) => ASPECTS[(ASPECTS.indexOf(a) + 1) % ASPECTS.length])}
-            >
-              <Crop size={14} color="#fff" />
-              <Text style={styles.pillText}>{aspect === 'original' ? 'Original' : aspect}</Text>
-            </TouchableOpacity>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+              <Crop size={14} color="#a1a1aa" />
+              {ASPECTS.map((opt) => (
+                <TouchableOpacity
+                  key={opt.id}
+                  style={[styles.pill, aspect === opt.id && styles.pillActive]}
+                  onPress={() => setAspect(opt.id)}
+                >
+                  <Text style={styles.pillText}>{opt.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            {aspect === 'custom' && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <TextInput
+                  value={customW}
+                  onChangeText={setCustomW}
+                  keyboardType="number-pad"
+                  style={{ width: 42, backgroundColor: 'rgba(255,255,255,0.1)', color: '#fff', borderRadius: 8, textAlign: 'center', paddingVertical: 4, fontSize: 12 }}
+                />
+                <Text style={styles.pillText}>:</Text>
+                <TextInput
+                  value={customH}
+                  onChangeText={setCustomH}
+                  keyboardType="number-pad"
+                  style={{ width: 42, backgroundColor: 'rgba(255,255,255,0.1)', color: '#fff', borderRadius: 8, textAlign: 'center', paddingVertical: 4, fontSize: 12 }}
+                />
+              </View>
+            )}
 
             <TouchableOpacity
               style={[styles.pill, voiceMask !== 'original' && styles.pillActive]}

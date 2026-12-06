@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import { Volume2, VolumeX, Crop, Image as ImageIcon, Play, Pause, Check } from 'lucide-react'
-import type { VideoEditMeta } from '@private-voices/shared'
+import type { VideoCropAspect, VideoEditMeta } from '@private-voices/shared'
 
 interface QuickVideoEditModalProps {
   videoUrl: string
@@ -11,7 +11,14 @@ interface QuickVideoEditModalProps {
   onSave: (meta: VideoEditMeta, posterDataUrl?: string | null) => void
 }
 
-const ASPECTS: Array<'original' | '9:16' | '16:9'> = ['original', '9:16', '16:9']
+const ASPECTS: Array<{ id: VideoCropAspect; label: string }> = [
+  { id: '3:4', label: '3:4' },
+  { id: '1:1', label: '1:1' },
+  { id: '4:3', label: '4:3' },
+  { id: '3:2', label: '3:2' },
+  { id: '2:3', label: '2:3' },
+  { id: 'custom', label: 'Custom' },
+]
 const VOICES: Array<{ id: 'original' | 'deep' | 'soft'; label: string }> = [
   { id: 'original', label: 'Original' },
   { id: 'deep', label: 'Deep Mask' },
@@ -34,7 +41,11 @@ export default function QuickVideoEditModal({
   const [trimStart, setTrimStart] = useState(initialMeta?.trimStart ?? 0)
   const [trimEnd, setTrimEnd] = useState(initialMeta?.trimEnd ?? 0)
   const [muted, setMuted] = useState(initialMeta?.muted ?? false)
-  const [aspect, setAspect] = useState<'original' | '9:16' | '16:9'>(initialMeta?.aspect ?? 'original')
+  const [aspect, setAspect] = useState<VideoCropAspect>(
+    initialMeta?.aspect && ASPECTS.some((a) => a.id === initialMeta.aspect) ? initialMeta.aspect : '3:4'
+  )
+  const [customW, setCustomW] = useState(initialMeta?.customAspect?.width ?? 4)
+  const [customH, setCustomH] = useState(initialMeta?.customAspect?.height ?? 5)
   const [voiceMask, setVoiceMask] = useState<'original' | 'deep' | 'soft'>(initialMeta?.voiceMask ?? 'original')
   const [posterUrl, setPosterUrl] = useState<string | null>(initialMeta?.posterUrl ?? null)
   const [coverFlash, setCoverFlash] = useState(false)
@@ -93,12 +104,20 @@ export default function QuickVideoEditModal({
     setTimeout(() => setCoverFlash(false), 1200)
   }
 
-  const aspectClass =
-    aspect === '9:16'
-      ? 'aspect-[9/16] max-h-[55vh] object-cover'
-      : aspect === '16:9'
-      ? 'aspect-video max-h-[55vh] object-cover'
-      : 'max-h-[55vh] object-contain'
+  const aspectRatioStyle: React.CSSProperties =
+    aspect === '1:1'
+      ? { aspectRatio: '1 / 1' }
+      : aspect === '4:3'
+      ? { aspectRatio: '4 / 3' }
+      : aspect === '3:4'
+      ? { aspectRatio: '3 / 4' }
+      : aspect === '3:2'
+      ? { aspectRatio: '3 / 2' }
+      : aspect === '2:3'
+      ? { aspectRatio: '2 / 3' }
+      : aspect === 'custom'
+      ? { aspectRatio: `${Math.max(1, customW)} / ${Math.max(1, customH)}` }
+      : { aspectRatio: '3 / 4' }
 
   return (
     <div className="fixed inset-0 z-50 bg-black text-white flex flex-col justify-between">
@@ -117,6 +136,7 @@ export default function QuickVideoEditModal({
                 trimEnd: Number((trimEnd || duration).toFixed(1)),
                 muted,
                 aspect,
+                customAspect: aspect === 'custom' ? { width: Math.max(1, customW), height: Math.max(1, customH) } : null,
                 voiceMask,
                 posterUrl,
               },
@@ -139,7 +159,8 @@ export default function QuickVideoEditModal({
           loop
           onLoadedMetadata={handleLoadedMetadata}
           onTimeUpdate={handleTimeUpdate}
-          className={`w-full max-w-md rounded-2xl bg-zinc-950 ${aspectClass}`}
+          style={aspectRatioStyle}
+          className="w-full max-w-md max-h-[52vh] rounded-2xl bg-zinc-950 object-cover"
         />
         {paused && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
@@ -164,14 +185,45 @@ export default function QuickVideoEditModal({
             {muted ? 'Muted' : 'Sound On'}
           </button>
 
-          <button
-            type="button"
-            onClick={() => setAspect((a) => ASPECTS[(ASPECTS.indexOf(a) + 1) % ASPECTS.length])}
-            className="px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 bg-white/10 border border-white/15"
-          >
-            <Crop size={14} />
-            {aspect === 'original' ? 'Original' : aspect}
-          </button>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <Crop size={14} className="text-white/70 mr-0.5" />
+            {ASPECTS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setAspect(opt.id)}
+                className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                  aspect === opt.id
+                    ? 'bg-violet-600 border-violet-400 text-white'
+                    : 'bg-white/10 border-white/15 text-white/80 hover:bg-white/15'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {aspect === 'custom' && (
+            <div className="flex items-center gap-1.5 text-xs">
+              <input
+                type="number"
+                min={1}
+                max={32}
+                value={customW}
+                onChange={(e) => setCustomW(Math.max(1, Number(e.target.value) || 1))}
+                className="w-12 px-2 py-1 rounded-lg bg-white/10 border border-white/15 text-center"
+              />
+              <span>:</span>
+              <input
+                type="number"
+                min={1}
+                max={32}
+                value={customH}
+                onChange={(e) => setCustomH(Math.max(1, Number(e.target.value) || 1))}
+                className="w-12 px-2 py-1 rounded-lg bg-white/10 border border-white/15 text-center"
+              />
+            </div>
+          )}
 
           <button
             type="button"
