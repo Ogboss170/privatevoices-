@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Heart, MessageCircle, Repeat, Bookmark, Share2, Trash2, MoreVertical, Flag, ShieldOff, ChevronLeft, ChevronRight, X, TrendingUp, BarChart2, Pin, Mic, Film, Sparkles, Radio, EyeOff, MapPin, Languages, Loader2 } from 'lucide-react'
 import { useWebTheme } from '@/context/WebThemeContext'
 import type { Post } from '@private-voices/shared'
+import { needsTranslation } from '@private-voices/shared'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import FormattedText from '../common/FormattedText'
 import MentionAutocomplete from '../common/MentionAutocomplete'
@@ -1058,15 +1059,17 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
               )}
             </div>
           )}
-          <button
-            type="button"
-            onClick={handleTranslatePost}
-            disabled={translating}
-            className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
-          >
-            {translating ? <Loader2 size={11} className="animate-spin" /> : <Languages size={11} />}
-            <span>{translating ? 'Translating...' : showTranslated ? 'Show original' : 'Translate'}</span>
-          </button>
+          {(showTranslated || needsTranslation(post.content, language)) && (
+            <button
+              type="button"
+              onClick={handleTranslatePost}
+              disabled={translating}
+              className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
+            >
+              {translating ? <Loader2 size={11} className="animate-spin" /> : <Languages size={11} />}
+              <span>{translating ? 'Translating...' : showTranslated ? 'Show original' : 'Translate'}</span>
+            </button>
+          )}
         </div>
       )}
 

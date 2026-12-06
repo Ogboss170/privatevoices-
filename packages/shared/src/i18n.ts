@@ -1244,3 +1244,60 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationDictionary> = {
 export function getTranslation(lang: SupportedLanguage = 'en'): TranslationDictionary {
   return TRANSLATIONS[lang] || TRANSLATIONS.en;
 }
+
+/**
+ * Lightweight client-side heuristic to determine whether a post/message
+ * appears to be in a different language than `targetLanguage` and therefore
+ * warrants showing a "Translate" button.
+ */
+export function needsTranslation(
+  text: string | null | undefined,
+  targetLanguage: SupportedLanguage = 'en'
+): boolean {
+  if (!text) return false;
+  const cleaned = text
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/[@#][\w.-]+/g, '')
+    .replace(/[\d\s.,!?;:'"()[\]{}\-_/\\+*&^%$£€¥~`|<>]/g, ' ')
+    .trim();
+
+  if (cleaned.length < 4) return false;
+
+  // 1. Non-Latin script detection
+  const hasArabic = /[\u0600-\u06FF]/.test(cleaned);
+  const hasJapaneseKana = /[\u3040-\u30FF]/.test(cleaned);
+  const hasCJK = /[\u4E00-\u9FFF]/.test(cleaned);
+  const hasKorean = /[\uAC00-\uD7AF]/.test(cleaned);
+  const hasCyrillic = /[\u0400-\u04FF]/.test(cleaned);
+  const hasDevanagari = /[\u0900-\u097F]/.test(cleaned);
+  const hasThai = /[\u0E00-\u0E7F]/.test(cleaned);
+
+  if (hasArabic) return targetLanguage !== 'ar';
+  if (hasJapaneseKana) return targetLanguage !== 'ja';
+  if (hasCJK) return targetLanguage !== 'zh' && targetLanguage !== 'ja';
+  if (hasKorean) return targetLanguage !== 'ko';
+  if (hasCyrillic) return targetLanguage !== 'ru' && targetLanguage !== 'uk';
+  if (hasDevanagari) return targetLanguage !== 'hi';
+  if (hasThai) return targetLanguage !== 'th';
+
+  // 2. Target is non-Latin script, but text is Latin script -> needs translation
+  const nonLatinTargets: SupportedLanguage[] = ['ar', 'ja', 'zh', 'ko', 'ru', 'uk', 'hi', 'th'];
+  if (nonLatinTargets.includes(targetLanguage)) {
+    return /[a-zA-Z]{3,}/.test(cleaned);
+  }
+
+  // 3. Target is English: show only if non-ASCII diacritics or common non-English words appear
+  if (targetLanguage === 'en') {
+    const hasDiacritics = /[àáâãäåçèéêëìíîïñòóôõöùúûüýÿğışłńśźżăâđêôơư]/i.test(cleaned);
+    if (hasDiacritics) return true;
+
+    const nonEnglishWords =
+      /\b(el|los|las|que|por|para|con|una|como|pero|muy|esta|hola|gracias|buenos|buenas|le|les|des|une|pour|avec|dans|sur|est|pas|nous|vous|bonjour|merci|der|die|das|und|ist|nicht|ich|sie|ein|eine|mit|auf|danke|che|non|sono|questo|ciao|não|você|uma|muito|obrigado|selamat|terima\s+kasih|habari|asante|merhaba|teşekkür)\b/i;
+    return nonEnglishWords.test(cleaned);
+  }
+
+  // 4. Target is another Latin-script language: show if text looks clearly English
+  const englishWords =
+    /\b(the|and|that|this|with|from|they|have|for|not|you|are|was|were|what|when|your|about|just|like|hello|good\s+morning)\b/i;
+  return englishWords.test(cleaned);
+}

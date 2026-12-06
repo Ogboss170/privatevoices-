@@ -40,7 +40,7 @@ import { useRouter } from 'expo-router'
 import { supabase } from '../lib/supabase'
 import { colors } from '../constants/colors'
 import type { Post } from '@private-voices/shared'
-import { getOptimizedImageUrl } from '@private-voices/shared'
+import { getOptimizedImageUrl, needsTranslation } from '@private-voices/shared'
 import { FormattedText } from './FormattedText'
 import { MentionSuggestions } from './MentionSuggestions'
 import { MobileInteractivePoll } from './MobileInteractivePoll'
@@ -926,7 +926,7 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
           }}
         />
       </TouchableOpacity>
-      {!!post.content && (
+      {!!post.content && (showTranslated || needsTranslation(post.content, language)) && (
         <TouchableOpacity
           onPress={handleTranslatePost}
           disabled={translating}
