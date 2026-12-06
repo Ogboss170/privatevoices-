@@ -19,7 +19,6 @@ Sentry.init({
   replaysOnErrorSampleRate: 1.0,
   integrations: [
     Sentry.mobileReplayIntegration(),
-    Sentry.feedbackIntegration(),
   ],
 })
 
