@@ -2,7 +2,19 @@ packages:
   - "apps/*"
   - "packages/*"
 
+overrides:
+  metro: "0.81.5"
+  metro-config: "0.81.5"
+  metro-core: "0.81.5"
+  metro-resolver: "0.81.5"
+  metro-runtime: "0.81.5"
+  metro-source-map: "0.81.5"
+  metro-transform-worker: "0.81.5"
+
 allowBuilds:
+  '@nestjs/core': false
   '@parcel/watcher': true
+  '@sentry/cli': true
+  msgpackr-extract: false
   sharp: true
   unrs-resolver: true

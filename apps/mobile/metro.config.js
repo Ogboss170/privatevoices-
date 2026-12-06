@@ -16,9 +16,22 @@ config.resolver.nodeModulesPaths = [
   path.resolve(monorepoRoot, 'node_modules'),
 ];
 
-// 3. Block @types from being resolved as JS runtime modules (fixes pnpm @types/react interception)
+// 3. Block @types from being resolved as JS runtime modules (cross-platform path separators)
+const existingBlockList = config.resolver.blockList
+  ? Array.isArray(config.resolver.blockList)
+    ? config.resolver.blockList
+    : [config.resolver.blockList]
+  : [];
 config.resolver.blockList = [
-  /@types\/.*/,
+  ...existingBlockList,
+  /[\/\\]@types[\/\\].*/,
 ];
+
+// 4. Pin react and react-native to the mobile workspace's copies
+config.resolver.extraNodeModules = {
+  ...config.resolver.extraNodeModules,
+  react: path.resolve(projectRoot, 'node_modules/react'),
+  'react-native': path.resolve(projectRoot, 'node_modules/react-native'),
+};
 
 module.exports = config;
