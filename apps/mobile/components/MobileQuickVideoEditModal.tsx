@@ -11,7 +11,7 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av'
-import { Volume2, VolumeX, Crop, Play, Minus, Plus } from 'lucide-react-native'
+import { Volume2, VolumeX, Crop, Play, Minus, Plus, Captions, Type, Settings, Bookmark, Sparkles, Check } from 'lucide-react-native'
 import type { VideoCropAspect, VideoEditMeta } from '@private-voices/shared'
 
 interface MobileQuickVideoEditModalProps {
@@ -60,6 +60,14 @@ export function MobileQuickVideoEditModal({
   const [customH, setCustomH] = useState(String(initialMeta?.customAspect?.height ?? 5))
   const [voiceMask, setVoiceMask] = useState<'original' | 'deep' | 'soft'>(initialMeta?.voiceMask ?? 'original')
   const [paused, setPaused] = useState(false)
+  const [captionsEnabled, setCaptionsEnabled] = useState(initialMeta?.captionsEnabled ?? false)
+  const [captionText, setCaptionText] = useState(initialMeta?.captionText ?? '')
+  const [overlayText, setOverlayText] = useState(initialMeta?.overlayText ?? '')
+  const [coverSource, setCoverSource] = useState<'frame' | 'fytro'>(initialMeta?.coverSource ?? 'frame')
+  const [loop, setLoop] = useState(initialMeta?.loop ?? true)
+  const [hdQuality, setHdQuality] = useState(initialMeta?.hdQuality ?? true)
+  const [activePanel, setActivePanel] = useState<'none' | 'captions' | 'text' | 'settings'>('none')
+  const [savedFlash, setSavedFlash] = useState(false)
 
   const onPlaybackStatusUpdate = (status: AVPlaybackStatus) => {
     if (!status.isLoaded) return
@@ -94,6 +102,21 @@ export function MobileQuickVideoEditModal({
       ? parsedW / parsedH
       : 3 / 4
 
+  const buildMeta = (): VideoEditMeta => ({
+    trimStart,
+    trimEnd: trimEnd || Math.floor(duration),
+    muted,
+    aspect,
+    customAspect: aspect === 'custom' ? { width: parsedW, height: parsedH } : null,
+    voiceMask,
+    captionsEnabled,
+    captionText: captionText.trim() || null,
+    overlayText: overlayText.trim() || null,
+    coverSource,
+    loop,
+    hdQuality,
+  })
+
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onCancel}>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -103,21 +126,21 @@ export function MobileQuickVideoEditModal({
             <Text style={styles.cancelText}>Cancel</Text>
           </TouchableOpacity>
           <Text style={styles.title}>Edit Video</Text>
-          <TouchableOpacity
-            style={styles.doneBtn}
-            onPress={() =>
-              onSave({
-                trimStart,
-                trimEnd: trimEnd || Math.floor(duration),
-                muted,
-                aspect,
-                customAspect: aspect === 'custom' ? { width: parsedW, height: parsedH } : null,
-                voiceMask,
-              })
-            }
-          >
-            <Text style={styles.doneText}>Done</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TouchableOpacity
+              style={[styles.pill, { paddingVertical: 6 }]}
+              onPress={() => {
+                setSavedFlash(true)
+                setTimeout(() => setSavedFlash(false), 1500)
+              }}
+            >
+              {savedFlash ? <Check size={13} color="#34d399" /> : <Bookmark size={13} color="#fff" />}
+              <Text style={styles.pillText}>{savedFlash ? 'Saved' : 'Save'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.doneBtn} onPress={() => onSave(buildMeta())}>
+              <Text style={styles.doneText}>Done</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Video Preview */}
@@ -128,11 +151,21 @@ export function MobileQuickVideoEditModal({
             style={[styles.video, { aspectRatio: previewAspectRatio, maxHeight: '100%' }]}
             resizeMode={ResizeMode.COVER}
             shouldPlay={!paused}
-            isLooping
+            isLooping={loop}
             isMuted={muted}
             rate={voiceMask === 'deep' ? 0.88 : voiceMask === 'soft' ? 1.12 : 1}
             onPlaybackStatusUpdate={onPlaybackStatusUpdate}
           />
+          {!!overlayText.trim() && (
+            <View pointerEvents="none" style={{ position: 'absolute', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.68)' }}>
+              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{overlayText}</Text>
+            </View>
+          )}
+          {captionsEnabled && (
+            <View pointerEvents="none" style={{ position: 'absolute', bottom: 16, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.75)' }}>
+              <Text style={{ color: '#fff', fontSize: 12 }}>{captionText.trim() || 'Auto-captions enabled'}</Text>
+            </View>
+          )}
           {paused && (
             <View style={styles.playOverlay}>
               <View style={styles.playCircle}>
@@ -197,7 +230,76 @@ export function MobileQuickVideoEditModal({
                 🎭 Voice: {VOICES.find((v) => v.id === voiceMask)?.label}
               </Text>
             </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.pill, coverSource === 'fytro' && styles.pillActive]}
+              onPress={() => setCoverSource((c) => (c === 'fytro' ? 'frame' : 'fytro'))}
+            >
+              <Sparkles size={13} color="#c4b5fd" />
+              <Text style={styles.pillText}>{coverSource === 'fytro' ? 'Cover (Fytro) ✓' : 'Cover (Fytro)'}</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.pill, captionsEnabled && styles.pillActive]}
+              onPress={() => {
+                setCaptionsEnabled((c) => !c)
+                setActivePanel((p) => (p === 'captions' ? 'none' : 'captions'))
+              }}
+            >
+              <Captions size={13} color="#fff" />
+              <Text style={styles.pillText}>Captions</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.pill, (!!overlayText.trim() || activePanel === 'text') && styles.pillActive]}
+              onPress={() => setActivePanel((p) => (p === 'text' ? 'none' : 'text'))}
+            >
+              <Type size={13} color="#fff" />
+              <Text style={styles.pillText}>Text</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.pill, activePanel === 'settings' && styles.pillActive]}
+              onPress={() => setActivePanel((p) => (p === 'settings' ? 'none' : 'settings'))}
+            >
+              <Settings size={13} color="#fff" />
+              <Text style={styles.pillText}>Settings</Text>
+            </TouchableOpacity>
           </View>
+
+          {activePanel === 'captions' && (
+            <TextInput
+              value={captionText}
+              onChangeText={(t) => {
+                setCaptionText(t)
+                if (!captionsEnabled) setCaptionsEnabled(true)
+              }}
+              placeholder="Enter or edit captions..."
+              placeholderTextColor="#71717a"
+              style={{ backgroundColor: 'rgba(255,255,255,0.08)', color: '#fff', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13 }}
+            />
+          )}
+
+          {activePanel === 'text' && (
+            <TextInput
+              value={overlayText}
+              onChangeText={setOverlayText}
+              placeholder="Add on-video text overlay..."
+              placeholderTextColor="#71717a"
+              style={{ backgroundColor: 'rgba(255,255,255,0.08)', color: '#fff', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13 }}
+            />
+          )}
+
+          {activePanel === 'settings' && (
+            <View style={styles.pillsRow}>
+              <TouchableOpacity style={[styles.pill, loop && styles.pillActive]} onPress={() => setLoop((l) => !l)}>
+                <Text style={styles.pillText}>{loop ? 'Loop: On' : 'Loop: Off'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.pill, hdQuality && styles.pillActive]} onPress={() => setHdQuality((h) => !h)}>
+                <Text style={styles.pillText}>{hdQuality ? 'HD: On' : 'HD: Off'}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
           {duration > 0 && (
             <View style={styles.trimBox}>

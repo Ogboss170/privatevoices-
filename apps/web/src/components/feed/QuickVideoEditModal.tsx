@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import { Volume2, VolumeX, Crop, Image as ImageIcon, Play, Pause, Check } from 'lucide-react'
+import { Volume2, VolumeX, Crop, Image as ImageIcon, Play, Pause, Check, Captions, Type, Settings, Bookmark, Sparkles } from 'lucide-react'
 import type { VideoCropAspect, VideoEditMeta } from '@private-voices/shared'
 
 interface QuickVideoEditModalProps {
@@ -50,6 +50,15 @@ export default function QuickVideoEditModal({
   const [posterUrl, setPosterUrl] = useState<string | null>(initialMeta?.posterUrl ?? null)
   const [coverFlash, setCoverFlash] = useState(false)
   const [paused, setPaused] = useState(false)
+  const [captionsEnabled, setCaptionsEnabled] = useState(initialMeta?.captionsEnabled ?? false)
+  const [captionText, setCaptionText] = useState(initialMeta?.captionText ?? '')
+  const [overlayText, setOverlayText] = useState(initialMeta?.overlayText ?? '')
+  const [coverSource, setCoverSource] = useState<'frame' | 'fytro'>(initialMeta?.coverSource ?? 'frame')
+  const [loop, setLoop] = useState(initialMeta?.loop ?? true)
+  const [allowDownload, setAllowDownload] = useState(initialMeta?.allowDownload ?? true)
+  const [hdQuality, setHdQuality] = useState(initialMeta?.hdQuality ?? true)
+  const [activePanel, setActivePanel] = useState<'none' | 'captions' | 'text' | 'settings'>('none')
+  const [savedFlash, setSavedFlash] = useState(false)
 
   useEffect(() => {
     const v = videoRef.current
@@ -119,6 +128,33 @@ export default function QuickVideoEditModal({
       ? { aspectRatio: `${Math.max(1, customW)} / ${Math.max(1, customH)}` }
       : { aspectRatio: '3 / 4' }
 
+  const buildMeta = (): VideoEditMeta => ({
+    trimStart: Number(trimStart.toFixed(1)),
+    trimEnd: Number((trimEnd || duration).toFixed(1)),
+    muted,
+    aspect,
+    customAspect: aspect === 'custom' ? { width: Math.max(1, customW), height: Math.max(1, customH) } : null,
+    voiceMask,
+    posterUrl,
+    captionsEnabled,
+    captionText: captionText.trim() || null,
+    overlayText: overlayText.trim() || null,
+    coverSource,
+    loop,
+    allowDownload,
+    hdQuality,
+  })
+
+  const handleSaveDraft = () => {
+    try {
+      localStorage.setItem('pv_video_edit_draft', JSON.stringify(buildMeta()))
+    } catch {
+      // ignore storage errors
+    }
+    setSavedFlash(true)
+    setTimeout(() => setSavedFlash(false), 1500)
+  }
+
   return (
     <div className="fixed inset-0 z-50 bg-black text-white flex flex-col justify-between">
       {/* Top Bar */}
@@ -127,26 +163,23 @@ export default function QuickVideoEditModal({
           Cancel
         </button>
         <span className="text-sm font-bold tracking-tight">Edit Video</span>
-        <button
-          type="button"
-          onClick={() =>
-            onSave(
-              {
-                trimStart: Number(trimStart.toFixed(1)),
-                trimEnd: Number((trimEnd || duration).toFixed(1)),
-                muted,
-                aspect,
-                customAspect: aspect === 'custom' ? { width: Math.max(1, customW), height: Math.max(1, customH) } : null,
-                voiceMask,
-                posterUrl,
-              },
-              posterUrl
-            )
-          }
-          className="px-4 py-1.5 rounded-full bg-violet-600 hover:bg-violet-500 text-xs font-bold"
-        >
-          Done
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleSaveDraft}
+            className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold flex items-center gap-1"
+          >
+            {savedFlash ? <Check size={13} className="text-emerald-400" /> : <Bookmark size={13} />}
+            <span>{savedFlash ? 'Saved' : 'Save'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onSave(buildMeta(), posterUrl)}
+            className="px-4 py-1.5 rounded-full bg-violet-600 hover:bg-violet-500 text-xs font-bold"
+          >
+            Done
+          </button>
+        </div>
       </div>
 
       {/* Preview */}
@@ -156,12 +189,26 @@ export default function QuickVideoEditModal({
           src={videoUrl}
           autoPlay
           playsInline
-          loop
+          loop={loop}
           onLoadedMetadata={handleLoadedMetadata}
           onTimeUpdate={handleTimeUpdate}
           style={aspectRatioStyle}
           className="w-full max-w-md max-h-[52vh] rounded-2xl bg-zinc-950 object-cover"
         />
+        {overlayText.trim() && (
+          <div className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 text-center">
+            <span className="inline-block px-3 py-1.5 rounded-xl bg-black/65 text-white font-bold text-sm shadow-lg">
+              {overlayText}
+            </span>
+          </div>
+        )}
+        {captionsEnabled && (
+          <div className="pointer-events-none absolute inset-x-8 bottom-6 text-center">
+            <span className="inline-block px-3 py-1 rounded-lg bg-black/75 text-white text-xs font-medium">
+              {captionText.trim() || 'Auto-captions enabled'}
+            </span>
+          </div>
+        )}
         {paused && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <div className="w-14 h-14 rounded-full bg-black/60 flex items-center justify-center">
@@ -227,11 +274,52 @@ export default function QuickVideoEditModal({
 
           <button
             type="button"
-            onClick={captureCover}
+            onClick={() => {
+              setCoverSource('fytro')
+              captureCover()
+            }}
             className="px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 bg-white/10 border border-white/15"
           >
-            {coverFlash ? <Check size={14} className="text-emerald-400" /> : <ImageIcon size={14} />}
-            {coverFlash ? 'Cover Set' : 'Cover'}
+            {coverFlash ? <Check size={14} className="text-emerald-400" /> : <Sparkles size={14} className="text-violet-300" />}
+            {coverFlash ? 'Cover Set' : 'Cover (Fytro)'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setCaptionsEnabled((c) => !c)
+              setActivePanel((p) => (p === 'captions' ? 'none' : 'captions'))
+            }}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border ${
+              captionsEnabled ? 'bg-violet-600/25 border-violet-400/50 text-violet-200' : 'bg-white/10 border-white/15'
+            }`}
+          >
+            <Captions size={14} />
+            Captions
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActivePanel((p) => (p === 'text' ? 'none' : 'text'))}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border ${
+              overlayText.trim() || activePanel === 'text'
+                ? 'bg-violet-600/25 border-violet-400/50 text-violet-200'
+                : 'bg-white/10 border-white/15'
+            }`}
+          >
+            <Type size={14} />
+            Text
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActivePanel((p) => (p === 'settings' ? 'none' : 'settings'))}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border ${
+              activePanel === 'settings' ? 'bg-violet-600/25 border-violet-400/50 text-violet-200' : 'bg-white/10 border-white/15'
+            }`}
+          >
+            <Settings size={14} />
+            Settings
           </button>
 
           <button
@@ -251,6 +339,48 @@ export default function QuickVideoEditModal({
             <span>🎭 Voice: {VOICES.find((v) => v.id === voiceMask)?.label}</span>
           </button>
         </div>
+
+        {activePanel === 'captions' && (
+          <div className="flex items-center gap-2 pt-1">
+            <input
+              value={captionText}
+              onChange={(e) => {
+                setCaptionText(e.target.value)
+                if (!captionsEnabled) setCaptionsEnabled(true)
+              }}
+              placeholder="Enter or edit video captions..."
+              className="flex-1 bg-white/10 border border-white/15 rounded-xl px-3 py-1.5 text-xs placeholder-white/40"
+            />
+          </div>
+        )}
+
+        {activePanel === 'text' && (
+          <div className="flex items-center gap-2 pt-1">
+            <input
+              value={overlayText}
+              onChange={(e) => setOverlayText(e.target.value)}
+              placeholder="Add on-video text overlay..."
+              className="flex-1 bg-white/10 border border-white/15 rounded-xl px-3 py-1.5 text-xs placeholder-white/40"
+            />
+          </div>
+        )}
+
+        {activePanel === 'settings' && (
+          <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-white/80">
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />
+              Loop playback
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={allowDownload} onChange={(e) => setAllowDownload(e.target.checked)} />
+              Allow save/download
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={hdQuality} onChange={(e) => setHdQuality(e.target.checked)} />
+              HD quality
+            </label>
+          </div>
+        )}
 
         {/* Trim Start / End */}
         {duration > 0 && (

@@ -119,6 +119,13 @@ export interface VideoEditMeta {
   customAspect?: { width: number; height: number } | null;
   voiceMask?: 'original' | 'deep' | 'soft';
   posterUrl?: string | null;
+  captionsEnabled?: boolean;
+  captionText?: string | null;
+  overlayText?: string | null;
+  coverSource?: 'frame' | 'fytro';
+  loop?: boolean;
+  allowDownload?: boolean;
+  hdQuality?: boolean;
 }
 
 export interface Post {
