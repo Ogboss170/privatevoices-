@@ -58,6 +58,7 @@ import { supabase } from '../lib/supabase'
 import { colors } from '../constants/colors'
 import { useTheme } from '../context/ThemeContext'
 import { useMobileWebRTC } from './useMobileWebRTC'
+import { MobileWebRTCBridge } from './MobileWebRTCBridge'
 import type { DMCallType, DMCallStatus } from '@private-voices/shared'
 
 interface ChatPartner {
@@ -200,7 +201,7 @@ export function ChatModal({
   const flatListRef = useRef<FlatList>(null)
   const channelRef = useRef<any>(null)
 
-  const { localStreamUrl, remoteStreamUrl, RTCViewComponent, switchCamera } = useMobileWebRTC({
+  const { localStreamUrl, remoteStreamUrl, webrtcAvailable, RTCViewComponent, switchCamera } = useMobileWebRTC({
     isOpen: isCallOpen,
     callType,
     callStatus,
@@ -1908,7 +1909,19 @@ export function ChatModal({
               <View style={styles.callCenterCanvas}>
                 {callType === 'video' ? (
                   <View style={styles.callVideoView}>
-                    {remoteStreamUrl && RTCViewComponent ? (
+                    {!webrtcAvailable && callStatus === 'connected' ? (
+                      <MobileWebRTCBridge
+                        callType={callType}
+                        isIncoming={isIncomingCall}
+                        callId={activeCallId}
+                        conversationId={conversationId}
+                        channel={channelRef.current}
+                        currentUserId={currentUserId}
+                        partnerId={partner?.id || ''}
+                        muted={callMuted}
+                        cameraOff={callCameraOff}
+                      />
+                    ) : remoteStreamUrl && RTCViewComponent ? (
                       <RTCViewComponent
                         streamURL={remoteStreamUrl}
                         style={StyleSheet.absoluteFill}
@@ -1966,6 +1979,20 @@ export function ChatModal({
                     <Text style={styles.callSubStatus}>
                       {callStatus === 'connected' ? 'Voice Call Connected' : 'Calling private line...'}
                     </Text>
+
+                    {callStatus === 'connected' && !webrtcAvailable && (
+                      <MobileWebRTCBridge
+                        callType="audio"
+                        isIncoming={isIncomingCall}
+                        callId={activeCallId}
+                        conversationId={conversationId}
+                        channel={channelRef.current}
+                        currentUserId={currentUserId}
+                        partnerId={partner?.id || ''}
+                        muted={callMuted}
+                        cameraOff={callCameraOff}
+                      />
+                    )}
 
                     {callStatus === 'connected' && (
                       <View style={styles.callWaveformRow}>
