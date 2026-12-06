@@ -490,62 +490,14 @@ function ReelSlide({
         )}
       </div>
 
-      {/* Right Vertical Engagement Column */}
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className={`absolute right-3 bottom-28 z-20 flex flex-col items-center gap-4 text-xs text-white/90 transition-opacity duration-200 ${
-          showOverlay ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-        }`}
-      >
-        <button onClick={openComments} className="flex flex-col items-center gap-1 hover:text-white">
-          <MessageCircle size={22} />
-          <span>{commentCount}</span>
-        </button>
-
-        <button
-          onClick={toggleRepost}
-          className={`flex flex-col items-center gap-1 ${reposted ? 'text-emerald-400 font-semibold' : 'hover:text-white'}`}
-        >
-          <Repeat size={22} />
-          <span>{repostCount}</span>
-        </button>
-
-        <button
-          onClick={toggleResonate}
-          className={`flex flex-col items-center gap-1 ${liked ? 'text-amber-300 font-semibold' : 'hover:text-white'}`}
-        >
-          <Sparkles size={22} fill={liked ? 'currentColor' : 'none'} />
-          <span>{likeCount > 0 ? likeCount : 'Resonate'}</span>
-        </button>
-
-        {isOwner && (
-          <div className="flex flex-col items-center gap-1 text-violet-300 font-semibold" title="Author views">
-            <BarChart2 size={21} />
-            <span>{post.viewCount || 0}</span>
-          </div>
-        )}
-
-        <button
-          onClick={toggleSave}
-          className={`flex flex-col items-center gap-1 ${saved ? 'text-violet-400' : 'hover:text-white'}`}
-          aria-label="Save"
-        >
-          <Bookmark size={21} fill={saved ? 'currentColor' : 'none'} />
-        </button>
-
-        <button onClick={handleShare} className="flex flex-col items-center gap-1 hover:text-white" aria-label="Share">
-          <Share2 size={21} />
-        </button>
-      </div>
-
-      {/* Bottom Creator, Caption & Playback Controls */}
+      {/* Bottom Creator, Caption, Engagements & Playback Controls (overlapping video) */}
       <div
         onClick={(e) => e.stopPropagation()}
         className={`absolute bottom-0 inset-x-0 z-20 max-w-lg w-full mx-auto px-4 pb-4 pt-12 bg-gradient-to-t from-black via-black/80 to-transparent space-y-3 transition-opacity duration-200 ${
           showOverlay ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
-        <div className="pr-14 space-y-2">
+        <div className="space-y-2">
           {/* Creator info */}
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -625,6 +577,49 @@ function ReelSlide({
               )}
             </div>
           )}
+        </div>
+
+        {/* Engagement Actions Row (at bottom, overlapping video) */}
+        <div className="flex items-center justify-between pt-0.5 text-xs text-white/90">
+          <button onClick={openComments} className="flex items-center gap-1.5 hover:text-white">
+            <MessageCircle size={20} />
+            <span>{commentCount}</span>
+          </button>
+
+          <button
+            onClick={toggleRepost}
+            className={`flex items-center gap-1.5 ${reposted ? 'text-emerald-400 font-semibold' : 'hover:text-white'}`}
+          >
+            <Repeat size={20} />
+            <span>{repostCount}</span>
+          </button>
+
+          <button
+            onClick={toggleResonate}
+            className={`flex items-center gap-1.5 ${liked ? 'text-amber-300 font-semibold' : 'hover:text-white'}`}
+          >
+            <Sparkles size={20} fill={liked ? 'currentColor' : 'none'} />
+            <span>{likeCount > 0 ? likeCount : 'Resonate'}</span>
+          </button>
+
+          {isOwner && (
+            <div className="flex items-center gap-1.5 text-violet-300 font-semibold" title="Author views">
+              <BarChart2 size={19} />
+              <span>{post.viewCount || 0}</span>
+            </div>
+          )}
+
+          <button
+            onClick={toggleSave}
+            className={`flex items-center gap-1.5 ${saved ? 'text-violet-400' : 'hover:text-white'}`}
+            aria-label="Save"
+          >
+            <Bookmark size={19} fill={saved ? 'currentColor' : 'none'} />
+          </button>
+
+          <button onClick={handleShare} className="flex items-center gap-1.5 hover:text-white" aria-label="Share">
+            <Share2 size={19} />
+          </button>
         </div>
 
         {/* Scrub bar + playback controls */}

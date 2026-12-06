@@ -370,50 +370,12 @@ function ReelSlide({
         </TouchableOpacity>
       </Animated.View>
 
-      {/* Right Vertical Engagement Column */}
-      <Animated.View
-        pointerEvents={showOverlay ? 'auto' : 'none'}
-        style={[styles.rightColumn, { bottom: Math.max(insets.bottom, 12) + 86, opacity: overlayOpacity }]}
-      >
-        <TouchableOpacity style={styles.rightColItem} onPress={openComments}>
-          <MessageCircle size={23} color="#fff" />
-          <Text style={styles.actionText}>{commentCount}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.rightColItem} onPress={toggleRepost}>
-          <Repeat size={23} color={reposted ? '#34d399' : '#fff'} />
-          <Text style={[styles.actionText, reposted && { color: '#34d399' }]}>{repostCount}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.rightColItem} onPress={toggleResonate}>
-          <Sparkles size={23} color={liked ? '#fcd34d' : '#fff'} fill={liked ? '#fcd34d' : 'none'} />
-          <Text style={[styles.actionText, liked && { color: '#fcd34d' }]}>
-            {likeCount > 0 ? likeCount : 'Resonate'}
-          </Text>
-        </TouchableOpacity>
-
-        {isOwner && (
-          <View style={styles.rightColItem}>
-            <BarChart2 size={21} color="#c4b5fd" />
-            <Text style={[styles.actionText, { color: '#c4b5fd' }]}>{post.viewCount || 0}</Text>
-          </View>
-        )}
-
-        <TouchableOpacity style={styles.rightColItem} onPress={toggleSave}>
-          <Bookmark size={22} color={saved ? '#a78bfa' : '#fff'} fill={saved ? '#a78bfa' : 'none'} />
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.rightColItem} onPress={handleShare}>
-          <Share2 size={22} color="#fff" />
-        </TouchableOpacity>
-      </Animated.View>
-
-      {/* Bottom Overlay */}
+      {/* Bottom Overlay (Creator, Caption, Engagements & Playback overlapping video) */}
       <Animated.View
         pointerEvents={showOverlay ? 'auto' : 'none'}
         style={[styles.bottomOverlay, { paddingBottom: Math.max(insets.bottom, 12), opacity: overlayOpacity }]}
       >
-        <View style={{ paddingRight: 56, gap: 8 }}>
+        <View style={{ gap: 8 }}>
           {/* Creator + Follow */}
           <View style={styles.creatorRow}>
             <View style={styles.creatorLeft}>
@@ -494,6 +456,41 @@ function ReelSlide({
               )}
             </View>
           )}
+        </View>
+
+        {/* Engagement Actions Row (at bottom, overlapping video) */}
+        <View style={styles.actionsRow}>
+          <TouchableOpacity style={styles.actionItem} onPress={openComments}>
+            <MessageCircle size={20} color="#fff" />
+            <Text style={styles.actionText}>{commentCount}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.actionItem} onPress={toggleRepost}>
+            <Repeat size={20} color={reposted ? '#34d399' : '#fff'} />
+            <Text style={[styles.actionText, reposted && { color: '#34d399' }]}>{repostCount}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={[styles.actionItem, liked && styles.resonateActive]} onPress={toggleResonate}>
+            <Sparkles size={20} color={liked ? '#fcd34d' : '#fff'} fill={liked ? '#fcd34d' : 'none'} />
+            <Text style={[styles.actionText, liked && { color: '#fcd34d' }]}>
+              {likeCount > 0 ? likeCount : 'Resonate'}
+            </Text>
+          </TouchableOpacity>
+
+          {isOwner && (
+            <View style={styles.actionItem}>
+              <BarChart2 size={19} color="#c4b5fd" />
+              <Text style={[styles.actionText, { color: '#c4b5fd' }]}>{post.viewCount || 0}</Text>
+            </View>
+          )}
+
+          <TouchableOpacity style={styles.actionItem} onPress={toggleSave}>
+            <Bookmark size={19} color={saved ? '#a78bfa' : '#fff'} fill={saved ? '#a78bfa' : 'none'} />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.actionItem} onPress={handleShare}>
+            <Share2 size={19} color="#fff" />
+          </TouchableOpacity>
         </View>
 
         {/* Progress Bar */}
@@ -631,8 +628,6 @@ const styles = StyleSheet.create({
   followText: { color: '#000', fontSize: 12, fontWeight: '700' },
   caption: { color: 'rgba(255,255,255,0.92)', fontSize: 14, lineHeight: 19 },
   actionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 2 },
-  rightColumn: { position: 'absolute', right: 12, zIndex: 25, alignItems: 'center', gap: 16 },
-  rightColItem: { alignItems: 'center', gap: 3 },
   actionItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   actionText: { color: '#fff', fontSize: 12, fontWeight: '600' },
   resonateActive: { backgroundColor: 'rgba(245,158,11,0.18)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14 },
