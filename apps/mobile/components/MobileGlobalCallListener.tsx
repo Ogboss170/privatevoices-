@@ -125,6 +125,12 @@ export function MobileGlobalCallListener() {
           conversationId={conversationId}
           partner={caller}
           currentUserId={currentUserId}
+          initialCall={{
+            callId: callId || `call-${Date.now()}`,
+            type: callType,
+            status: 'connected',
+            isIncoming: true,
+          }}
           onClose={() => setChatOpen(false)}
         />
       )}

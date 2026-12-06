@@ -57,6 +57,7 @@ import { Audio } from 'expo-av'
 import { supabase } from '../lib/supabase'
 import { colors } from '../constants/colors'
 import { useTheme } from '../context/ThemeContext'
+import { useMobileWebRTC } from './useMobileWebRTC'
 import type { DMCallType, DMCallStatus } from '@private-voices/shared'
 
 interface ChatPartner {
@@ -73,6 +74,12 @@ interface ChatModalProps {
   conversationId: string
   partner: ChatPartner | null
   currentUserId: string
+  initialCall?: {
+    callId: string
+    type: DMCallType
+    status: DMCallStatus
+    isIncoming: boolean
+  } | null
   onClose: () => void
 }
 
@@ -88,6 +95,7 @@ export function ChatModal({
   conversationId,
   partner,
   currentUserId,
+  initialCall,
   onClose,
 }: ChatModalProps) {
   const { colors: themeColors, isDark, language } = useTheme()
@@ -163,6 +171,17 @@ export function ChatModal({
   const [callDuration, setCallDuration] = useState(0)
   const callTimerRef = useRef<NodeJS.Timeout | null>(null)
 
+  useEffect(() => {
+    if (visible && initialCall) {
+      setActiveCallId(initialCall.callId)
+      setCallType(initialCall.type)
+      setCallStatus(initialCall.status)
+      setIsIncomingCall(initialCall.isIncoming)
+      setIsCallOpen(true)
+      mobileCallStartTimeRef.current = Date.now()
+    }
+  }, [visible, initialCall])
+
   // Presence & Typing State
   const [isPartnerTyping, setIsPartnerTyping] = useState(false)
   const [isPartnerOnline, setIsPartnerOnline] = useState(false)
@@ -180,6 +199,20 @@ export function ChatModal({
 
   const flatListRef = useRef<FlatList>(null)
   const channelRef = useRef<any>(null)
+
+  const { localStreamUrl, remoteStreamUrl, RTCViewComponent, switchCamera } = useMobileWebRTC({
+    isOpen: isCallOpen,
+    callType,
+    callStatus,
+    isIncoming: isIncomingCall,
+    callId: activeCallId,
+    conversationId,
+    channel: channelRef.current,
+    currentUserId,
+    partnerId: partner?.id || '',
+    muted: callMuted,
+    cameraOff: callCameraOff,
+  })
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
   const partnerId = partner?.id || ''
@@ -1875,19 +1908,27 @@ export function ChatModal({
               <View style={styles.callCenterCanvas}>
                 {callType === 'video' ? (
                   <View style={styles.callVideoView}>
-                    <View style={styles.callVideoRemotePlaceholder}>
-                      <View style={styles.callBigAvatar}>
-                        {partnerAvatar ? (
-                          <Image source={{ uri: partnerAvatar }} style={styles.callBigAvatarImg} />
-                        ) : (
-                          <Text style={styles.callBigAvatarLetter}>{partnerName.charAt(0).toUpperCase()}</Text>
-                        )}
+                    {remoteStreamUrl && RTCViewComponent ? (
+                      <RTCViewComponent
+                        streamURL={remoteStreamUrl}
+                        style={StyleSheet.absoluteFill}
+                        objectFit="cover"
+                      />
+                    ) : (
+                      <View style={styles.callVideoRemotePlaceholder}>
+                        <View style={styles.callBigAvatar}>
+                          {partnerAvatar ? (
+                            <Image source={{ uri: partnerAvatar }} style={styles.callBigAvatarImg} />
+                          ) : (
+                            <Text style={styles.callBigAvatarLetter}>{partnerName.charAt(0).toUpperCase()}</Text>
+                          )}
+                        </View>
+                        <Text style={styles.callRemoteLabel}>{partnerName}</Text>
+                        <Text style={styles.callRemoteSub}>
+                          {callStatus === 'connected' ? 'Video Connected' : 'Calling video...'}
+                        </Text>
                       </View>
-                      <Text style={styles.callRemoteLabel}>{partnerName}</Text>
-                      <Text style={styles.callRemoteSub}>
-                        {callStatus === 'connected' ? 'Video Connected' : 'Calling video...'}
-                      </Text>
-                    </View>
+                    )}
 
                     {/* Floating Self-View (Picture-in-Picture) */}
                     <View style={styles.callSelfPipView}>
@@ -1897,6 +1938,13 @@ export function ChatModal({
                             <VideoOff size={18} color="#94a3b8" />
                             <Text style={styles.callSelfCamOffText}>Off</Text>
                           </View>
+                        ) : localStreamUrl && RTCViewComponent ? (
+                          <RTCViewComponent
+                            streamURL={localStreamUrl}
+                            style={StyleSheet.absoluteFill}
+                            objectFit="cover"
+                            mirror={true}
+                          />
                         ) : (
                           <View style={styles.callSelfCamActive}>
                             <Text style={styles.callSelfPipLabel}>You</Text>
@@ -1971,12 +2019,17 @@ export function ChatModal({
 
                     {/* Camera On/Off (Video) */}
                     {callType === 'video' && (
-                      <TouchableOpacity
-                        style={[styles.callControlCircle, callCameraOff && styles.callControlActive]}
-                        onPress={() => setCallCameraOff((prev) => !prev)}
-                      >
-                        {callCameraOff ? <VideoOff size={22} color="#ffffff" /> : <Video size={22} color="#ffffff" />}
-                      </TouchableOpacity>
+                      <>
+                        <TouchableOpacity
+                          style={[styles.callControlCircle, callCameraOff && styles.callControlActive]}
+                          onPress={() => setCallCameraOff((prev) => !prev)}
+                        >
+                          {callCameraOff ? <VideoOff size={22} color="#ffffff" /> : <Video size={22} color="#ffffff" />}
+                        </TouchableOpacity>
+                        <TouchableOpacity style={styles.callControlCircle} onPress={switchCamera}>
+                          <SwitchCamera size={22} color="#ffffff" />
+                        </TouchableOpacity>
+                      </>
                     )}
 
                     {/* Speaker */}

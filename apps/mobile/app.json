@@ -68,7 +68,8 @@
           "project": "private-voices-mobile",
           "organization": "fytro-kw"
         }
-      ]
+      ],
+      "@config-plugins/react-native-webrtc"
     ],
     "experiments": {
       "typedRoutes": true
