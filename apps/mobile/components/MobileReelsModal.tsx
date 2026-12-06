@@ -33,9 +33,12 @@ import {
   Maximize2,
   Send,
   X,
+  Languages,
 } from 'lucide-react-native'
 import type { Post } from '@private-voices/shared'
+import { needsTranslation } from '@private-voices/shared'
 import { supabase } from '../lib/supabase'
+import { useTheme } from '../context/ThemeContext'
 
 interface MobileReelsModalProps {
   visible: boolean
@@ -150,13 +153,18 @@ function ReelSlide({
   const insets = useSafeAreaInsets()
   const videoRef = useRef<Video>(null)
   const [paused, setPaused] = useState(false)
-  const [fillMode, setFillMode] = useState(false)
+  const [fillMode, setFillMode] = useState(true)
   const [positionMs, setPositionMs] = useState(0)
   const [durationMs, setDurationMs] = useState(0)
   const [expanded, setExpanded] = useState(false)
   const [barWidth, setBarWidth] = useState(1)
+  const { language } = useTheme()
+  const [translatedCaption, setTranslatedCaption] = useState<string | null>(null)
+  const [showTranslated, setShowTranslated] = useState(false)
+  const [translating, setTranslating] = useState(false)
 
   const [liked, setLiked] = useState(post.isLikedByMe)
+  const [likeCount, setLikeCount] = useState(post.likeCount || 0)
   const [reposted, setReposted] = useState(post.isRepostedByMe)
   const [repostCount, setRepostCount] = useState(post.repostCount)
   const [saved, setSaved] = useState(post.isSavedByMe)
@@ -170,6 +178,9 @@ function ReelSlide({
   const [submitting, setSubmitting] = useState(false)
 
   const isOwner = !!currentUserId && currentUserId === post.authorId
+  const displayName = post.isMasked
+    ? post.maskedPersona || 'Masked Voice'
+    : post.author?.displayName || post.author?.username || 'Member'
   const authorName = post.isMasked
     ? post.maskedPersona || 'Masked Voice'
     : `@${post.author?.username || 'user'}`
@@ -219,10 +230,12 @@ function ReelSlide({
   const toggleResonate = async () => {
     if (!currentUserId) return
     const next = !liked
+    const nextCount = Math.max(0, likeCount + (next ? 1 : -1))
     setLiked(next)
+    setLikeCount(nextCount)
     onPostUpdate?.(post.id, {
       isLikedByMe: next,
-      likeCount: Math.max(0, post.likeCount + (next ? 1 : -1)),
+      likeCount: nextCount,
     })
     if (next) await supabase.from('likes').insert({ post_id: post.id, user_id: currentUserId })
     else await supabase.from('likes').delete().eq('post_id', post.id).eq('user_id', currentUserId)
@@ -343,9 +356,16 @@ function ReelSlide({
             ) : (
               <Image source={{ uri: post.author.avatarUrl }} style={styles.avatarImg} />
             )}
-            <Text style={styles.username} numberOfLines={1}>
-              {authorName}
-            </Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.username} numberOfLines={1}>
+                {displayName}
+              </Text>
+              {!post.isMasked && (
+                <Text style={styles.handle} numberOfLines={1}>
+                  {authorName}
+                </Text>
+              )}
+            </View>
           </View>
           {!isOwner && !post.isMasked && (
             <TouchableOpacity
@@ -361,11 +381,48 @@ function ReelSlide({
 
         {/* Caption */}
         {!!post.content && (
-          <TouchableOpacity onPress={() => setExpanded((e) => !e)} activeOpacity={0.9}>
-            <Text style={styles.caption} numberOfLines={expanded ? undefined : 2}>
-              {post.content}
-            </Text>
-          </TouchableOpacity>
+          <View style={{ gap: 4 }}>
+            <TouchableOpacity onPress={() => setExpanded((e) => !e)} activeOpacity={0.9}>
+              <Text style={styles.caption} numberOfLines={expanded ? undefined : 2}>
+                {showTranslated && translatedCaption ? translatedCaption : post.content}
+              </Text>
+            </TouchableOpacity>
+            {(showTranslated || needsTranslation(post.content, language)) && (
+              <TouchableOpacity
+                onPress={async () => {
+                  if (translatedCaption) {
+                    setShowTranslated((v) => !v)
+                    return
+                  }
+                  setTranslating(true)
+                  try {
+                    const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://private-voices-web.vercel.app'
+                    const res = await fetch(`${apiUrl}/api/translate`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ text: post.content, targetLanguage: language }),
+                    })
+                    const data = await res.json()
+                    if (data.translatedText) {
+                      setTranslatedCaption(data.translatedText)
+                      setShowTranslated(true)
+                    }
+                  } catch {
+                    // ignore
+                  } finally {
+                    setTranslating(false)
+                  }
+                }}
+                disabled={translating}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+              >
+                <Languages size={11} color="#38bdf8" />
+                <Text style={{ fontSize: 11, fontWeight: '600', color: '#38bdf8' }}>
+                  {translating ? 'Translating...' : showTranslated ? 'Show original' : 'Translate'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
         )}
 
         {/* Engagement Actions (Views ONLY shown to post author) */}
@@ -386,7 +443,7 @@ function ReelSlide({
           >
             <Sparkles size={17} color={liked ? '#fcd34d' : '#fff'} fill={liked ? '#fcd34d' : 'none'} />
             <Text style={[styles.actionText, liked && { color: '#fcd34d' }]}>
-              {liked ? 'Resonated' : 'Resonate'}
+              {likeCount > 0 ? likeCount : liked ? 'Resonated' : 'Resonate'}
             </Text>
           </TouchableOpacity>
 
@@ -534,7 +591,8 @@ const styles = StyleSheet.create({
   avatarImg: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
   avatarFallback: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(124,58,237,0.4)', alignItems: 'center', justifyContent: 'center' },
   avatarLetter: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  username: { color: '#fff', fontWeight: '700', fontSize: 14, flex: 1 },
+  username: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  handle: { color: 'rgba(255,255,255,0.6)', fontSize: 12 },
   followBtn: { backgroundColor: '#fff', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 18 },
   followingBtn: { backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
   followText: { color: '#000', fontSize: 12, fontWeight: '700' },
@@ -545,7 +603,7 @@ const styles = StyleSheet.create({
   resonateActive: { backgroundColor: 'rgba(245,158,11,0.18)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14 },
   progressTouch: { paddingVertical: 6 },
   progressTrack: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
-  progressFill: { height: '100%', backgroundColor: '#8b5cf6' },
+  progressFill: { height: '100%', backgroundColor: '#ffffff' },
   controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   controlsGroup: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   remainingText: { color: 'rgba(255,255,255,0.8)', fontSize: 12 },

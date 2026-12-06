@@ -20,9 +20,12 @@ import {
   X,
   Flag,
   Link2,
+  Languages,
 } from 'lucide-react'
 import type { Post } from '@private-voices/shared'
+import { needsTranslation } from '@private-voices/shared'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
+import { useWebTheme } from '@/context/WebThemeContext'
 
 interface ReelsViewerModalProps {
   posts: Post[]
@@ -142,11 +145,17 @@ function ReelSlide({
 
   // Engagement state
   const [liked, setLiked] = useState(post.isLikedByMe)
+  const [likeCount, setLikeCount] = useState(post.likeCount || 0)
   const [reposted, setReposted] = useState(post.isRepostedByMe)
   const [repostCount, setRepostCount] = useState(post.repostCount)
   const [saved, setSaved] = useState(post.isSavedByMe)
   const [commentCount, setCommentCount] = useState(post.commentCount)
   const [following, setFollowing] = useState(false)
+  const { language } = useWebTheme()
+  const [translatedCaption, setTranslatedCaption] = useState<string | null>(null)
+  const [showTranslated, setShowTranslated] = useState(false)
+  const [translating, setTranslating] = useState(false)
+  const [fillMode, setFillMode] = useState(true)
 
   // Half-sheet comments
   const [showComments, setShowComments] = useState(false)
@@ -156,6 +165,9 @@ function ReelSlide({
   const [submittingComment, setSubmittingComment] = useState(false)
 
   const isOwner = !!currentUserId && currentUserId === post.authorId
+  const displayName = post.isMasked
+    ? post.maskedPersona || 'Masked Voice'
+    : post.author?.displayName || post.author?.username || 'Member'
   const authorName = post.isMasked
     ? post.maskedPersona || 'Masked Voice'
     : `@${post.author?.username || 'user'}`
@@ -239,10 +251,12 @@ function ReelSlide({
   const toggleResonate = async () => {
     if (!currentUserId) return
     const next = !liked
+    const nextCount = Math.max(0, likeCount + (next ? 1 : -1))
     setLiked(next)
+    setLikeCount(nextCount)
     onPostUpdate?.(post.id, {
       isLikedByMe: next,
-      likeCount: Math.max(0, post.likeCount + (next ? 1 : -1)),
+      likeCount: nextCount,
     })
     if (next) {
       await supabase.from('likes').insert({ post_id: post.id, user_id: currentUserId })
@@ -380,7 +394,13 @@ function ReelSlide({
       </div>
 
       {/* Video */}
-      <div className="flex-1 flex items-center justify-center relative min-h-0" onClick={togglePlay}>
+      <div
+        className="flex-1 flex items-center justify-center relative min-h-0"
+        onClick={togglePlay}
+        onDoubleClick={() => {
+          if (!liked) toggleResonate()
+        }}
+      >
         <video
           ref={videoRef}
           src={post.videoUrl || ''}
@@ -389,7 +409,7 @@ function ReelSlide({
           muted={muted}
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
           onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime || 0)}
-          className="h-full w-full max-w-md md:max-w-lg object-contain"
+          className={`h-full w-full max-w-lg ${fillMode ? 'object-cover' : 'object-contain'}`}
         />
         {paused && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
@@ -418,7 +438,10 @@ function ReelSlide({
                 className="w-9 h-9 rounded-full object-cover border border-white/20 shrink-0"
               />
             )}
-            <span className="font-bold text-sm truncate">{authorName}</span>
+            <div className="min-w-0">
+              <div className="font-bold text-sm truncate leading-tight">{displayName}</div>
+              {!post.isMasked && <div className="text-xs text-white/60 truncate">{authorName}</div>}
+            </div>
           </div>
 
           {!isOwner && !post.isMasked && (
@@ -437,14 +460,46 @@ function ReelSlide({
 
         {/* Caption */}
         {post.content && (
-          <p
-            onClick={() => setExpanded((v) => !v)}
-            className={`text-sm text-white/90 leading-snug cursor-pointer ${
-              expanded ? '' : 'line-clamp-2'
-            }`}
-          >
-            {post.content}
-          </p>
+          <div className="space-y-1">
+            <p
+              onClick={() => setExpanded((v) => !v)}
+              className={`text-sm text-white/95 leading-snug cursor-pointer ${
+                expanded ? '' : 'line-clamp-2'
+              }`}
+            >
+              {showTranslated && translatedCaption ? translatedCaption : post.content}
+            </p>
+            {(showTranslated || needsTranslation(post.content, language)) && (
+              <button
+                onClick={async () => {
+                  if (translatedCaption) {
+                    setShowTranslated((v) => !v)
+                    return
+                  }
+                  setTranslating(true)
+                  try {
+                    const res = await fetch('/api/translate', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ text: post.content, targetLanguage: language }),
+                    })
+                    const data = await res.json()
+                    if (data.translatedText) {
+                      setTranslatedCaption(data.translatedText)
+                      setShowTranslated(true)
+                    }
+                  } finally {
+                    setTranslating(false)
+                  }
+                }}
+                disabled={translating}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-400 hover:underline"
+              >
+                <Languages size={11} />
+                <span>{translating ? 'Translating...' : showTranslated ? 'Show original' : 'Translate'}</span>
+              </button>
+            )}
+          </div>
         )}
 
         {/* Engagement row (Views ONLY shown to post author) */}
@@ -469,7 +524,7 @@ function ReelSlide({
             }`}
           >
             <Sparkles size={16} fill={liked ? 'currentColor' : 'none'} />
-            <span>{liked ? 'Resonated' : 'Resonate'}</span>
+            <span>{likeCount > 0 ? likeCount : liked ? 'Resonated' : 'Resonate'}</span>
           </button>
 
           {isOwner && (
@@ -502,9 +557,9 @@ function ReelSlide({
             value={currentTime}
             onChange={handleSeek}
             style={{
-              background: `linear-gradient(to right, #8b5cf6 ${progressPct}%, rgba(255,255,255,0.25) ${progressPct}%)`,
+              background: `linear-gradient(to right, #ffffff ${progressPct}%, rgba(255,255,255,0.28) ${progressPct}%)`,
             }}
-            className="w-full h-1 rounded-full appearance-none cursor-pointer accent-violet-500"
+            className="w-full h-1 rounded-full appearance-none cursor-pointer accent-white"
           />
 
           <div className="flex items-center justify-between text-xs text-white/80">
@@ -523,6 +578,9 @@ function ReelSlide({
               </button>
               <button onClick={onToggleMute} aria-label={muted ? 'Unmute' : 'Mute'}>
                 {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              </button>
+              <button onClick={() => setFillMode((f) => !f)} className="text-[11px] font-semibold text-white/75 hover:text-white">
+                {fillMode ? 'Fit' : 'Fill'}
               </button>
               <button onClick={handleFullscreen} aria-label="Fullscreen">
                 <Maximize2 size={15} />
