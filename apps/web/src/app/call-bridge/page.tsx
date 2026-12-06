@@ -83,6 +83,7 @@ export default function CallBridgePage() {
           postToRN({ action: 'sdp_offer', sdp: offer })
           setStatus('Calling...')
         } else {
+          postToRN({ action: 'bridge_ready' })
           setStatus('Connecting...')
         }
       } catch (err: any) {

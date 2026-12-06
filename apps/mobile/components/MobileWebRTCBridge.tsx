@@ -29,6 +29,8 @@ export function MobileWebRTCBridge({
   cameraOff,
 }: MobileWebRTCBridgeProps) {
   const webViewRef = useRef<any>(null)
+  const bridgeReadyRef = useRef(false)
+  const queuedSignalsRef = useRef<any[]>([])
   const baseUrl = process.env.EXPO_PUBLIC_API_URL || 'https://www.privatevoices.com'
   const bridgeUrl = `${baseUrl}/call-bridge?type=${callType}&incoming=${isIncoming ? '1' : '0'}`
 
@@ -54,7 +56,11 @@ export function MobileWebRTCBridge({
         (payload.action === 'sdp_answer' && !isIncoming) ||
         payload.action === 'ice_candidate'
       ) {
-        sendToBridge(payload)
+        if (bridgeReadyRef.current || !isIncoming) {
+          sendToBridge(payload)
+        } else {
+          queuedSignalsRef.current.push(payload)
+        }
       }
     })
     return () => {
@@ -75,7 +81,16 @@ export function MobileWebRTCBridge({
         onMessage={(event: { nativeEvent: { data: string } }) => {
           try {
             const msg = JSON.parse(event.nativeEvent.data)
-            if (!msg?.action || !channel || !callId) return
+            if (!msg?.action) return
+            if (msg.action === 'bridge_ready') {
+              bridgeReadyRef.current = true
+              while (queuedSignalsRef.current.length > 0) {
+                const queued = queuedSignalsRef.current.shift()
+                if (queued) sendToBridge(queued)
+              }
+              return
+            }
+            if (!channel || !callId) return
             channel.send({
               type: 'broadcast',
               event: 'call_signal',
