@@ -13,6 +13,7 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
+  Animated,
 } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av'
@@ -169,6 +170,18 @@ function ReelSlide({
   const [durationMs, setDurationMs] = useState(0)
   const [expanded, setExpanded] = useState(false)
   const [barWidth, setBarWidth] = useState(1)
+  const [showOverlay, setShowOverlay] = useState(true)
+  const overlayOpacity = useRef(new Animated.Value(1)).current
+
+  const toggleOverlay = (next?: boolean) => {
+    const target = typeof next === 'boolean' ? next : !showOverlay
+    setShowOverlay(target)
+    Animated.timing(overlayOpacity, {
+      toValue: target ? 1 : 0,
+      duration: 200,
+      useNativeDriver: true,
+    }).start()
+  }
   const { language } = useTheme()
   const [translatedCaption, setTranslatedCaption] = useState<string | null>(null)
   const [showTranslated, setShowTranslated] = useState(false)
@@ -321,8 +334,8 @@ function ReelSlide({
 
   return (
     <View style={[styles.slide, { height }]}>
-      {/* Video */}
-      <Pressable style={styles.videoWrap} onPress={() => setPaused((p) => !p)}>
+      {/* Video (tap toggles overlay without pausing) */}
+      <Pressable style={styles.videoWrap} onPress={() => toggleOverlay()}>
         <Video
           ref={videoRef}
           source={{ uri: post.videoUrl || '' }}
@@ -334,144 +347,153 @@ function ReelSlide({
           rate={speed}
           onPlaybackStatusUpdate={onPlaybackStatusUpdate}
         />
-        {paused && (
-          <View style={styles.playOverlay}>
+        {paused && showOverlay && (
+          <TouchableOpacity style={styles.playOverlay} onPress={() => setPaused(false)} activeOpacity={0.9}>
             <View style={styles.playCircle}>
               <Play size={28} color="#fff" fill="#fff" />
             </View>
-          </View>
+          </TouchableOpacity>
         )}
       </Pressable>
 
-      {/* Top Navigation */}
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+      {/* Top Navigation (tapping top area hides overlay) */}
+      <Animated.View
+        pointerEvents={showOverlay ? 'box-none' : 'none'}
+        style={[styles.topBar, { paddingTop: insets.top + 8, opacity: overlayOpacity }]}
+      >
         <TouchableOpacity style={styles.topBtn} onPress={onClose} accessibilityLabel="Back">
           <ArrowLeft size={22} color="#fff" />
         </TouchableOpacity>
+        <Pressable style={{ flex: 1, height: 40 }} onPress={() => toggleOverlay(false)} />
         <TouchableOpacity style={styles.topBtn} onPress={openMenu} accessibilityLabel="More options">
           <MoreVertical size={20} color="#fff" />
         </TouchableOpacity>
-      </View>
+      </Animated.View>
+
+      {/* Right Vertical Engagement Column */}
+      <Animated.View
+        pointerEvents={showOverlay ? 'auto' : 'none'}
+        style={[styles.rightColumn, { bottom: Math.max(insets.bottom, 12) + 86, opacity: overlayOpacity }]}
+      >
+        <TouchableOpacity style={styles.rightColItem} onPress={openComments}>
+          <MessageCircle size={23} color="#fff" />
+          <Text style={styles.actionText}>{commentCount}</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.rightColItem} onPress={toggleRepost}>
+          <Repeat size={23} color={reposted ? '#34d399' : '#fff'} />
+          <Text style={[styles.actionText, reposted && { color: '#34d399' }]}>{repostCount}</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.rightColItem} onPress={toggleResonate}>
+          <Sparkles size={23} color={liked ? '#fcd34d' : '#fff'} fill={liked ? '#fcd34d' : 'none'} />
+          <Text style={[styles.actionText, liked && { color: '#fcd34d' }]}>
+            {likeCount > 0 ? likeCount : 'Resonate'}
+          </Text>
+        </TouchableOpacity>
+
+        {isOwner && (
+          <View style={styles.rightColItem}>
+            <BarChart2 size={21} color="#c4b5fd" />
+            <Text style={[styles.actionText, { color: '#c4b5fd' }]}>{post.viewCount || 0}</Text>
+          </View>
+        )}
+
+        <TouchableOpacity style={styles.rightColItem} onPress={toggleSave}>
+          <Bookmark size={22} color={saved ? '#a78bfa' : '#fff'} fill={saved ? '#a78bfa' : 'none'} />
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.rightColItem} onPress={handleShare}>
+          <Share2 size={22} color="#fff" />
+        </TouchableOpacity>
+      </Animated.View>
 
       {/* Bottom Overlay */}
-      <View style={[styles.bottomOverlay, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-        {/* Creator + Follow */}
-        <View style={styles.creatorRow}>
-          <View style={styles.creatorLeft}>
-            {post.isMasked || !post.author?.avatarUrl ? (
-              <View style={styles.avatarFallback}>
-                <Text style={styles.avatarLetter}>
-                  {post.isMasked ? '🎭' : (post.author?.username || 'U').charAt(0).toUpperCase()}
-                </Text>
-              </View>
-            ) : (
-              <Image source={{ uri: post.author.avatarUrl }} style={styles.avatarImg} />
-            )}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.username} numberOfLines={1}>
-                {displayName}
-              </Text>
-              {!post.isMasked && (
-                <Text style={styles.handle} numberOfLines={1}>
-                  {authorName}
-                </Text>
+      <Animated.View
+        pointerEvents={showOverlay ? 'auto' : 'none'}
+        style={[styles.bottomOverlay, { paddingBottom: Math.max(insets.bottom, 12), opacity: overlayOpacity }]}
+      >
+        <View style={{ paddingRight: 56, gap: 8 }}>
+          {/* Creator + Follow */}
+          <View style={styles.creatorRow}>
+            <View style={styles.creatorLeft}>
+              {post.isMasked || !post.author?.avatarUrl ? (
+                <View style={styles.avatarFallback}>
+                  <Text style={styles.avatarLetter}>
+                    {post.isMasked ? '🎭' : (post.author?.username || 'U').charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              ) : (
+                <Image source={{ uri: post.author.avatarUrl }} style={styles.avatarImg} />
               )}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.username} numberOfLines={1}>
+                  {displayName}
+                </Text>
+                {!post.isMasked && (
+                  <Text style={styles.handle} numberOfLines={1}>
+                    {authorName}
+                  </Text>
+                )}
+              </View>
             </View>
-          </View>
-          {!isOwner && !post.isMasked && (
-            <TouchableOpacity
-              style={[styles.followBtn, following && styles.followingBtn]}
-              onPress={toggleFollow}
-            >
-              <Text style={[styles.followText, following && { color: '#fff' }]}>
-                {following ? 'Following' : 'Follow'}
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Caption */}
-        {!!post.content && (
-          <View style={{ gap: 4 }}>
-            <TouchableOpacity onPress={() => setExpanded((e) => !e)} activeOpacity={0.9}>
-              <Text style={styles.caption} numberOfLines={expanded ? undefined : 2}>
-                {showTranslated && translatedCaption ? translatedCaption : post.content}
-              </Text>
-            </TouchableOpacity>
-            {(showTranslated || needsTranslation(post.content, language)) && (
+            {!isOwner && !post.isMasked && (
               <TouchableOpacity
-                onPress={async () => {
-                  if (translatedCaption) {
-                    setShowTranslated((v) => !v)
-                    return
-                  }
-                  setTranslating(true)
-                  try {
-                    const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://private-voices-web.vercel.app'
-                    const res = await fetch(`${apiUrl}/api/translate`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ text: post.content, targetLanguage: language }),
-                    })
-                    const data = await res.json()
-                    if (data.translatedText) {
-                      setTranslatedCaption(data.translatedText)
-                      setShowTranslated(true)
-                    }
-                  } catch {
-                    // ignore
-                  } finally {
-                    setTranslating(false)
-                  }
-                }}
-                disabled={translating}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                style={[styles.followBtn, following && styles.followingBtn]}
+                onPress={toggleFollow}
               >
-                <Languages size={11} color="#38bdf8" />
-                <Text style={{ fontSize: 11, fontWeight: '600', color: '#38bdf8' }}>
-                  {translating ? 'Translating...' : showTranslated ? 'Show original' : 'Translate'}
+                <Text style={[styles.followText, following && { color: '#fff' }]}>
+                  {following ? 'Following' : 'Follow'}
                 </Text>
               </TouchableOpacity>
             )}
           </View>
-        )}
 
-        {/* Engagement Actions (Views ONLY shown to post author) */}
-        <View style={styles.actionsRow}>
-          <TouchableOpacity style={styles.actionItem} onPress={openComments}>
-            <MessageCircle size={19} color="#fff" />
-            <Text style={styles.actionText}>{commentCount}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.actionItem} onPress={toggleRepost}>
-            <Repeat size={19} color={reposted ? '#34d399' : '#fff'} />
-            <Text style={[styles.actionText, reposted && { color: '#34d399' }]}>{repostCount}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.actionItem, liked && styles.resonateActive]}
-            onPress={toggleResonate}
-          >
-            <Sparkles size={17} color={liked ? '#fcd34d' : '#fff'} fill={liked ? '#fcd34d' : 'none'} />
-            <Text style={[styles.actionText, liked && { color: '#fcd34d' }]}>
-              {likeCount > 0 ? likeCount : liked ? 'Resonated' : 'Resonate'}
-            </Text>
-          </TouchableOpacity>
-
-          {isOwner && (
-            <View style={styles.actionItem}>
-              <BarChart2 size={18} color="#c4b5fd" />
-              <Text style={[styles.actionText, { color: '#c4b5fd' }]}>{post.viewCount || 0}</Text>
+          {/* Caption */}
+          {!!post.content && (
+            <View style={{ gap: 4 }}>
+              <TouchableOpacity onPress={() => setExpanded((e) => !e)} activeOpacity={0.9}>
+                <Text style={styles.caption} numberOfLines={expanded ? undefined : 2}>
+                  {showTranslated && translatedCaption ? translatedCaption : post.content}
+                </Text>
+              </TouchableOpacity>
+              {(showTranslated || needsTranslation(post.content, language)) && (
+                <TouchableOpacity
+                  onPress={async () => {
+                    if (translatedCaption) {
+                      setShowTranslated((v) => !v)
+                      return
+                    }
+                    setTranslating(true)
+                    try {
+                      const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://private-voices-web.vercel.app'
+                      const res = await fetch(`${apiUrl}/api/translate`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text: post.content, targetLanguage: language }),
+                      })
+                      const data = await res.json()
+                      if (data.translatedText) {
+                        setTranslatedCaption(data.translatedText)
+                        setShowTranslated(true)
+                      }
+                    } catch {
+                      // ignore
+                    } finally {
+                      setTranslating(false)
+                    }
+                  }}
+                  disabled={translating}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                >
+                  <Languages size={11} color="#38bdf8" />
+                  <Text style={{ fontSize: 11, fontWeight: '600', color: '#38bdf8' }}>
+                    {translating ? 'Translating...' : showTranslated ? 'Show original' : 'Translate'}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
-
-          <TouchableOpacity style={styles.actionItem} onPress={toggleSave}>
-            <Bookmark size={18} color={saved ? '#a78bfa' : '#fff'} fill={saved ? '#a78bfa' : 'none'} />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.actionItem} onPress={handleShare}>
-            <Share2 size={18} color="#fff" />
-          </TouchableOpacity>
         </View>
 
         {/* Progress Bar */}
@@ -506,7 +528,7 @@ function ReelSlide({
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </Animated.View>
 
       {/* Half-sheet Replies Modal */}
       <Modal visible={showComments} transparent animationType="slide" onRequestClose={() => setShowComments(false)}>
@@ -609,6 +631,8 @@ const styles = StyleSheet.create({
   followText: { color: '#000', fontSize: 12, fontWeight: '700' },
   caption: { color: 'rgba(255,255,255,0.92)', fontSize: 14, lineHeight: 19 },
   actionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 2 },
+  rightColumn: { position: 'absolute', right: 12, zIndex: 25, alignItems: 'center', gap: 16 },
+  rightColItem: { alignItems: 'center', gap: 3 },
   actionItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   actionText: { color: '#fff', fontSize: 12, fontWeight: '600' },
   resonateActive: { backgroundColor: 'rgba(245,158,11,0.18)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14 },

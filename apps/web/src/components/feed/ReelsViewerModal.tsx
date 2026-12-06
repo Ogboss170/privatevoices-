@@ -192,6 +192,7 @@ function ReelSlide({
   const [currentTime, setCurrentTime] = useState(0)
   const [expanded, setExpanded] = useState(false)
   const [showMenu, setShowMenu] = useState(false)
+  const [showOverlay, setShowOverlay] = useState(true)
 
   // Engagement state
   const [liked, setLiked] = useState(post.isLikedByMe)
@@ -392,16 +393,27 @@ function ReelSlide({
       className="relative h-full w-full snap-start flex flex-col justify-between bg-black overflow-hidden"
     >
       {/* Top bar */}
-      <div className="absolute top-0 inset-x-0 z-20 flex items-center justify-between px-4 pt-4 pb-8 bg-gradient-to-b from-black/70 to-transparent">
+      <div
+        onClick={(e) => {
+          e.stopPropagation()
+          setShowOverlay(false)
+        }}
+        className={`absolute top-0 inset-x-0 z-20 flex items-center justify-between px-4 pt-4 pb-10 bg-gradient-to-b from-black/70 to-transparent transition-opacity duration-200 ${
+          showOverlay ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      >
         <button
-          onClick={onClose}
+          onClick={(e) => {
+            e.stopPropagation()
+            onClose()
+          }}
           className="p-2 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-xs"
           aria-label="Back"
         >
           <ArrowLeft size={22} />
         </button>
 
-        <div className="relative">
+        <div className="relative" onClick={(e) => e.stopPropagation()}>
           <button
             onClick={() => setShowMenu((v) => !v)}
             className="p-2 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-xs"
@@ -446,7 +458,7 @@ function ReelSlide({
       {/* Video */}
       <div
         className="flex-1 flex items-center justify-center relative min-h-0"
-        onClick={togglePlay}
+        onClick={() => setShowOverlay((v) => !v)}
         onDoubleClick={() => {
           if (!liked) toggleResonate()
         }}
@@ -461,140 +473,158 @@ function ReelSlide({
           onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime || 0)}
           className={`h-full w-full max-w-lg ${fillMode ? 'object-cover' : 'object-contain'}`}
         />
-        {paused && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        {paused && showOverlay && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              togglePlay()
+            }}
+            className="absolute inset-0 flex items-center justify-center"
+            aria-label="Play video"
+          >
             <div className="w-16 h-16 rounded-full bg-black/55 backdrop-blur-xs flex items-center justify-center">
               <Play size={28} fill="white" />
             </div>
-          </div>
+          </button>
         )}
       </div>
 
-      {/* Bottom Creator, Caption, Engagement & Controls */}
-      <div className="relative z-20 max-w-lg w-full mx-auto px-4 pb-4 pt-10 bg-gradient-to-t from-black via-black/85 to-transparent space-y-3">
-        {/* Creator info */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {post.isMasked || !post.author?.avatarUrl ? (
-              <div className="w-9 h-9 rounded-full bg-violet-600/40 border border-white/20 flex items-center justify-center text-sm font-bold shrink-0">
-                {post.isMasked ? '🎭' : (post.author?.username || 'U').charAt(0).toUpperCase()}
-              </div>
-            ) : (
-              <Image
-                src={post.author.avatarUrl}
-                alt={authorName}
-                width={36}
-                height={36}
-                className="w-9 h-9 rounded-full object-cover border border-white/20 shrink-0"
-              />
-            )}
-            <div className="min-w-0">
-              <div className="font-bold text-sm truncate leading-tight">{displayName}</div>
-              {!post.isMasked && <div className="text-xs text-white/60 truncate">{authorName}</div>}
-            </div>
-          </div>
+      {/* Right Vertical Engagement Column */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`absolute right-3 bottom-28 z-20 flex flex-col items-center gap-4 text-xs text-white/90 transition-opacity duration-200 ${
+          showOverlay ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <button onClick={openComments} className="flex flex-col items-center gap-1 hover:text-white">
+          <MessageCircle size={22} />
+          <span>{commentCount}</span>
+        </button>
 
-          {!isOwner && !post.isMasked && (
-            <button
-              onClick={toggleFollow}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors shrink-0 ${
-                following
-                  ? 'bg-white/15 text-white border border-white/20'
-                  : 'bg-white text-black hover:bg-white/90'
-              }`}
-            >
-              {following ? 'Following' : 'Follow'}
-            </button>
-          )}
-        </div>
+        <button
+          onClick={toggleRepost}
+          className={`flex flex-col items-center gap-1 ${reposted ? 'text-emerald-400 font-semibold' : 'hover:text-white'}`}
+        >
+          <Repeat size={22} />
+          <span>{repostCount}</span>
+        </button>
 
-        {/* Caption */}
-        {post.content && (
-          <div className="space-y-1">
-            <p
-              onClick={() => setExpanded((v) => !v)}
-              className={`text-sm text-white/95 leading-snug cursor-pointer ${
-                expanded ? '' : 'line-clamp-2'
-              }`}
-            >
-              {showTranslated && translatedCaption ? translatedCaption : post.content}
-            </p>
-            {(showTranslated || needsTranslation(post.content, language)) && (
-              <button
-                onClick={async () => {
-                  if (translatedCaption) {
-                    setShowTranslated((v) => !v)
-                    return
-                  }
-                  setTranslating(true)
-                  try {
-                    const res = await fetch('/api/translate', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ text: post.content, targetLanguage: language }),
-                    })
-                    const data = await res.json()
-                    if (data.translatedText) {
-                      setTranslatedCaption(data.translatedText)
-                      setShowTranslated(true)
-                    }
-                  } finally {
-                    setTranslating(false)
-                  }
-                }}
-                disabled={translating}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-400 hover:underline"
-              >
-                <Languages size={11} />
-                <span>{translating ? 'Translating...' : showTranslated ? 'Show original' : 'Translate'}</span>
-              </button>
-            )}
+        <button
+          onClick={toggleResonate}
+          className={`flex flex-col items-center gap-1 ${liked ? 'text-amber-300 font-semibold' : 'hover:text-white'}`}
+        >
+          <Sparkles size={22} fill={liked ? 'currentColor' : 'none'} />
+          <span>{likeCount > 0 ? likeCount : 'Resonate'}</span>
+        </button>
+
+        {isOwner && (
+          <div className="flex flex-col items-center gap-1 text-violet-300 font-semibold" title="Author views">
+            <BarChart2 size={21} />
+            <span>{post.viewCount || 0}</span>
           </div>
         )}
 
-        {/* Engagement row (Views ONLY shown to post author) */}
-        <div className="flex items-center justify-between text-xs text-white/85 pt-1">
-          <button onClick={openComments} className="flex items-center gap-1.5 hover:text-white">
-            <MessageCircle size={18} />
-            <span>{commentCount}</span>
-          </button>
+        <button
+          onClick={toggleSave}
+          className={`flex flex-col items-center gap-1 ${saved ? 'text-violet-400' : 'hover:text-white'}`}
+          aria-label="Save"
+        >
+          <Bookmark size={21} fill={saved ? 'currentColor' : 'none'} />
+        </button>
 
-          <button
-            onClick={toggleRepost}
-            className={`flex items-center gap-1.5 ${reposted ? 'text-emerald-400 font-semibold' : 'hover:text-white'}`}
-          >
-            <Repeat size={18} />
-            <span>{repostCount}</span>
-          </button>
+        <button onClick={handleShare} className="flex flex-col items-center gap-1 hover:text-white" aria-label="Share">
+          <Share2 size={21} />
+        </button>
+      </div>
 
-          <button
-            onClick={toggleResonate}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full ${
-              liked ? 'bg-amber-500/20 text-amber-300 font-semibold' : 'hover:text-white'
-            }`}
-          >
-            <Sparkles size={16} fill={liked ? 'currentColor' : 'none'} />
-            <span>{likeCount > 0 ? likeCount : liked ? 'Resonated' : 'Resonate'}</span>
-          </button>
+      {/* Bottom Creator, Caption & Playback Controls */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`absolute bottom-0 inset-x-0 z-20 max-w-lg w-full mx-auto px-4 pb-4 pt-12 bg-gradient-to-t from-black via-black/80 to-transparent space-y-3 transition-opacity duration-200 ${
+          showOverlay ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <div className="pr-14 space-y-2">
+          {/* Creator info */}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {post.isMasked || !post.author?.avatarUrl ? (
+                <div className="w-9 h-9 rounded-full bg-violet-600/40 border border-white/20 flex items-center justify-center text-sm font-bold shrink-0">
+                  {post.isMasked ? '🎭' : (post.author?.username || 'U').charAt(0).toUpperCase()}
+                </div>
+              ) : (
+                <Image
+                  src={post.author.avatarUrl}
+                  alt={authorName}
+                  width={36}
+                  height={36}
+                  className="w-9 h-9 rounded-full object-cover border border-white/20 shrink-0"
+                />
+              )}
+              <div className="min-w-0">
+                <div className="font-bold text-sm truncate leading-tight">{displayName}</div>
+                {!post.isMasked && <div className="text-xs text-white/60 truncate">{authorName}</div>}
+              </div>
+            </div>
 
-          {isOwner && (
-            <div className="flex items-center gap-1 text-violet-300 font-semibold" title="Author views">
-              <BarChart2 size={17} />
-              <span>{post.viewCount || 0}</span>
+            {!isOwner && !post.isMasked && (
+              <button
+                onClick={toggleFollow}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors shrink-0 ${
+                  following
+                    ? 'bg-white/15 text-white border border-white/20'
+                    : 'bg-white text-black hover:bg-white/90'
+                }`}
+              >
+                {following ? 'Following' : 'Follow'}
+              </button>
+            )}
+          </div>
+
+          {/* Caption */}
+          {post.content && (
+            <div className="space-y-1">
+              <p
+                onClick={() => setExpanded((v) => !v)}
+                className={`text-sm text-white/95 leading-snug cursor-pointer ${
+                  expanded ? '' : 'line-clamp-2'
+                }`}
+              >
+                {showTranslated && translatedCaption ? translatedCaption : post.content}
+              </p>
+              {(showTranslated || needsTranslation(post.content, language)) && (
+                <button
+                  onClick={async () => {
+                    if (translatedCaption) {
+                      setShowTranslated((v) => !v)
+                      return
+                    }
+                    setTranslating(true)
+                    try {
+                      const res = await fetch('/api/translate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text: post.content, targetLanguage: language }),
+                      })
+                      const data = await res.json()
+                      if (data.translatedText) {
+                        setTranslatedCaption(data.translatedText)
+                        setShowTranslated(true)
+                      }
+                    } finally {
+                      setTranslating(false)
+                    }
+                  }}
+                  disabled={translating}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-400 hover:underline"
+                >
+                  <Languages size={11} />
+                  <span>{translating ? 'Translating...' : showTranslated ? 'Show original' : 'Translate'}</span>
+                </button>
+              )}
             </div>
           )}
-
-          <button
-            onClick={toggleSave}
-            className={`flex items-center gap-1 ${saved ? 'text-violet-400' : 'hover:text-white'}`}
-            aria-label="Save"
-          >
-            <Bookmark size={18} fill={saved ? 'currentColor' : 'none'} />
-          </button>
-
-          <button onClick={handleShare} className="hover:text-white" aria-label="Share">
-            <Share2 size={18} />
-          </button>
         </div>
 
         {/* Scrub bar + playback controls */}
