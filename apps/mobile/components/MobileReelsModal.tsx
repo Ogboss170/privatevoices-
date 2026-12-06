@@ -67,7 +67,8 @@ export function MobileReelsModal({
   onClose,
   onPostUpdate,
 }: MobileReelsModalProps) {
-  const { height: screenHeight } = Dimensions.get('window')
+  const { height: windowHeight } = Dimensions.get('window')
+  const [containerHeight, setContainerHeight] = useState(windowHeight)
   const initialIndex = Math.max(
     0,
     posts.findIndex((p) => p.id === initialPostId)
@@ -91,18 +92,28 @@ export function MobileReelsModal({
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={styles.root}>
+      <View
+        style={styles.root}
+        onLayout={(e) => {
+          const h = e.nativeEvent.layout.height
+          if (h > 0 && Math.abs(h - containerHeight) > 2) {
+            setContainerHeight(h)
+          }
+        }}
+      >
         <FlatList
           data={posts}
           keyExtractor={(item) => item.id}
           pagingEnabled
           showsVerticalScrollIndicator={false}
-          snapToInterval={screenHeight}
+          snapToInterval={containerHeight}
+          snapToAlignment="start"
+          disableIntervalMomentum
           decelerationRate="fast"
           initialScrollIndex={initialIndex}
           getItemLayout={(_, index) => ({
-            length: screenHeight,
-            offset: screenHeight * index,
+            length: containerHeight,
+            offset: containerHeight * index,
             index,
           })}
           viewabilityConfig={viewabilityConfig}
@@ -110,7 +121,7 @@ export function MobileReelsModal({
           renderItem={({ item, index }) => (
             <ReelSlide
               post={item}
-              height={screenHeight}
+              height={containerHeight}
               isActive={index === activeIndex}
               currentUserId={currentUserId}
               muted={muted}

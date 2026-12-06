@@ -21,6 +21,8 @@ import {
   Flag,
   Link2,
   Languages,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-react'
 import type { Post } from '@private-voices/shared'
 import { needsTranslation } from '@private-voices/shared'
@@ -53,6 +55,7 @@ export default function ReelsViewerModal({
   onPostUpdate,
 }: ReelsViewerModalProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null)
+  const touchStartYRef = useRef<number | null>(null)
   const initialIdx = Math.max(
     0,
     posts.findIndex((p) => p.id === initialPostId)
@@ -61,6 +64,14 @@ export default function ReelsViewerModal({
   const [muted, setMuted] = useState(false)
   const [speedIdx, setSpeedIdx] = useState(0)
 
+  const goToIndex = (idx: number) => {
+    const el = containerRef.current
+    if (!el) return
+    const clamped = Math.max(0, Math.min(posts.length - 1, idx))
+    setActiveIndex(clamped)
+    el.scrollTo({ top: clamped * el.clientHeight, behavior: 'smooth' })
+  }
+
   // Scroll to initial video on mount
   useEffect(() => {
     const el = containerRef.current
@@ -68,14 +79,21 @@ export default function ReelsViewerModal({
     el.scrollTo({ top: initialIdx * el.clientHeight, behavior: 'auto' })
   }, [initialIdx])
 
-  // Escape key closes
+  // Keyboard navigation (Escape closes, ArrowUp/ArrowDown switches videos)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
+      else if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        goToIndex(activeIndex + 1)
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        goToIndex(activeIndex - 1)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, activeIndex, posts.length])
 
   const handleScroll = () => {
     const el = containerRef.current
@@ -91,6 +109,17 @@ export default function ReelsViewerModal({
       <div
         ref={containerRef}
         onScroll={handleScroll}
+        onTouchStart={(e) => {
+          touchStartYRef.current = e.touches[0]?.clientY ?? null
+        }}
+        onTouchEnd={(e) => {
+          if (touchStartYRef.current === null) return
+          const endY = e.changedTouches[0]?.clientY ?? touchStartYRef.current
+          const delta = touchStartYRef.current - endY
+          touchStartYRef.current = null
+          if (delta > 50 && activeIndex < posts.length - 1) goToIndex(activeIndex + 1)
+          else if (delta < -50 && activeIndex > 0) goToIndex(activeIndex - 1)
+        }}
         className="h-full w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar"
       >
         {posts.map((post, idx) => (
@@ -108,6 +137,27 @@ export default function ReelsViewerModal({
           />
         ))}
       </div>
+
+      {posts.length > 1 && (
+        <div className="hidden sm:flex flex-col gap-2 fixed right-5 top-1/2 -translate-y-1/2 z-30">
+          <button
+            onClick={() => goToIndex(activeIndex - 1)}
+            disabled={activeIndex === 0}
+            className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-30 backdrop-blur-xs transition-opacity"
+            aria-label="Previous video"
+          >
+            <ChevronUp size={20} />
+          </button>
+          <button
+            onClick={() => goToIndex(activeIndex + 1)}
+            disabled={activeIndex >= posts.length - 1}
+            className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-30 backdrop-blur-xs transition-opacity"
+            aria-label="Next video"
+          >
+            <ChevronDown size={20} />
+          </button>
+        </div>
+      )}
     </div>
   )
 }
