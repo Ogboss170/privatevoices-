@@ -74,6 +74,7 @@ interface ChatModalProps {
   visible: boolean
   conversationId: string
   partner: ChatPartner | null
+  isGroup?: boolean
   currentUserId: string
   initialCall?: {
     callId: string
@@ -95,6 +96,7 @@ export function ChatModal({
   visible,
   conversationId,
   partner,
+  isGroup: isGroupProp = false,
   currentUserId,
   initialCall,
   onClose,
@@ -171,6 +173,41 @@ export function ChatModal({
   const [callSpeakerOn, setCallSpeakerOn] = useState(true)
   const [callDuration, setCallDuration] = useState(0)
   const callTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const [isGroupConv, setIsGroupConv] = useState(isGroupProp)
+  const [groupRules, setGroupRules] = useState<Array<{ id: number; title: string; desc: string }>>([
+    { id: 1, title: 'Be Respectful', desc: 'Treat all group members with kindness and respect.' },
+    { id: 2, title: 'Protect Privacy', desc: 'Keep shared voices, media, and conversations inside this group.' },
+  ])
+  const [isGroupAdmin, setIsGroupAdmin] = useState(false)
+  const [showGroupRulesModal, setShowGroupRulesModal] = useState(false)
+  const [newGroupRuleTitle, setNewGroupRuleTitle] = useState('')
+  const [newGroupRuleDesc, setNewGroupRuleDesc] = useState('')
+
+  useEffect(() => {
+    if (!visible || !conversationId) return
+    supabase
+      .from('conversations')
+      .select('is_group, rules')
+      .eq('id', conversationId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) {
+          setIsGroupConv(!!data.is_group || isGroupProp)
+          if (Array.isArray(data.rules) && data.rules.length > 0) {
+            setGroupRules(data.rules)
+          }
+        }
+      })
+    if (currentUserId) {
+      supabase
+        .from('conversation_members')
+        .select('role')
+        .eq('conversation_id', conversationId)
+        .eq('user_id', currentUserId)
+        .maybeSingle()
+        .then(({ data }) => setIsGroupAdmin(data?.role === 'admin'))
+    }
+  }, [visible, conversationId, currentUserId, isGroupProp])
 
   useEffect(() => {
     if (visible && initialCall) {
@@ -1209,6 +1246,15 @@ export function ChatModal({
             </View>
 
             <View style={[ui.headerActionsPill, { backgroundColor: COSMOS_SURFACE, borderColor: COSMOS_BORDER }]}>
+              {isGroupConv && (
+                <TouchableOpacity
+                  onPress={() => setShowGroupRulesModal(true)}
+                  style={ui.headerAction}
+                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                >
+                  <ShieldCheck size={19} color="#c4b5fd" />
+                </TouchableOpacity>
+              )}
               <TouchableOpacity
                 onPress={() => handleStartCall('audio')}
                 style={ui.headerAction}
@@ -2081,6 +2127,81 @@ export function ChatModal({
             </View>
           </Modal>
         )}
+      {showGroupRulesModal && (
+        <Modal visible={showGroupRulesModal} transparent animationType="slide" onRequestClose={() => setShowGroupRulesModal(false)}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(5,3,15,0.85)', justifyContent: 'flex-end' }}>
+            <View style={{ backgroundColor: '#120d26', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: '75%', gap: 12 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>Group Rules</Text>
+                <TouchableOpacity onPress={() => setShowGroupRulesModal(false)}>
+                  <X size={20} color="#a1a1aa" />
+                </TouchableOpacity>
+              </View>
+              <FlatList
+                data={groupRules}
+                keyExtractor={(item, idx) => String(item.id || idx)}
+                renderItem={({ item, index }) => (
+                  <View style={{ backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, padding: 12, marginBottom: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14 }}>
+                        {index + 1}. {item.title}
+                      </Text>
+                      {!!item.desc && <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 2 }}>{item.desc}</Text>}
+                    </View>
+                    {isGroupAdmin && (
+                      <TouchableOpacity
+                        onPress={async () => {
+                          const next = groupRules.filter((_, i) => i !== index)
+                          setGroupRules(next)
+                          await supabase.from('conversations').update({ rules: next }).eq('id', conversationId)
+                        }}
+                      >
+                        <Trash2 size={15} color="#fb7185" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+              />
+              {isGroupAdmin && (
+                <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)', paddingTop: 10 }}>
+                  <TextInput
+                    value={newGroupRuleTitle}
+                    onChangeText={setNewGroupRuleTitle}
+                    placeholder="New rule title..."
+                    placeholderTextColor="#71717a"
+                    style={{ backgroundColor: 'rgba(255,255,255,0.08)', color: '#fff', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13 }}
+                  />
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TextInput
+                      value={newGroupRuleDesc}
+                      onChangeText={setNewGroupRuleDesc}
+                      placeholder="Description..."
+                      placeholderTextColor="#71717a"
+                      style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.08)', color: '#fff', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13 }}
+                    />
+                    <TouchableOpacity
+                      onPress={async () => {
+                        if (!newGroupRuleTitle.trim()) return
+                        const nextId = groupRules.length > 0 ? Math.max(...groupRules.map((r) => Number(r.id) || 0)) + 1 : 1
+                        const next = [...groupRules, { id: nextId, title: newGroupRuleTitle.trim(), desc: newGroupRuleDesc.trim() }]
+                        const { error } = await supabase.from('conversations').update({ rules: next }).eq('id', conversationId)
+                        if (!error) {
+                          setGroupRules(next)
+                          setNewGroupRuleTitle('')
+                          setNewGroupRuleDesc('')
+                        }
+                      }}
+                      style={{ backgroundColor: '#7c3aed', borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' }}
+                    >
+                      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>Add</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+            </View>
+          </View>
+        </Modal>
+      )}
       </SafeAreaView>
     </Modal>
   )

@@ -91,6 +91,14 @@ export default function ChatDrawer({
   const [userSearchResults, setUserSearchResults] = useState<any[]>([])
   const [isSearchingUsers, setIsSearchingUsers] = useState(false)
   const [userRole, setUserRole] = useState<'admin' | 'member'>('member')
+  const [groupRules, setGroupRules] = useState<Array<{ id: number; title: string; desc: string }>>([
+    { id: 1, title: 'Be Respectful', desc: 'Treat all group members with kindness and respect.' },
+    { id: 2, title: 'Protect Privacy', desc: 'Keep shared voices, media, and conversations inside this group.' },
+  ])
+  const [editingGroupRules, setEditingGroupRules] = useState(false)
+  const [newGroupRuleTitle, setNewGroupRuleTitle] = useState('')
+  const [newGroupRuleDesc, setNewGroupRuleDesc] = useState('')
+  const [savingGroupRules, setSavingGroupRules] = useState(false)
 
   // Search in chat
   const [isSearching, setIsSearching] = useState(false)
@@ -240,6 +248,14 @@ export default function ChatDrawer({
           if (myMembership) {
             setUserRole(myMembership.role)
           }
+        }
+        const { data: conv } = await supabase
+          .from('conversations')
+          .select('rules')
+          .eq('id', conversationId)
+          .maybeSingle()
+        if (conv && Array.isArray(conv.rules) && conv.rules.length > 0) {
+          setGroupRules(conv.rules)
         }
       } catch (err) {
         console.warn('Error loading group members:', err)
@@ -2539,6 +2555,92 @@ export default function ChatDrawer({
                 )}
               </div>
             )}
+
+            {/* Group Rules */}
+            <div className="space-y-2 border-t border-gray-100 pt-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 flex items-center gap-1">
+                  <ShieldCheck size={11} className="text-purple-600" /> Group Rules
+                </span>
+                {userRole === 'admin' && (
+                  <button
+                    onClick={() => setEditingGroupRules((v) => !v)}
+                    className="text-[11px] font-bold text-purple-600 hover:underline"
+                  >
+                    {editingGroupRules ? 'Done' : 'Edit Rules'}
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                {groupRules.map((rule, idx) => (
+                  <div key={rule.id || idx} className="p-2 rounded-xl bg-purple-50/60 border border-purple-100 flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-gray-900">
+                        {idx + 1}. {rule.title}
+                      </p>
+                      {rule.desc && <p className="text-[11px] text-gray-600 leading-snug">{rule.desc}</p>}
+                    </div>
+                    {editingGroupRules && userRole === 'admin' && (
+                      <button
+                        onClick={async () => {
+                          const next = groupRules.filter((_, i) => i !== idx)
+                          setGroupRules(next)
+                          await supabase.from('conversations').update({ rules: next }).eq('id', conversationId)
+                        }}
+                        className="text-rose-500 hover:text-rose-700 p-1 shrink-0"
+                        title="Remove rule"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {editingGroupRules && userRole === 'admin' && (
+                <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-200 space-y-1.5">
+                  <input
+                    type="text"
+                    placeholder="Rule title..."
+                    value={newGroupRuleTitle}
+                    onChange={(e) => setNewGroupRuleTitle(e.target.value)}
+                    className="input-field text-xs py-1.5 px-2.5 rounded-lg bg-white w-full"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      placeholder="Short description..."
+                      value={newGroupRuleDesc}
+                      onChange={(e) => setNewGroupRuleDesc(e.target.value)}
+                      className="input-field text-xs py-1.5 px-2.5 rounded-lg bg-white flex-1"
+                    />
+                    <button
+                      disabled={!newGroupRuleTitle.trim() || savingGroupRules}
+                      onClick={async () => {
+                        if (!newGroupRuleTitle.trim()) return
+                        setSavingGroupRules(true)
+                        const nextId = groupRules.length > 0 ? Math.max(...groupRules.map((r) => Number(r.id) || 0)) + 1 : 1
+                        const next = [
+                          ...groupRules,
+                          { id: nextId, title: newGroupRuleTitle.trim(), desc: newGroupRuleDesc.trim() },
+                        ]
+                        const { error } = await supabase.from('conversations').update({ rules: next }).eq('id', conversationId)
+                        setSavingGroupRules(false)
+                        if (!error) {
+                          setGroupRules(next)
+                          setNewGroupRuleTitle('')
+                          setNewGroupRuleDesc('')
+                        }
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-purple-600 text-white text-[11px] font-bold disabled:opacity-40"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* Member List */}
             <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
