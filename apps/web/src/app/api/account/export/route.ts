@@ -21,8 +21,8 @@ export async function GET(req: NextRequest) {
     ] = await Promise.allSettled([
       supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
       supabase.from('privacy_settings').select('*').eq('user_id', user.id).maybeSingle(),
-      supabase.from('posts').select('id, content, media_url, media_type, is_masked, created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(500),
-      supabase.from('comments').select('id, post_id, content, created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(500),
+      supabase.from('posts').select('id, content, media_url, media_type, is_masked, created_at').eq('author_id', user.id).order('created_at', { ascending: false }).limit(500),
+      supabase.from('comments').select('id, post_id, content, created_at').eq('author_id', user.id).order('created_at', { ascending: false }).limit(500),
       supabase.from('whispers').select('id, content, is_read, created_at').eq('recipient_id', user.id).order('created_at', { ascending: false }).limit(500),
       supabase.from('messages').select('id, conversation_id, content, is_e2ee, created_at').eq('sender_id', user.id).order('created_at', { ascending: false }).limit(500),
       supabase.from('saved_posts').select('id, post_id, created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(500),

@@ -33,8 +33,8 @@ export async function POST(req: NextRequest) {
         admin.from('user_blocks').delete().or(`blocker_id.eq.${user.id},blocked_id.eq.${user.id}`),
         admin.from('user_mutes').delete().or(`muter_id.eq.${user.id},muted_id.eq.${user.id}`),
         admin.from('whispers').delete().eq('recipient_id', user.id),
-        admin.from('comments').delete().eq('user_id', user.id),
-        admin.from('posts').delete().eq('user_id', user.id),
+        admin.from('comments').delete().eq('author_id', user.id),
+        admin.from('posts').delete().eq('author_id', user.id),
         admin.from('messages').delete().eq('sender_id', user.id),
         admin.from('profiles').delete().eq('id', user.id),
       ]
@@ -51,7 +51,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, authDeleted: true })
     }
 
-    // Fallback when service role key is not configured in environment
+    // Fallback when service role key is not configured: call SECURITY DEFINER RPC
+    const { error: rpcErr } = await supabase.rpc('delete_my_account')
+    if (!rpcErr) {
+      return NextResponse.json({ ok: true, authDeleted: true })
+    }
+
     const { error: profileErr } = await supabase.from('profiles').delete().eq('id', user.id)
     if (profileErr) {
       return NextResponse.json({ error: profileErr.message }, { status: 500 })
