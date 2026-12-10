@@ -6,6 +6,7 @@ import { Image as ImageIcon, Send, X, BarChart2, Plus, Trash2, Mic, Film, Square
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import MentionAutocomplete from '../common/MentionAutocomplete'
 import { compressImage } from '@/lib/media/imageCompression'
+import { applyVoiceFilterToStream } from '@/lib/audio/voiceModifiers'
 import VoiceWaveformPlayer from '../common/VoiceWaveformPlayer'
 import { LocationPickerModal } from '../common/LocationPickerModal'
 import QuickVideoEditModal from './QuickVideoEditModal'
@@ -106,7 +107,9 @@ export default function CreatePostComposer({ onPostCreated }: CreatePostComposer
   // Audio recording helpers
   async function startRecording() {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const rawStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const processed = isMasked ? applyVoiceFilterToStream(rawStream, 'deep') : null
+      const stream = processed ? processed.stream : rawStream
       const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' })
       mediaRecorderRef.current = recorder
       audioChunksRef.current = []
@@ -123,7 +126,8 @@ export default function CreatePostComposer({ onPostCreated }: CreatePostComposer
         setAudioFile(file)
         setAudioPreview(URL.createObjectURL(audioBlob))
         setAudioDuration(recordingSeconds)
-        stream.getTracks().forEach((track) => track.stop())
+        processed?.cleanup()
+        rawStream.getTracks().forEach((track) => track.stop())
       }
 
       recorder.start(100)

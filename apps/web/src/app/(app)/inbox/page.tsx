@@ -550,6 +550,20 @@ function InboxContent(): React.JSX.Element {
     }
   }
 
+  async function handleSilentBlockWhisper(whisper: any) {
+    if (!confirm('Silently block this sender and remove the whisper? Their identity stays hidden.')) return
+    if (currentUserId && whisper.sender_id) {
+      await supabase
+        .from('user_blocks')
+        .upsert(
+          { blocker_id: currentUserId, blocked_id: whisper.sender_id },
+          { onConflict: 'blocker_id,blocked_id' }
+        )
+    }
+    await supabase.from('whispers').delete().eq('id', whisper.id)
+    setWhispers((prev) => prev.filter((w) => w.id !== whisper.id))
+  }
+
   async function handleShareWhisper(whisper: any) {
     const textToShare = `Anonymous Whisper:\n"${whisper.content}"\n\nâ€” via Private Voices`
 
@@ -728,6 +742,13 @@ function InboxContent(): React.JSX.Element {
                       >
                         {shareStatus[w.id] === 'copied' ? <Check size={13} /> : <Share2 size={13} />}
                         {shareStatus[w.id] === 'copied' ? 'Copied' : 'Share'}
+                      </button>
+                      <button
+                        onClick={() => handleSilentBlockWhisper(w)}
+                        className="text-xs px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 hover:bg-rose-500/25"
+                        title="Silently block sender & delete"
+                      >
+                        Silent Block
                       </button>
                       <button
                         onClick={() => handleDeleteWhisper(w.id)}

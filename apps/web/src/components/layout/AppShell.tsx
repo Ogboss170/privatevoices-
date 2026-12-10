@@ -36,23 +36,20 @@ export default function AppShell({
   const desktopNavItems = [
     { href: '/feed',          label: t.home,          Icon: Home, protected: false },
     { href: '/explore',       label: t.explore,       Icon: Search, protected: false },
-    { href: '/spaces',        label: 'Spaces',        Icon: Radio, protected: false },
     { href: '/fytro',         label: 'Fytro (AI)',    Icon: Sparkles, protected: false },
-    { href: '/journal',       label: 'Journal',       Icon: BookOpen, protected: true },
-    { href: '/saved',         label: 'Saved',         Icon: Bookmark, protected: true },
-    { href: '/create',        label: t.create,        Icon: PlusSquare, protected: true },
     { href: '/inbox',         label: t.inbox,         Icon: Inbox, protected: true },
     { href: '/communities',   label: t.community,     Icon: Users, protected: false },
+    { href: '/spaces',        label: 'Spaces',        Icon: Radio, protected: false },
+    { href: '/create',        label: t.create,        Icon: PlusSquare, protected: true },
     { href: '/notifications', label: t.notifications, Icon: Bell, protected: true },
-    { href: '/profile',       label: t.profile,       Icon: User, protected: true },
+    { href: '/profile',       label: 'You',           Icon: User, protected: true },
   ]
 
   const mobileBottomNavItems = [
     { href: '/feed',    label: t.home,    Icon: Home,     protected: false },
-    { href: '/explore', label: t.explore, Icon: Search,   protected: false },
     { href: '/fytro',   label: 'Fytro',   Icon: Sparkles, protected: false },
     { href: '/inbox',   label: t.inbox,   Icon: Inbox,    protected: true },
-    { href: '/profile', label: t.profile, Icon: User,     protected: true },
+    { href: '/profile', label: 'You',     Icon: User,     protected: true },
   ]
 
   useEffect(() => {

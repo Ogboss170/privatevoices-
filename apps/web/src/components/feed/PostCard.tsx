@@ -174,6 +174,25 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
   const [loadingComments, setLoadingComments] = useState(false)
   const [submittingComment, setSubmittingComment] = useState(false)
   const [isMaskedComment, setIsMaskedComment] = useState(false)
+
+  // Lock identity per thread to prevent double-dipping (Social + Mask on the same thread)
+  const existingOwnComment = currentUserId
+    ? comments.find((c) => c.author_id === currentUserId)
+    : null
+  const lockedThreadMode: 'masked' | 'social' | null = existingOwnComment
+    ? existingOwnComment.is_masked
+      ? 'masked'
+      : 'social'
+    : currentUserId && post.authorId === currentUserId
+    ? post.isMasked
+      ? 'masked'
+      : 'social'
+    : null
+
+  useEffect(() => {
+    if (lockedThreadMode === 'masked') setIsMaskedComment(true)
+    else if (lockedThreadMode === 'social') setIsMaskedComment(false)
+  }, [lockedThreadMode])
   const [showMenu, setShowMenu] = useState(false)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const [showInsightsModal, setShowInsightsModal] = useState(false)
@@ -1505,13 +1524,20 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
                 />
                 <button
                   type="button"
-                  onClick={() => setIsMaskedComment(!isMaskedComment)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all ${
+                  disabled={lockedThreadMode !== null}
+                  onClick={() => {
+                    if (lockedThreadMode === null) setIsMaskedComment(!isMaskedComment)
+                  }}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all disabled:opacity-60 disabled:cursor-not-allowed ${
                     isMaskedComment
                       ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 ring-1 ring-purple-400/50'
                       : 'text-gray-500 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-slate-800'
                   }`}
-                  title="Comment as Masked Voice"
+                  title={
+                    lockedThreadMode
+                      ? `Identity locked to ${lockedThreadMode === 'masked' ? 'Mask' : 'Social'} on this thread`
+                      : 'Comment as Masked Voice'
+                  }
                 >
                   <EyeOff size={14} />
                   <span className="hidden sm:inline">{isMaskedComment ? 'Masked' : 'Mask'}</span>
@@ -1524,6 +1550,14 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
                   {replyToComment ? 'Reply' : 'Post'}
                 </button>
               </div>
+              {lockedThreadMode && (
+                <p className="text-[10px] text-gray-400 flex items-center gap-1">
+                  <EyeOff size={10} />
+                  <span>
+                    Locked to {lockedThreadMode === 'masked' ? 'Masked' : 'Social'} identity on this thread to prevent identity leaks.
+                  </span>
+                </p>
+              )}
             </form>
           </div>
 

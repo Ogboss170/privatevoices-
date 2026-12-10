@@ -253,12 +253,19 @@ export default function FeedPage() {
           return {
             id: p.id,
             authorId: p.author_id,
-            author: {
-              id: authorData?.id || p.author_id,
-              username: authorData?.username || 'user',
-              displayName: authorData?.display_name || 'User',
-              avatarUrl: authorData?.avatar_url || null,
-            },
+            author: p.is_masked
+              ? {
+                  id: '',
+                  username: 'masked',
+                  displayName: p.masked_persona || 'Masked Voice',
+                  avatarUrl: null,
+                }
+              : {
+                  id: authorData?.id || p.author_id,
+                  username: authorData?.username || 'user',
+                  displayName: authorData?.display_name || 'User',
+                  avatarUrl: authorData?.avatar_url || null,
+                },
             communityId: p.community_id || null,
             community: p.community && !Array.isArray(p.community) && p.community.id
               ? {

@@ -93,7 +93,7 @@ export function PublicProfileModal({
         ] = await Promise.all([
           supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', targetId),
           supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', targetId),
-          supabase.from('posts').select('*', { count: 'exact', head: true }).eq('author_id', targetId),
+          supabase.from('posts').select('*', { count: 'exact', head: true }).eq('author_id', targetId).or('is_masked.is.null,is_masked.eq.false'),
           currentUserId
             ? supabase
                 .from('follows')
@@ -124,6 +124,7 @@ export function PublicProfileModal({
             .from('posts')
             .select('*, author:profiles!posts_author_id_fkey(id, username, display_name, avatar_url)')
             .eq('author_id', targetId)
+            .or('is_masked.is.null,is_masked.eq.false')
             .order('created_at', { ascending: false })
             .limit(20)
 

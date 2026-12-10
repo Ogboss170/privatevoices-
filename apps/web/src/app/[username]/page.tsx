@@ -80,7 +80,7 @@ async function getProfileData(rawUsername: string, currentUserId?: string) {
   const [{ count: followerCount }, { count: followingCount }, { count: postCount }] = await Promise.all([
     supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', profile.id),
     supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', profile.id),
-    supabase.from('posts').select('*', { count: 'exact', head: true }).eq('author_id', profile.id),
+    supabase.from('posts').select('*', { count: 'exact', head: true }).eq('author_id', profile.id).or('is_masked.is.null,is_masked.eq.false'),
   ])
 
   let isFollowing = false
@@ -101,6 +101,7 @@ async function getProfileData(rawUsername: string, currentUserId?: string) {
       .from('posts')
       .select('*, author:profiles!posts_author_id_fkey(id, username, display_name, avatar_url)')
       .eq('author_id', profile.id)
+      .or('is_masked.is.null,is_masked.eq.false')
       .order('created_at', { ascending: false })
 
     if (postRows) {
