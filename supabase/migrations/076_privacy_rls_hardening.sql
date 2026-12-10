@@ -123,6 +123,7 @@ CREATE TABLE IF NOT EXISTS public.bug_reports (
   created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
+ALTER TABLE public.bug_reports ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL;
 ALTER TABLE public.bug_reports ADD COLUMN IF NOT EXISTS platform TEXT DEFAULT 'web';
 ALTER TABLE public.bug_reports ENABLE ROW LEVEL SECURITY;
 
@@ -152,7 +153,7 @@ BEGIN
     RAISE EXCEPTION 'Not authenticated';
   END IF;
 
-  DELETE FROM public.push_tokens WHERE user_id = v_uid;
+  DELETE FROM public.user_push_tokens WHERE user_id = v_uid;
   DELETE FROM public.user_e2ee_keys WHERE user_id = v_uid;
   DELETE FROM public.privacy_settings WHERE user_id = v_uid;
   DELETE FROM public.notifications WHERE recipient_id = v_uid;
