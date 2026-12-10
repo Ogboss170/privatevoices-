@@ -28,8 +28,34 @@ export default function PublicWhisperForm({
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [shieldChecking, setShieldChecking] = useState(false)
+  const [shieldNotice, setShieldNotice] = useState<{ safe: boolean; sanitizedText?: string } | null>(null)
 
   const maxLength = 500
+
+  async function handleShieldCheck() {
+    if (!content.trim() || shieldChecking) return
+    setShieldChecking(true)
+    setShieldNotice(null)
+    try {
+      const res = await fetch('/api/fytro/shield', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: content.trim() }),
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setShieldNotice({
+          safe: Boolean(data.safe),
+          sanitizedText: data.sanitizedText,
+        })
+      }
+    } catch {
+      // ignore optional shield failure
+    } finally {
+      setShieldChecking(false)
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -249,14 +275,47 @@ export default function PublicWhisperForm({
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={loading || !content.trim()}
-          className="w-full py-3.5 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 disabled:opacity-50 text-white font-bold rounded-2xl transition-all shadow-lg shadow-purple-500/30 flex items-center justify-center space-x-2 text-sm"
-        >
-          <span>{loading ? 'Sending Whisper…' : 'Send Whisper'}</span>
-          <span>🤫</span>
-        </button>
+        {shieldNotice && (
+          <div className="p-3 rounded-xl bg-white/10 border border-white/15 text-xs text-purple-100 space-y-2">
+            <p>
+              {shieldNotice.safe
+                ? 'Fytro Shield: No obvious personal clues detected.'
+                : 'Fytro Shield spotted possible identifying clues in your wording.'}
+            </p>
+            {shieldNotice.sanitizedText && shieldNotice.sanitizedText !== content && (
+              <button
+                type="button"
+                onClick={() => {
+                  setContent(shieldNotice.sanitizedText || content)
+                  setShieldNotice(null)
+                }}
+                className="px-3 py-1 rounded-lg bg-purple-500 hover:bg-purple-600 text-white font-semibold text-[11px]"
+              >
+                Apply Fytro Mask Rewrite
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={handleShieldCheck}
+            disabled={shieldChecking || !content.trim()}
+            className="px-3.5 py-3.5 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-purple-200 font-semibold rounded-2xl transition-all text-xs shrink-0"
+            title="Check for identifying clues with Fytro"
+          >
+            {shieldChecking ? 'Checking...' : '🛡️ Fytro Check'}
+          </button>
+          <button
+            type="submit"
+            disabled={loading || !content.trim()}
+            className="flex-1 py-3.5 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 disabled:opacity-50 text-white font-bold rounded-2xl transition-all shadow-lg shadow-purple-500/30 flex items-center justify-center space-x-2 text-sm"
+          >
+            <span>{loading ? 'Sending Whisper…' : 'Send Whisper'}</span>
+            <span>🤫</span>
+          </button>
+        </div>
       </form>
 
       <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5 text-center">

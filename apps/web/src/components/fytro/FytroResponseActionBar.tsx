@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
+import Link from 'next/link'
 import {
   Copy,
   Check,
@@ -15,6 +16,7 @@ import {
   X,
   Sparkles,
   AlertTriangle,
+  EyeOff,
 } from 'lucide-react'
 import type { FytroReaction, FytroFeedbackReason } from '@private-voices/shared'
 
@@ -225,6 +227,16 @@ export function FytroResponseActionBar({
             {isSpeaking ? <VolumeX size={13} /> : <Volume2 size={13} />}
           </button>
         )}
+
+        {/* Flywheel: Post Anonymously to Community */}
+        <Link
+          href={`/create?masked=1&draft=${encodeURIComponent(content.slice(0, 800))}`}
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40 transition-colors"
+          title="Share this thought anonymously to the community"
+        >
+          <EyeOff size={12} />
+          <span>Post Anonymously</span>
+        </Link>
 
         {/* Thumbs up */}
         <button

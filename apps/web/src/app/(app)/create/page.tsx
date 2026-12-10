@@ -79,6 +79,14 @@ function CreatePostContent(): React.JSX.Element {
   const [isMasked, setIsMasked] = useState(false)
   const [maskedPersona, setMaskedPersona] = useState('Thoughtful Owl')
 
+  // Pre-fill from Fytro Flywheel (/create?masked=1&draft=...)
+  useEffect(() => {
+    const draftParam = searchParams.get('draft')
+    const maskedParam = searchParams.get('masked')
+    if (draftParam) setContent(draftParam)
+    if (maskedParam === '1' || maskedParam === 'true') setIsMasked(true)
+  }, [searchParams])
+
   // Fytro Anonymity Shield State
   const [isShieldScanning, setIsShieldScanning] = useState(false)
   const [shieldResult, setShieldResult] = useState<{
