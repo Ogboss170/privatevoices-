@@ -152,7 +152,7 @@ export default function SpacesPage(): React.JSX.Element {
               Group Voice Lounges & Spaces
             </h1>
             <p className="text-sm text-purple-200/80 leading-relaxed">
-              Drop in, listen to uncensored anonymous chats, raise your hand to speak, or host your own community audio stage.
+              Drop in to thought-led audio rooms, join live discussions openly or behind a Mask, or host your own community voice stage around a pinned prompt.
             </p>
           </div>
 

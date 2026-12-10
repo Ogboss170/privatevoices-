@@ -133,13 +133,15 @@ export default function AppShell({
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-slate-950 flex justify-center text-gray-900 dark:text-gray-100 transition-colors">
       <div className="flex w-full max-w-7xl">
-        {/* ── Sidebar (desktop: X aesthetic) ── */}
+        {/* ── Sidebar (desktop navigation) ── */}
         <aside className="hidden md:flex flex-col w-64 xl:w-72 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-r border-gray-100 dark:border-slate-800 px-4 py-4 sticky top-0 h-screen z-10 flex-shrink-0">
-          {/* Logo: X Icon Brandmark */}
+          {/* Logo: Private Voices Brandmark */}
           <div className="px-3 mb-4">
             <Link href="/feed" className="flex items-center gap-3 group w-fit">
-              <div className="w-10 h-10 rounded-full bg-gray-900 dark:bg-white flex items-center justify-center text-white dark:text-gray-900 font-black text-lg tracking-tighter shadow-sm group-hover:scale-105 transition-transform">
-                𝕏
+              <div className="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M12 2C6.48 2 2 6.48 2 12C2 14.05 2.61 15.96 3.65 17.56L2 22L6.44 20.35C8.04 21.39 9.95 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2Z" fill="white" />
+                </svg>
               </div>
               <span className="font-extrabold text-lg text-gray-900 dark:text-white tracking-tight">
                 Private Voices
