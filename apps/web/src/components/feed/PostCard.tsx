@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { Heart, MessageCircle, Repeat, Bookmark, Share2, Trash2, MoreVertical, Flag, ShieldOff, ChevronLeft, ChevronRight, X, TrendingUp, BarChart2, Pin, Mic, Film, Sparkles, Radio, EyeOff, MapPin, Languages, Loader2 } from 'lucide-react'
 import { useWebTheme } from '@/context/WebThemeContext'
 import type { Post } from '@private-voices/shared'
-import { needsTranslation } from '@private-voices/shared'
+import { needsTranslation, getScopedMaskPersona } from '@private-voices/shared'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import FormattedText from '../common/FormattedText'
 import MentionAutocomplete from '../common/MentionAutocomplete'
@@ -644,9 +644,16 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
       parent_id: replyToComment?.id || null,
     }
 
-    if (isMaskedComment) {
+    const scopedPersona = isMaskedComment
+      ? getScopedMaskPersona(
+          userRes.user.id,
+          (post as any).communityId ? `community:${(post as any).communityId}` : `thread:${post.id}`
+        )
+      : null
+
+    if (isMaskedComment && scopedPersona) {
       commentPayload.is_masked = true
-      commentPayload.masked_persona = 'Masked Voice'
+      commentPayload.masked_persona = scopedPersona
     }
 
     let { data: newComment, error } = await supabase
@@ -660,7 +667,7 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
       const fallbackComment = {
         post_id: post.id,
         author_id: userRes.user.id,
-        content: isMaskedComment ? `🎭 [Masked Voice]: ${commentText.trim()}` : commentText.trim(),
+        content: isMaskedComment ? `🎭 [${scopedPersona || 'Masked Voice'}]: ${commentText.trim()}` : commentText.trim(),
         parent_id: replyToComment?.id || null,
       }
       const retry = await supabase

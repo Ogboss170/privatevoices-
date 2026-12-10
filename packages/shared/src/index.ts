@@ -925,6 +925,38 @@ export interface PromptComment {
   isLikedByMe?: boolean;
 }
 
+// ─── Scoped Masked Identity Helper ─────────────────────────────────────────────
+const MASK_ADJECTIVES = [
+  'Quiet', 'Thoughtful', 'Candid', 'Midnight', 'Velvet', 'Silver',
+  'Wandering', 'Steady', 'Curious', 'Luminous', 'Gentle', 'Breezy',
+  'Observant', 'Silent', 'Warm', 'Amber', 'Coastal', 'Misty',
+];
+
+const MASK_ANIMALS = [
+  'Owl', 'Fox', 'Lynx', 'Raven', 'Heron', 'Otter',
+  'Crane', 'Wolf', 'Sparrow', 'Badger', 'Falcon', 'Deer',
+  'Finch', 'Panda', 'Hare', 'Seal', 'Kestrel', 'Swan',
+];
+
+/**
+ * Generates a deterministic, consistent anonymous persona for a user within a
+ * specific scope (e.g. `community:<id>` or `thread:<postId>`), so discussions
+ * stay coherent without exposing the user's identity across contexts.
+ */
+export function getScopedMaskPersona(userId: string, scopeKey: string): string {
+  const input = `${userId}::${scopeKey}`;
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const unsigned = hash >>> 0;
+  const adj = MASK_ADJECTIVES[unsigned % MASK_ADJECTIVES.length];
+  const animal = MASK_ANIMALS[Math.floor(unsigned / MASK_ADJECTIVES.length) % MASK_ANIMALS.length];
+  const tag = String((unsigned % 89) + 10);
+  return `${adj} ${animal} #${tag}`;
+}
+
 // ─── Fytro AI Assistant ───────────────────────────────────────────────────────
 export * from './fytro/systemPrompt';
 export * from './fytro/ecosystem';

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import type { DailyThoughtPrompt, PromptComment } from '@private-voices/shared'
+import { getScopedMaskPersona } from '@private-voices/shared'
 
 const FALLBACK_PROMPTS: Array<Omit<DailyThoughtPrompt, 'id' | 'isActive'>> = [
   { tag: 'Daily Reflection', prompt: 'What is an opinion or perspective you hold that you rarely share out loud?', icon: '💭' },
@@ -410,7 +411,9 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
           author_id: currentUserId,
           content: newComment.trim(),
           is_masked: commentIsMasked,
-          masked_persona: commentIsMasked ? commentMaskedPersona : null,
+          masked_persona: commentIsMasked
+            ? getScopedMaskPersona(currentUserId, `prompt:${currentPrompt.id}`)
+            : null,
         })
         .select(`
           id,
