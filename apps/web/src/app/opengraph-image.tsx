@@ -41,11 +41,11 @@ export default function OpenGraphImage() {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '900px' }}>
-          <div style={{ fontSize: '56px', fontWeight: 800, lineHeight: 1.12 }}>
+          <div style={{ fontSize: '54px', fontWeight: 800, lineHeight: 1.12 }}>
             Your voice. Your thoughts. Your space.
           </div>
           <div style={{ fontSize: '26px', color: '#c7d2fe', lineHeight: 1.35 }}>
-            Express yourself. Connect with people. Think freely.
+            Think privately with AI. Speak freely with your Mask. Connect openly as yourself.
           </div>
         </div>
 

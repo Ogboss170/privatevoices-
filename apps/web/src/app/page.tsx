@@ -65,15 +65,19 @@ export default async function LandingPage() {
       <section className="max-w-5xl mx-auto px-6 pt-20 pb-16 text-center flex flex-col items-center">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-xs font-semibold mb-6">
           <Sparkles size={14} />
-          <span>AI-Powered Social Networking Platform</span>
+          <span>An AI-Powered Social Ecosystem for Honest Expression</span>
         </div>
 
         <h1 className="text-4xl md:text-6xl font-extrabold text-gray-900 tracking-tight max-w-3xl leading-tight">
           Your voice. Your thoughts. <span className="text-brand-600">Your space.</span>
         </h1>
 
-        <p className="mt-6 text-lg text-gray-600 max-w-2xl leading-relaxed">
-          Private Voices is an AI-powered social networking platform that brings social interaction, anonymous expression, and intelligent AI assistance together in one connected ecosystem. Share thoughts, publish posts, discover communities, message privately, post anonymously, or send anonymous Whispers.
+        <p className="mt-5 text-base sm:text-lg font-semibold text-gray-800 max-w-2xl">
+          Think privately with AI. Speak freely with your Mask. Connect openly as yourself.
+        </p>
+
+        <p className="mt-3 text-base text-gray-600 max-w-2xl leading-relaxed">
+          Start on Day 1 with your private Fytro AI companion and Journal — then graduate effortlessly into Masked anonymous posts, one-way Anonymous Whispers, live Spaces, and open social conversations.
         </p>
 
         <div className="mt-10 flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
@@ -95,13 +99,13 @@ export default async function LandingPage() {
           <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-8 border border-indigo-800/40 shadow-xl space-y-4">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-semibold">
               <Bot size={14} />
-              <span>At the Heart of Private Voices &bull; Fytro</span>
+              <span>AI-Protected Expression &bull; Fytro</span>
             </div>
             <h2 className="text-2xl font-extrabold tracking-tight">
-              Your intelligent AI assistant — built right into the platform.
+              Think privately with AI — and scrub clues before you post.
             </h2>
             <p className="text-sm text-indigo-100/85 leading-relaxed">
-              At the heart of Private Voices is <strong>Fytro</strong>, an intelligent AI assistant that allows registered members to ask questions, explore ideas, learn, research, brainstorm, and have meaningful AI-powered conversations without leaving the platform.
+              At the heart of Private Voices is <strong>Fytro</strong>, your zero-judgment AI partner. Process unfiltered thoughts, brainstorm or research ideas, run <strong>Anonymity Shield</strong> to strip identifying details before posting masked, and keep your inbox shielded from abuse.
             </p>
             <div className="pt-2 flex flex-wrap gap-2 text-xs text-indigo-200">
               <span className="px-2.5 py-1 rounded-lg bg-white/10">Conversational AI Chat</span>

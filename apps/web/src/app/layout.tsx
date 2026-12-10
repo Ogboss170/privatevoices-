@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     template: '%s | Private Voices',
   },
   description:
-    'Private Voices is an AI-powered social networking platform uniting social interaction, anonymous posts & Whispers, and Fytro AI in one connected ecosystem.',
+    'An AI-powered social ecosystem built for honest expression. Think privately with AI. Speak freely with your Mask. Connect openly as yourself.',
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'https://privatevoices.app'),
   manifest: '/manifest.json',
   icons: {
@@ -25,13 +25,13 @@ export const metadata: Metadata = {
     type: 'website',
     title: 'Private Voices — Your voice. Your thoughts. Your space.',
     description:
-      'Express yourself. Connect with people. Think freely — with social posts, anonymous expression, and Fytro AI in one ecosystem.',
+      'Think privately with AI. Speak freely with your Mask. Connect openly as yourself.',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Private Voices — Your voice. Your thoughts. Your space.',
     description:
-      'Express yourself. Connect with people. Think freely — with social posts, anonymous expression, and Fytro AI in one ecosystem.',
+      'Think privately with AI. Speak freely with your Mask. Connect openly as yourself.',
   },
 }
 
