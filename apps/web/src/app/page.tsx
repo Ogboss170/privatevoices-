@@ -65,15 +65,15 @@ export default async function LandingPage() {
       <section className="max-w-5xl mx-auto px-6 pt-20 pb-16 text-center flex flex-col items-center">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-xs font-semibold mb-6">
           <Sparkles size={14} />
-          <span>Social Feed &bull; AI Assistant &bull; Anonymous Whispers &bull; Masked Posts</span>
+          <span>AI-Powered Social Networking Platform</span>
         </div>
 
         <h1 className="text-4xl md:text-6xl font-extrabold text-gray-900 tracking-tight max-w-3xl leading-tight">
-          Post &amp; interact, chat with AI, and speak <span className="text-brand-600">anonymously</span> — all in one app.
+          Your voice. Your thoughts. <span className="text-brand-600">Your space.</span>
         </h1>
 
         <p className="mt-6 text-lg text-gray-600 max-w-2xl leading-relaxed">
-          Private Voices brings social posting and communities, a Gemini/ChatGPT-style AI assistant (Fytro), one-way Anonymous Whispers, and Masked anonymous posting together in one private-first platform.
+          Private Voices is an AI-powered social networking platform that brings social interaction, anonymous expression, and intelligent AI assistance together in one connected ecosystem. Share thoughts, publish posts, discover communities, message privately, post anonymously, or send anonymous Whispers.
         </p>
 
         <div className="mt-10 flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
@@ -95,13 +95,13 @@ export default async function LandingPage() {
           <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-8 border border-indigo-800/40 shadow-xl space-y-4">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-semibold">
               <Bot size={14} />
-              <span>Meet Fytro &bull; Your Built-In AI Assistant</span>
+              <span>At the Heart of Private Voices &bull; Fytro</span>
             </div>
             <h2 className="text-2xl font-extrabold tracking-tight">
-              Chat with AI anytime — just like Gemini or ChatGPT.
+              Your intelligent AI assistant — built right into the platform.
             </h2>
             <p className="text-sm text-indigo-100/85 leading-relaxed">
-              Ask questions, brainstorm ideas, write, research, or untangle tough decisions right inside Private Voices. Switch between general assistant help, <strong>Sanctuary</strong> reflection, <strong>Challenger</strong> debate, or <strong>Anonymity Shield</strong> before you post.
+              At the heart of Private Voices is <strong>Fytro</strong>, an intelligent AI assistant that allows registered members to ask questions, explore ideas, learn, research, brainstorm, and have meaningful AI-powered conversations without leaving the platform.
             </p>
             <div className="pt-2 flex flex-wrap gap-2 text-xs text-indigo-200">
               <span className="px-2.5 py-1 rounded-lg bg-white/10">Conversational AI Chat</span>
@@ -134,10 +134,10 @@ export default async function LandingPage() {
       <section id="ecosystem" className="max-w-6xl mx-auto px-6 py-12 w-full">
         <div className="text-center max-w-2xl mx-auto mb-10">
           <h2 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">
-            One cohesive ecosystem for honest expression
+            Express yourself. Connect with people. Think freely.
           </h2>
           <p className="mt-2 text-sm text-gray-600">
-            Designed around thought-first interaction — whether you are reflecting privately, speaking masked, or connecting live.
+            Whether you want to express yourself, connect with people, speak anonymously, or explore your thoughts with AI, Private Voices gives you a space to do it all.
           </p>
         </div>
 
