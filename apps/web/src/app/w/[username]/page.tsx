@@ -1,4 +1,5 @@
 import { Metadata } from 'next'
+import Link from 'next/link'
 import PublicWhisperForm from './PublicWhisperForm'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -79,11 +80,14 @@ export default async function PublicWhisperPage({ params }: PageProps) {
       </main>
 
       <footer className="max-w-md mx-auto w-full pb-4 text-center space-y-2">
-        <p className="text-xs text-gray-400">
-          Someone has something to say. Let them say it.
+        <p className="text-xs text-gray-300">
+          Sender IDs are never stored on Whispers or shared with recipients. Automated safety screening checks text before delivery.
         </p>
         <p className="text-[11px] text-gray-500">
-          Private Voices &copy; {new Date().getFullYear()} &bull; Identity Protection Enabled
+          Private Voices &copy; {new Date().getFullYear()} &bull;{' '}
+          <Link href="/privacy#whispers" className="underline hover:text-purple-300">
+            How Whisper Protection Works
+          </Link>
         </p>
       </footer>
     </div>

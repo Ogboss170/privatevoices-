@@ -109,6 +109,7 @@ export default function SettingsPage(): React.JSX.Element {
   const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0)
   const [deleteInputText, setDeleteInputText] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [exportingData, setExportingData] = useState(false)
 
   // Logout All Confirmation Modal state
   const [showLogoutAllConfirm, setShowLogoutAllConfirm] = useState(false)
@@ -484,13 +485,54 @@ export default function SettingsPage(): React.JSX.Element {
     }
   }
 
+  async function handleDownloadData() {
+    if (!userId || exportingData) return
+    setExportingData(true)
+    try {
+      const res = await fetch('/api/account/export')
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        alert(err.error || 'Failed to export your data.')
+        return
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'private-voices-data-export.json'
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch {
+      alert('Unable to export data right now. Please try again.')
+    } finally {
+      setExportingData(false)
+    }
+  }
+
   async function handleDeleteAccount() {
     if (!userId) return
     setDeleting(true)
-    await supabase.from('profiles').delete().eq('id', userId)
-    await supabase.auth.signOut()
-    setDeleting(false)
-    router.push('/login')
+    try {
+      const res = await fetch('/api/account/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm: 'DELETE' }),
+      })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        alert(err.error || 'Account deletion failed. Please try again.')
+        setDeleting(false)
+        return
+      }
+      await supabase.auth.signOut()
+      setDeleting(false)
+      router.push('/login')
+    } catch {
+      alert('Account deletion failed. Please try again.')
+      setDeleting(false)
+    }
   }
 
   if (loading) {
@@ -1363,27 +1405,37 @@ export default function SettingsPage(): React.JSX.Element {
           Data & Privacy
         </h2>
         <div className="space-y-1 text-sm">
-          <div className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg cursor-pointer transition-colors">
+          <button
+            type="button"
+            onClick={handleDownloadData}
+            disabled={exportingData}
+            className="w-full text-left flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg cursor-pointer transition-colors disabled:opacity-60"
+          >
             <div className="flex items-center space-x-3">
               <Download size={18} className="text-gray-500" />
               <div>
-                <span className="font-semibold text-gray-800 block">Download My Data</span>
-                <span className="text-xs text-gray-400">Request archive of your posts and whispers</span>
+                <span className="font-semibold text-gray-800 block">
+                  {exportingData ? 'Preparing Data Export...' : 'Download My Data'}
+                </span>
+                <span className="text-xs text-gray-400">Download JSON archive of your profile, posts, and whispers</span>
               </div>
             </div>
             <ChevronRight size={16} className="text-gray-400" />
-          </div>
+          </button>
 
-          <div className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg cursor-pointer transition-colors">
+          <Link
+            href="/privacy#data-protection"
+            className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg cursor-pointer transition-colors"
+          >
             <div className="flex items-center space-x-3">
               <Shield size={18} className="text-gray-500" />
               <div>
-                <span className="font-semibold text-gray-800 block">Data & Privacy Information</span>
-                <span className="text-xs text-gray-400">How your data is protected and encrypted</span>
+                <span className="font-semibold text-gray-800 block">Data &amp; Privacy Information</span>
+                <span className="text-xs text-gray-400">Verified encryption, Whisper protections &amp; data controls</span>
               </div>
             </div>
             <ChevronRight size={16} className="text-gray-400" />
-          </div>
+          </Link>
         </div>
       </section>
 
@@ -1413,13 +1465,16 @@ export default function SettingsPage(): React.JSX.Element {
           About
         </h2>
         <div className="space-y-1 text-sm">
-          <div className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg cursor-pointer transition-colors">
+          <Link
+            href="/terms#community-guidelines"
+            className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg cursor-pointer transition-colors"
+          >
             <div className="flex items-center space-x-3">
               <BookOpen size={18} className="text-gray-500" />
               <span className="font-semibold text-gray-800">Community Guidelines</span>
             </div>
             <ChevronRight size={16} className="text-gray-400" />
-          </div>
+          </Link>
 
           <Link
             href="/terms"

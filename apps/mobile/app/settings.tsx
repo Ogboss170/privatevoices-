@@ -10,6 +10,8 @@ import {
   ActivityIndicator,
   Modal,
   TextInput,
+  Linking,
+  Share,
 } from 'react-native'
 import {
   ArrowLeft,
@@ -110,6 +112,7 @@ export default function SettingsScreen() {
   const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0)
   const [deleteConfirmText, setDeleteConfirmText] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [exportingData, setExportingData] = useState(false)
 
   const [userEmail, setUserEmail] = useState<string | null>(null)
 
@@ -398,14 +401,66 @@ export default function SettingsScreen() {
     }
   }
 
+  const webBaseUrl = process.env.EXPO_PUBLIC_API_URL || 'https://private-voices-web.vercel.app'
+
+  async function handleDownloadData() {
+    if (!userId || exportingData) return
+    setExportingData(true)
+    try {
+      const { data: sessionData } = await supabase.auth.getSession()
+      const token = sessionData.session?.access_token
+      if (!token) {
+        Alert.alert('Session Expired', 'Please sign in again to export your data.')
+        return
+      }
+      const res = await fetch(`${webBaseUrl}/api/account/export`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) {
+        Alert.alert('Export Failed', 'Unable to export your data right now.')
+        return
+      }
+      const jsonText = await res.text()
+      await Share.share({
+        title: 'Private Voices Data Export',
+        message: jsonText,
+      })
+    } catch {
+      Alert.alert('Export Failed', 'Unable to export your data right now.')
+    } finally {
+      setExportingData(false)
+    }
+  }
+
   async function handlePermanentDelete() {
     if (!userId) return
     setDeleting(true)
-    await supabase.from('profiles').delete().eq('id', userId)
-    await supabase.auth.signOut()
-    setDeleting(false)
-    setDeleteStep(0)
-    router.push('/login')
+    try {
+      const { data: sessionData } = await supabase.auth.getSession()
+      const token = sessionData.session?.access_token
+      let deletedViaApi = false
+      if (token) {
+        const res = await fetch(`${webBaseUrl}/api/account/delete`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ confirm: 'DELETE' }),
+        })
+        deletedViaApi = res.ok
+      }
+      if (!deletedViaApi) {
+        await supabase.from('profiles').delete().eq('id', userId)
+      }
+      await supabase.auth.signOut()
+      setDeleting(false)
+      setDeleteStep(0)
+      router.push('/login')
+    } catch {
+      setDeleting(false)
+      Alert.alert('Deletion Failed', 'Please try again or contact privacy@privatevoices.app.')
+    }
   }
 
   async function handleChangePassword() {
@@ -1281,15 +1336,24 @@ export default function SettingsScreen() {
       <View style={styles.sectionCard}>
         <Text style={styles.sectionCategoryTitle}>DATA & PRIVACY</Text>
 
-        <TouchableOpacity style={styles.rowItem} activeOpacity={0.7}>
+        <TouchableOpacity
+          style={styles.rowItem}
+          activeOpacity={0.7}
+          onPress={handleDownloadData}
+          disabled={exportingData}
+        >
           <View style={styles.rowLeft}>
             <Download size={18} color={colors.gray600} />
-            <Text style={styles.rowLabel}>Download My Data</Text>
+            <Text style={styles.rowLabel}>{exportingData ? 'Preparing Export...' : 'Download My Data'}</Text>
           </View>
           <ChevronRight size={18} color={colors.gray400} />
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.rowItem} activeOpacity={0.7}>
+        <TouchableOpacity
+          style={styles.rowItem}
+          activeOpacity={0.7}
+          onPress={() => Linking.openURL(`${webBaseUrl}/privacy#data-protection`)}
+        >
           <View style={styles.rowLeft}>
             <Shield size={18} color={colors.gray600} />
             <Text style={styles.rowLabel}>Data & Privacy</Text>
@@ -1349,7 +1413,11 @@ export default function SettingsScreen() {
           <ChevronRight size={18} color={colors.gray400} />
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.rowItem} activeOpacity={0.7}>
+        <TouchableOpacity
+          style={styles.rowItem}
+          activeOpacity={0.7}
+          onPress={() => Linking.openURL(`${webBaseUrl}/terms#community-guidelines`)}
+        >
           <View style={styles.rowLeft}>
             <BookOpen size={18} color={colors.gray600} />
             <Text style={styles.rowLabel}>Community Guidelines</Text>
@@ -1357,7 +1425,11 @@ export default function SettingsScreen() {
           <ChevronRight size={18} color={colors.gray400} />
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.rowItem} activeOpacity={0.7}>
+        <TouchableOpacity
+          style={styles.rowItem}
+          activeOpacity={0.7}
+          onPress={() => Linking.openURL(`${webBaseUrl}/terms`)}
+        >
           <View style={styles.rowLeft}>
             <FileText size={18} color={colors.gray600} />
             <Text style={styles.rowLabel}>Terms & Conditions</Text>
@@ -1365,7 +1437,11 @@ export default function SettingsScreen() {
           <ChevronRight size={18} color={colors.gray400} />
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.rowItem} activeOpacity={0.7}>
+        <TouchableOpacity
+          style={styles.rowItem}
+          activeOpacity={0.7}
+          onPress={() => Linking.openURL(`${webBaseUrl}/privacy`)}
+        >
           <View style={styles.rowLeft}>
             <Shield size={18} color={colors.gray600} />
             <Text style={styles.rowLabel}>Privacy Policy</Text>

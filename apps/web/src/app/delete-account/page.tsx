@@ -40,7 +40,7 @@ export default function DeleteAccountPage() {
             <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 flex items-start space-x-3">
               <AlertTriangle className="text-amber-600 shrink-0 mt-0.5" size={18} />
               <p className="text-xs text-amber-900 dark:text-amber-300">
-                Deleting your account is permanent and irreversible. All personal information, audio recordings, published posts, and chat histories will be permanently removed.
+                Deleting your account is permanent and irreversible. All personal information, audio recordings, published posts, and chat histories will be permanently removed. You can download a copy of your data first via <strong>Settings &rarr; Data &amp; Privacy &rarr; Download My Data</strong>.
               </p>
             </div>
 

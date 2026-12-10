@@ -2750,7 +2750,7 @@ export default function ChatDrawer({
                   <span>Forward-Secret Encryption</span>
                 </div>
                 <p className="text-[11px] leading-relaxed text-emerald-800">
-                  Messages and audio whispers sent with @{partner.username} are encrypted using client-side Web Cryptography.
+                  Direct messages sent with @{partner.username} are encrypted using client-side Web Cryptography when both participants have Web E2EE keys registered.
                 </p>
               </div>
 

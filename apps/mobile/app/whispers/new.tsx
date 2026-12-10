@@ -84,10 +84,10 @@ export default function NewWhisperScreen() {
     })
 
     if (!error) {
-      // Send notification to recipient
+      // Send notification to recipient without attaching sender actor_id
       await supabase.from('notifications').insert({
         recipient_id: recipient.id,
-        actor_id: currentUserId,
+        actor_id: null,
         type: 'whisper_received',
         title: 'Anonymous Whisper Received 🤫',
         message: 'Someone sent you an anonymous Whisper.',
