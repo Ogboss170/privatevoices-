@@ -65,15 +65,15 @@ export default async function LandingPage() {
       <section className="max-w-5xl mx-auto px-6 pt-20 pb-16 text-center flex flex-col items-center">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-xs font-semibold mb-6">
           <Sparkles size={14} />
-          <span>Thought-First Social &amp; Mind Space</span>
+          <span>Social Feed &bull; AI Assistant &bull; Anonymous Whispers &bull; Masked Posts</span>
         </div>
 
         <h1 className="text-4xl md:text-6xl font-extrabold text-gray-900 tracking-tight max-w-3xl leading-tight">
-          Think out loud. Share openly or masked. <span className="text-brand-600">Own your voice.</span>
+          Post &amp; interact, chat with AI, and speak <span className="text-brand-600">anonymously</span> — all in one app.
         </h1>
 
         <p className="mt-6 text-lg text-gray-600 max-w-2xl leading-relaxed">
-          Private Voices is a thought-first social ecosystem where reflection comes before performance — uniting candid Voices, Anonymous Whispers, live audio Spaces, private DMs &amp; calls, and Fytro, your personal Mind Space.
+          Private Voices brings social posting and communities, a Gemini/ChatGPT-style AI assistant (Fytro), one-way Anonymous Whispers, and Masked anonymous posting together in one private-first platform.
         </p>
 
         <div className="mt-10 flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
@@ -95,18 +95,18 @@ export default async function LandingPage() {
           <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-8 border border-indigo-800/40 shadow-xl space-y-4">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-semibold">
               <Bot size={14} />
-              <span>Meet Fytro &bull; Private Mind Space</span>
+              <span>Meet Fytro &bull; Your Built-In AI Assistant</span>
             </div>
             <h2 className="text-2xl font-extrabold tracking-tight">
-              Think it through before you share it with the world.
+              Chat with AI anytime — just like Gemini or ChatGPT.
             </h2>
             <p className="text-sm text-indigo-100/85 leading-relaxed">
-              Fytro is your private AI thought partner inside Private Voices. Untangle raw feelings in <strong>Sanctuary</strong> mode, stress-test strong opinions in <strong>Challenger</strong> mode, or run drafts through <strong>Anonymity Shield</strong> to catch accidental identifying details before posting masked.
+              Ask questions, brainstorm ideas, write, research, or untangle tough decisions right inside Private Voices. Switch between general assistant help, <strong>Sanctuary</strong> reflection, <strong>Challenger</strong> debate, or <strong>Anonymity Shield</strong> before you post.
             </p>
             <div className="pt-2 flex flex-wrap gap-2 text-xs text-indigo-200">
-              <span className="px-2.5 py-1 rounded-lg bg-white/10">Sanctuary &amp; Challenger Modes</span>
+              <span className="px-2.5 py-1 rounded-lg bg-white/10">Conversational AI Chat</span>
               <span className="px-2.5 py-1 rounded-lg bg-white/10">Anonymity Shield Audit</span>
-              <span className="px-2.5 py-1 rounded-lg bg-white/10">User-Controlled Memory Vault</span>
+              <span className="px-2.5 py-1 rounded-lg bg-white/10">User-Controlled Memory</span>
             </div>
           </div>
 
@@ -146,9 +146,9 @@ export default async function LandingPage() {
             <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center mb-4">
               <Mic size={20} />
             </div>
-            <h3 className="font-bold text-gray-900 text-lg mb-2">Thought-First Feed &amp; Masked Voices</h3>
+            <h3 className="font-bold text-gray-900 text-lg mb-2">Post &amp; Post Anonymously</h3>
             <p className="text-gray-500 text-sm leading-relaxed">
-              Publish written thoughts, voice notes, images, and vertical video — openly under your profile or behind a Mask when you need space to be candid.
+              Share posts, voice notes, images, and videos and interact with others — or toggle Mask mode to post anonymously without showing your profile.
             </p>
           </div>
 

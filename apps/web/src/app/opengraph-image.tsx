@@ -41,11 +41,11 @@ export default function OpenGraphImage() {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '900px' }}>
-          <div style={{ fontSize: '56px', fontWeight: 800, lineHeight: 1.12 }}>
-            Think out loud. Share openly or masked. Own your voice.
+          <div style={{ fontSize: '54px', fontWeight: 800, lineHeight: 1.12 }}>
+            Post, chat with AI, and speak anonymously — all in one app.
           </div>
           <div style={{ fontSize: '26px', color: '#c7d2fe', lineHeight: 1.35 }}>
-            Thought-first feed &bull; Fytro Mind Space &bull; Live Audio Spaces &bull; Anonymous Whispers
+            Social Feed &bull; Fytro AI Assistant &bull; Anonymous Whispers &bull; Masked Posts
           </div>
         </div>
 

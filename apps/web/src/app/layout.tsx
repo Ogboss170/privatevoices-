@@ -9,11 +9,11 @@ import { GlobalLiveSpaceModal } from '@/components/spaces/GlobalLiveSpaceModal'
 
 export const metadata: Metadata = {
   title: {
-    default: 'Private Voices — Thought-First Social & Mind Space',
+    default: 'Private Voices — Post, Chat with AI & Speak Anonymously',
     template: '%s | Private Voices',
   },
   description:
-    'Think out loud, share openly or masked, receive anonymous Whispers, join live audio Spaces, and reflect with Fytro.',
+    'Post and interact with your community, chat with Fytro AI like Gemini or ChatGPT, send anonymous Whispers, and post anonymously behind a Mask.',
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'https://privatevoices.app'),
   manifest: '/manifest.json',
   icons: {
@@ -23,15 +23,15 @@ export const metadata: Metadata = {
   openGraph: {
     siteName: 'Private Voices',
     type: 'website',
-    title: 'Private Voices — Thought-First Social & Mind Space',
+    title: 'Private Voices — Post, Chat with AI & Speak Anonymously',
     description:
-      'Think out loud, share openly or masked, receive anonymous Whispers, join live audio Spaces, and reflect with Fytro.',
+      'Post and interact with your community, chat with Fytro AI like Gemini or ChatGPT, send anonymous Whispers, and post anonymously behind a Mask.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Private Voices — Thought-First Social & Mind Space',
+    title: 'Private Voices — Post, Chat with AI & Speak Anonymously',
     description:
-      'Think out loud, share openly or masked, receive anonymous Whispers, join live audio Spaces, and reflect with Fytro.',
+      'Post and interact with your community, chat with Fytro AI like Gemini or ChatGPT, send anonymous Whispers, and post anonymously behind a Mask.',
   },
 }
 

@@ -113,7 +113,7 @@ const DEFAULT_WELCOME_MSG: Message = {
   id: 'welcome',
   role: 'assistant',
   content:
-    "Welcome to your Mind Space. I'm Fytro.\n\nHere, you can think freely, untangle difficult feelings, or review confidential thoughts before sharing them. Powered by high-speed intelligence and user-sovereign memory.",
+    "Hi! I'm Fytro, your built-in AI assistant on Private Voices.\n\nAsk me anything — brainstorm, write, research, solve problems, untangle tough thoughts, or check a draft with Anonymity Shield before you post.",
   timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
 }
 
