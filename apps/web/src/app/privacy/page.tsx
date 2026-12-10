@@ -56,7 +56,7 @@ export default function PrivacyPolicyPage() {
                   <strong>Transport &amp; Storage Encryption:</strong> All traffic between our apps and backend services is encrypted in transit using HTTPS/TLS (and WSS for real-time signaling), and database/media storage is encrypted at rest via Supabase infrastructure.
                 </li>
                 <li>
-                  <strong>Direct Messages (Web E2EE):</strong> On the Web app, direct messages between users who both have registered Web E2EE public keys use client-side Web Cryptography (<code>ECDH P-256</code> with per-message ephemeral sender keys and <code>AES-GCM 256-bit</code>), with private keys stored locally in browser IndexedDB. If a participant does not have a Web E2EE key registered (for example, on Mobile), messages fall back to TLS transport and server-side storage encryption.
+                  <strong>Direct Messages (E2EE):</strong> Across both Web and Mobile, direct messages between users who both have registered E2EE public keys use client-side Web Cryptography (<code>ECDH P-256</code> with per-message ephemeral sender keys and <code>AES-GCM 256-bit</code>), with private keys stored locally in browser IndexedDB (Web) or Expo SecureStore (Mobile). If a participant has not registered an E2EE key, messages fall back to TLS transport and server-side storage encryption.
                 </li>
                 <li>
                   <strong>Voice &amp; Video Calls:</strong> Live WebRTC audio/video streams use peer-to-peer DTLS-SRTP media encryption in transit, with call signaling over TLS/WSS.

@@ -58,6 +58,7 @@ import { supabase } from '../lib/supabase'
 import { colors } from '../constants/colors'
 import { useTheme } from '../context/ThemeContext'
 import { useMobileWebRTC } from './useMobileWebRTC'
+import { useMobileE2EEBridge } from './MobileE2EEBridge'
 import { MobileWebRTCBridge } from './MobileWebRTCBridge'
 import type { DMCallType, DMCallStatus } from '@private-voices/shared'
 
@@ -258,6 +259,62 @@ export function ChatModal({
   const partnerUsername = partner?.username || 'user'
   const partnerAvatar = partner?.avatarUrl || partner?.avatar_url || null
 
+  const { bridgeElement: e2eeBridgeElement, api: e2eeApi } = useMobileE2EEBridge()
+  const [partnerPublicKey, setPartnerPublicKey] = useState<string | null>(null)
+
+  async function decryptMessageIfNeeded(msg: any) {
+    if (
+      !msg?.is_e2ee ||
+      !msg?.encrypted_payload ||
+      !msg?.encryption_iv ||
+      !msg?.sender_ephemeral_key ||
+      !currentUserId
+    ) {
+      return msg
+    }
+    try {
+      const plaintext = await e2eeApi.decryptText(
+        {
+          ciphertext: msg.encrypted_payload,
+          iv: msg.encryption_iv,
+          senderEphemeralPublicKey: msg.sender_ephemeral_key,
+        },
+        currentUserId
+      )
+      return { ...msg, content: plaintext }
+    } catch {
+      return { ...msg, content: '🔒 [Encrypted Message]' }
+    }
+  }
+
+  useEffect(() => {
+    if (!visible || !currentUserId) return
+    let active = true
+    async function initMobileE2EE() {
+      const keys = await e2eeApi.ensureIdentityKeys(currentUserId)
+      if (keys && active) {
+        await supabase
+          .from('user_e2ee_keys')
+          .upsert(
+            { user_id: currentUserId, public_key_spki: keys.publicKeySpki },
+            { onConflict: 'user_id' }
+          )
+      }
+      if (partnerId && active) {
+        const { data: pKey } = await supabase
+          .from('user_e2ee_keys')
+          .select('public_key_spki')
+          .eq('user_id', partnerId)
+          .maybeSingle()
+        if (active) setPartnerPublicKey(pKey?.public_key_spki || null)
+      }
+    }
+    initMobileE2EE()
+    return () => {
+      active = false
+    }
+  }, [visible, currentUserId, partnerId])
+
   useEffect(() => {
     if (!visible || !conversationId) return
 
@@ -273,7 +330,8 @@ export function ChatModal({
         if (error) {
           console.error('Error loading messages:', error)
         } else {
-          setMessages(data ?? [])
+          const decrypted = await Promise.all((data ?? []).map((m) => decryptMessageIfNeeded(m)))
+          setMessages(decrypted)
           setTimeout(() => {
             flatListRef.current?.scrollToEnd({ animated: false })
           }, 150)
@@ -327,10 +385,11 @@ export function ChatModal({
           table: 'messages',
           filter: `conversation_id=eq.${conversationId}`,
         },
-        (payload) => {
+        async (payload) => {
+          const incoming = await decryptMessageIfNeeded(payload.new)
           setMessages((prev) => {
-            if (prev.some((m) => m.id === payload.new.id)) return prev
-            return [...prev, payload.new]
+            if (prev.some((m) => m.id === incoming.id)) return prev
+            return [...prev, incoming]
           })
           setIsPartnerTyping(false)
           setTimeout(() => {
@@ -1109,12 +1168,33 @@ export function ChatModal({
         }
       }
 
+      let isE2ee = false
+      let encryptedPayload: string | null = null
+      let encryptionIv: string | null = null
+      let senderEphemeralKey: string | null = null
+
+      if (!uploadedUrl && partnerPublicKey && messageContent) {
+        try {
+          const enc = await e2eeApi.encryptText(messageContent, partnerPublicKey)
+          isE2ee = true
+          encryptedPayload = enc.ciphertext
+          encryptionIv = enc.iv
+          senderEphemeralKey = enc.senderEphemeralPublicKey
+        } catch {
+          // Fall back to transport/at-rest encryption if bridge not ready
+        }
+      }
+
       const { data: newMsg, error } = await supabase
         .from('messages')
         .insert({
           conversation_id: conversationId,
           sender_id: currentUserId,
-          content: messageContent,
+          content: isE2ee ? '🔒 [End-to-End Encrypted Message]' : messageContent,
+          is_e2ee: isE2ee,
+          encrypted_payload: encryptedPayload,
+          encryption_iv: encryptionIv,
+          sender_ephemeral_key: senderEphemeralKey,
           image_url: uploadedUrl,
           media_type: uploadedUrl ? 'image' : 'text',
           is_disappearing: isVanishMode,
@@ -1130,13 +1210,14 @@ export function ChatModal({
         setMessages((prev) => prev.filter((m) => m.id !== tempId))
         Alert.alert('Send Failed', error.message || 'Unable to send message.')
       } else if (newMsg) {
-        setMessages((prev) => prev.map((m) => (m.id === tempId ? newMsg : m)))
+        const displayMsg = isE2ee ? { ...newMsg, content: messageContent } : newMsg
+        setMessages((prev) => prev.map((m) => (m.id === tempId ? displayMsg : m)))
 
         // Update conversation last_message & timestamp
         await supabase
           .from('conversations')
           .update({
-            last_message: messageContent,
+            last_message: isE2ee ? '🔒 Encrypted message' : messageContent,
             last_message_at: new Date().toISOString(),
           })
           .eq('id', conversationId)
@@ -1198,6 +1279,7 @@ export function ChatModal({
       onRequestClose={onClose}
     >
       <SafeAreaView style={[styles.safeArea, { backgroundColor: COSMOS_BG }]} edges={['top', 'bottom']}>
+        {e2eeBridgeElement}
         <KeyboardAvoidingView
           style={[styles.keyboardContainer, { backgroundColor: COSMOS_BG }]}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
