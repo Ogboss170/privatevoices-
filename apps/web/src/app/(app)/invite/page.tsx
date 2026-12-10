@@ -45,12 +45,14 @@ export default function InviteFriendsPage(): React.JSX.Element {
           setDisplayName(prof.display_name || prof.username)
         }
 
-        // Count users who joined via referral
+        // Count eligible users who joined via referral (exclude self & banned accounts)
         try {
           const { count, error: countErr } = await supabase
             .from('profiles')
             .select('id', { count: 'exact', head: true })
             .eq('referred_by', data.user.id)
+            .neq('id', data.user.id)
+            .or('is_banned.is.null,is_banned.eq.false')
 
           if (countErr) {
             console.warn('Referral count query notice:', countErr.message)

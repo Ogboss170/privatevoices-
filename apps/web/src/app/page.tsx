@@ -209,6 +209,7 @@ export default async function LandingPage() {
         <div className="max-w-6xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p>&copy; {new Date().getFullYear()} Private Voices. All rights reserved.</p>
           <div className="flex flex-wrap items-center justify-center gap-6">
+            <Link href="/feedback" className="hover:text-gray-800">Feedback &amp; Bugs</Link>
             <Link href="/privacy" className="hover:text-gray-800">Privacy Policy</Link>
             <Link href="/terms" className="hover:text-gray-800">Terms of Service</Link>
             <Link href="/delete-account" className="hover:text-gray-800">Delete Account</Link>

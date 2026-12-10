@@ -172,6 +172,47 @@ export default function CommunitiesPage(): React.JSX.Element {
         </div>
       </div>
 
+      {/* Community Onboarding Banner (shown until user joins their first community) */}
+      {!loading && currentUserId && joinedCommunityIds.length === 0 && communities.length > 0 && (
+        <div className="card p-5 border border-indigo-200/80 bg-gradient-to-br from-indigo-50/80 via-white to-purple-50/60 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-100 px-2.5 py-0.5 rounded-full">
+                <Sparkles size={12} />
+                Community Onboarding
+              </span>
+              <h2 className="text-base font-extrabold text-gray-900 mt-1.5">
+                Join your first Private Voices community
+              </h2>
+              <p className="text-xs text-gray-600 mt-0.5">
+                1. Pick a topic below &bull; 2. Review community rules &bull; 3. Share thoughts or listen in live rooms.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {communities.slice(0, 3).map((starter) => (
+              <div
+                key={starter.id}
+                className="p-3 rounded-2xl bg-white border border-gray-200/80 flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <div className="font-bold text-xs text-gray-900 truncate">{starter.name}</div>
+                  <div className="text-[11px] text-gray-500 truncate">{starter.category || 'Topic'}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleToggleJoin(starter.id, starter.privacy === 'private')}
+                  className="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-bold shrink-0"
+                >
+                  Join
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Community Grid */}
       {loading ? (
         <div className="card p-12 text-center text-gray-400">

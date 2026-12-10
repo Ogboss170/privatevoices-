@@ -9,6 +9,7 @@ import { compressImage } from '@/lib/media/imageCompression'
 import EditProfileModal from '@/components/profile/EditProfileModal'
 import FollowListModal from '@/components/profile/FollowListModal'
 import PostCard from '@/components/feed/PostCard'
+import { UserBadgesRow } from '@/components/common/PlatformBadge'
 import type { Post } from '@private-voices/shared'
 import { extractPostMediaAndCleanContent } from '@private-voices/shared'
 import { useRouter } from 'next/navigation'
@@ -27,6 +28,7 @@ export default function ProfileDashboardPage(): React.JSX.Element {
   const [followModalTab, setFollowModalTab] = useState<'followers' | 'following'>('followers')
   const [activeSection, setActiveSection] = useState<'posts' | 'voices' | 'reposts' | 'tagged' | 'saved'>('posts')
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [userBadges, setUserBadges] = useState<string[]>([])
   const avatarInputRef = useRef<HTMLInputElement>(null)
 
   const fetchUserData = useCallback(async () => {
@@ -39,14 +41,18 @@ export default function ProfileDashboardPage(): React.JSX.Element {
 
     const userId = userRes.user.id
 
-    const [{ data: prof }, { data: priv }, { count: followerCount }, { count: followingCount }, { count: postCount }] =
+    const [{ data: prof }, { data: priv }, { count: followerCount }, { count: followingCount }, { count: postCount }, { data: badgeRows }] =
       await Promise.all([
         supabase.from('profiles').select('*').eq('id', userId).single(),
         supabase.from('privacy_settings').select('*').eq('user_id', userId).single(),
         supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', userId),
         supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', userId),
         supabase.from('posts').select('*', { count: 'exact', head: true }).eq('author_id', userId),
+        supabase.from('user_badges').select('badge_id').eq('user_id', userId).is('revoked_at', null),
       ])
+    if (badgeRows) {
+      setUserBadges(badgeRows.map((b: any) => b.badge_id))
+    }
 
     setProfile(prof)
     setPrivacy(priv)
@@ -322,9 +328,10 @@ export default function ProfileDashboardPage(): React.JSX.Element {
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="text-xl font-bold text-gray-900">{profile.display_name}</h1>
                   {profile.is_private && <Lock size={16} className="text-brand-600" />}
+                  <UserBadgesRow badges={userBadges} size={15} showLabels />
                 </div>
                 <p className="text-sm text-gray-500">@{profile.username}</p>
               </div>

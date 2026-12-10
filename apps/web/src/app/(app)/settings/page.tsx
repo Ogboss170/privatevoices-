@@ -1498,13 +1498,16 @@ export default function SettingsPage(): React.JSX.Element {
             <ChevronRight size={16} className="text-gray-400" />
           </Link>
 
-          <div className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg cursor-pointer transition-colors">
+          <Link
+            href="/feedback"
+            className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg cursor-pointer transition-colors"
+          >
             <div className="flex items-center space-x-3">
               <HelpCircle size={18} className="text-gray-500" />
-              <span className="font-semibold text-gray-800">Help & Support</span>
+              <span className="font-semibold text-gray-800">Help &amp; Support / Bug Report</span>
             </div>
             <ChevronRight size={16} className="text-gray-400" />
-          </div>
+          </Link>
 
           <div className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg cursor-pointer transition-colors">
             <div className="flex items-center space-x-3">

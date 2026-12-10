@@ -1449,10 +1449,14 @@ export default function SettingsScreen() {
           <ChevronRight size={18} color={colors.gray400} />
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.rowItem} activeOpacity={0.7}>
+        <TouchableOpacity
+          style={styles.rowItem}
+          activeOpacity={0.7}
+          onPress={() => Linking.openURL(`${webBaseUrl}/feedback`)}
+        >
           <View style={styles.rowLeft}>
             <HelpCircle size={18} color={colors.gray600} />
-            <Text style={styles.rowLabel}>Help & Support</Text>
+            <Text style={styles.rowLabel}>Help &amp; Support / Bug Report</Text>
           </View>
           <ChevronRight size={18} color={colors.gray400} />
         </TouchableOpacity>

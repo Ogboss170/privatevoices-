@@ -167,6 +167,31 @@ export default function CommunitiesScreen() {
           data={communities}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
+          ListHeaderComponent={
+            joinedIds.length === 0 ? (
+              <View
+                style={{
+                  backgroundColor: '#eef2ff',
+                  borderColor: '#c7d2fe',
+                  borderWidth: 1,
+                  borderRadius: 16,
+                  padding: 14,
+                  marginBottom: 12,
+                  gap: 6,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#4338ca' }}>
+                  COMMUNITY ONBOARDING
+                </Text>
+                <Text style={{ fontSize: 15, fontWeight: '700', color: '#111827' }}>
+                  Join your first community
+                </Text>
+                <Text style={{ fontSize: 12, color: '#4b5563', lineHeight: 17 }}>
+                  1. Tap Join on a topic below  2. Read its community rules  3. Share thoughts or listen in live rooms.
+                </Text>
+              </View>
+            ) : null
+          }
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.brand} />
           }
