@@ -135,6 +135,26 @@ export default function PublicWhisperForm({
     )
   }
 
+  if (whisperVisibility === 'followers') {
+    return (
+      <div className="bg-white/10 backdrop-blur-xl border border-white/15 rounded-3xl p-8 text-center space-y-4 shadow-2xl">
+        <div className="w-16 h-16 bg-purple-500/20 rounded-full flex items-center justify-center mx-auto text-3xl">
+          🔒
+        </div>
+        <h2 className="text-2xl font-bold text-white">Followers-Only Whispers</h2>
+        <p className="text-gray-300 text-sm">
+          <span className="font-semibold text-purple-300">@{recipient.username}</span> only accepts Whispers from followers inside Private Voices.
+        </p>
+        <Link
+          href={`/${encodeURIComponent(recipient.username)}`}
+          className="inline-block px-6 py-2.5 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white rounded-full font-medium text-sm transition-all shadow-lg"
+        >
+          View @{recipient.username}&apos;s Profile
+        </Link>
+      </div>
+    )
+  }
+
   if (sent) {
     return (
       <div className="bg-white/10 backdrop-blur-xl border border-white/15 rounded-3xl p-8 text-center space-y-5 shadow-2xl animate-fade-in">

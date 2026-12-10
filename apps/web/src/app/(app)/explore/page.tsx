@@ -17,6 +17,8 @@ import {
   ShieldCheck,
   Flame,
   MapPin,
+  Radio,
+  Bot,
 } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import PostCard from '@/components/feed/PostCard'
@@ -46,6 +48,7 @@ function ExploreContent(): React.JSX.Element {
   const [voices, setVoices] = useState<Post[]>([])
   const [communities, setCommunities] = useState<any[]>([])
   const [places, setPlaces] = useState<any[]>([])
+  const [liveSpaces, setLiveSpaces] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
 
   // Sync state if URL query params change (e.g. from clicking a #hashtag link)
@@ -148,14 +151,16 @@ function ExploreContent(): React.JSX.Element {
 
         if (!cleanTerm) {
           // Default / Explore Mode: fetch recommended & top items
-          const [{ data: profs }, { data: comms }, { data: topPosts }] = await Promise.all([
+          const [{ data: profs }, { data: comms }, { data: topPosts }, { data: spacesData }] = await Promise.all([
             supabase.from('profiles').select('*').limit(6),
             supabase.from('communities').select('*').limit(6),
             supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(6),
+            supabase.from('spaces').select('id, title, topic, speaker_count, listener_count').eq('status', 'live').order('created_at', { ascending: false }).limit(4),
           ])
 
           setProfiles(profs ?? [])
           setCommunities(comms ?? [])
+          setLiveSpaces(spacesData ?? [])
           const formattedPosts = await formatPosts(topPosts ?? [])
           setVoices(formattedPosts)
         } else {
@@ -337,6 +342,47 @@ function ExploreContent(): React.JSX.Element {
           </div>
         )}
       </div>
+
+      {/* ── Live Spaces & Fytro Discovery Strip ── */}
+      {!isSearching && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Link
+            href="/spaces"
+            className="card p-4 border border-purple-200/70 bg-gradient-to-br from-purple-50 to-white hover:shadow-md transition-all flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center shrink-0">
+                <Radio size={18} />
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-sm text-gray-900 truncate">
+                  Live Audio Spaces {liveSpaces.length > 0 ? `(${liveSpaces.length} Live)` : ''}
+                </div>
+                <div className="text-xs text-gray-500 truncate">
+                  {liveSpaces[0]?.title || 'Join thought-led voice lounges'}
+                </div>
+              </div>
+            </div>
+            <ArrowRight size={16} className="text-purple-500 shrink-0" />
+          </Link>
+
+          <Link
+            href="/fytro"
+            className="card p-4 border border-indigo-200/70 bg-gradient-to-br from-indigo-50 to-white hover:shadow-md transition-all flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                <Bot size={18} />
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-sm text-gray-900 truncate">Fytro Mind Space</div>
+                <div className="text-xs text-gray-500 truncate">Reflect, challenge ideas, or scan drafts</div>
+              </div>
+            </div>
+            <ArrowRight size={16} className="text-indigo-500 shrink-0" />
+          </Link>
+        </div>
+      )}
 
       {/* ── Multi-Tab Switcher ── */}
       <div className="flex border-b border-gray-200 gap-1 overflow-x-auto no-scrollbar">

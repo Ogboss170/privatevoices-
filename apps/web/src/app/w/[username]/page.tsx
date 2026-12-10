@@ -12,22 +12,29 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const rawUsername = decodeURIComponent(resolvedParams.username)
   const cleanUsername = rawUsername.replace(/^@/, '')
 
-  const title = `Send an Anonymous Whisper to @${cleanUsername} | Private Voices`
-  const description = `Receive honest thoughts from people around you — anonymously.`
+  const title = `Send an Anonymous Whisper to @${cleanUsername}`
+  const description = `Receive honest thoughts from people around you — anonymously on Private Voices.`
+  const canonicalPath = `/w/${encodeURIComponent(cleanUsername)}`
 
   return {
     title,
     description,
+    alternates: {
+      canonical: canonicalPath,
+    },
     openGraph: {
-      title,
+      title: `${title} | Private Voices`,
       description,
+      url: canonicalPath,
       type: 'website',
       siteName: 'Private Voices',
+      images: [{ url: `${canonicalPath}/opengraph-image`, width: 1200, height: 630, alt: title }],
     },
     twitter: {
-      card: 'summary',
-      title,
+      card: 'summary_large_image',
+      title: `${title} | Private Voices`,
       description,
+      images: [`${canonicalPath}/opengraph-image`],
     },
   }
 }

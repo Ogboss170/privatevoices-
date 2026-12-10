@@ -9,10 +9,11 @@ import { GlobalLiveSpaceModal } from '@/components/spaces/GlobalLiveSpaceModal'
 
 export const metadata: Metadata = {
   title: {
-    default: 'Private Voices',
+    default: 'Private Voices — Thought-First Social & Mind Space',
     template: '%s | Private Voices',
   },
-  description: 'Express yourself. Connect with people. Speak freely — with privacy at the center.',
+  description:
+    'Think out loud, share openly or masked, receive anonymous Whispers, join live audio Spaces, and reflect with Fytro.',
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'https://privatevoices.app'),
   manifest: '/manifest.json',
   icons: {
@@ -22,6 +23,15 @@ export const metadata: Metadata = {
   openGraph: {
     siteName: 'Private Voices',
     type: 'website',
+    title: 'Private Voices — Thought-First Social & Mind Space',
+    description:
+      'Think out loud, share openly or masked, receive anonymous Whispers, join live audio Spaces, and reflect with Fytro.',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Private Voices — Thought-First Social & Mind Space',
+    description:
+      'Think out loud, share openly or masked, receive anonymous Whispers, join live audio Spaces, and reflect with Fytro.',
   },
 }
 

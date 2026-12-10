@@ -14,9 +14,54 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { username } = await params
   const cleanUsername = decodeURIComponent(username).replace(/^@/, '')
+  const supabase = await createSupabaseServerClient()
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('username, display_name, bio, avatar_url, is_private')
+    .ilike('username', cleanUsername)
+    .maybeSingle()
+
+  if (!profile) {
+    return {
+      title: `@${cleanUsername} not found`,
+      robots: { index: false, follow: false },
+    }
+  }
+
+  const displayName = profile.display_name || `@${profile.username}`
+  const title = `${displayName} (@${profile.username})`
+  const description = profile.is_private
+    ? `@${profile.username} has a private profile on Private Voices.`
+    : profile.bio?.trim() ||
+      `Read thoughts, join Spaces, and send anonymous Whispers to @${profile.username} on Private Voices.`
+  const canonicalPath = `/${encodeURIComponent(profile.username)}`
+
   return {
-    title: `@${cleanUsername}`,
-    description: `View @${cleanUsername}'s profile on Private Voices`,
+    title,
+    description,
+    alternates: {
+      canonical: canonicalPath,
+    },
+    robots: profile.is_private
+      ? { index: false, follow: false }
+      : { index: true, follow: true },
+    openGraph: {
+      type: 'profile',
+      username: profile.username,
+      title: `${title} | Private Voices`,
+      description,
+      url: canonicalPath,
+      images: profile.avatar_url
+        ? [{ url: profile.avatar_url, alt: displayName }]
+        : [{ url: `${canonicalPath}/opengraph-image`, width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} | Private Voices`,
+      description,
+      images: [profile.avatar_url || `${canonicalPath}/opengraph-image`],
+    },
   }
 }
 
@@ -132,9 +177,28 @@ export default async function ProfilePage({ params }: Props) {
 
   const { profile, isFollowing, canViewPosts, posts } = data
   const isSelf = user?.id === profile.id
+  const jsonLd = !profile.isPrivate
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'ProfilePage',
+        mainEntity: {
+          '@type': 'Person',
+          name: profile.displayName || profile.username,
+          alternateName: `@${profile.username}`,
+          description: profile.bio || undefined,
+          image: profile.avatarUrl || undefined,
+        },
+      }
+    : null
 
   return (
     <main className="min-h-screen bg-gray-50 pb-12">
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      )}
       {/* Header Bar */}
       <div className="bg-white/80 backdrop-blur-md border-b border-gray-100 sticky top-0 z-10">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
