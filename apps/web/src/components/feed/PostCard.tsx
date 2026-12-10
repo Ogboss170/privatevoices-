@@ -174,6 +174,8 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
   const [loadingComments, setLoadingComments] = useState(false)
   const [submittingComment, setSubmittingComment] = useState(false)
   const [isMaskedComment, setIsMaskedComment] = useState(false)
+  const [fytroThreadReplies, setFytroThreadReplies] = useState<Array<{ id: string; prompt: string; reply: string }>>([])
+  const [loadingFytroReply, setLoadingFytroReply] = useState(false)
 
   // Lock identity per thread to prevent double-dipping (Social + Mask on the same thread)
   const existingOwnComment = currentUserId
@@ -701,10 +703,35 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
     if (error) {
       alert(`Could not post comment: ${error.message}`)
     } else if (newComment) {
+      const submittedText = commentText.trim()
       setComments((prev) => [...prev, { ...newComment, likeCount: 0, isLikedByMe: false }])
       setCommentText('')
       if (commentTextareaRef.current) {
         commentTextareaRef.current.style.height = 'auto'
+      }
+
+      if (/@fytro\b/i.test(submittedText)) {
+        setLoadingFytroReply(true)
+        fetch('/api/fytro/thread-reply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            postContent: post.content,
+            recentComments: comments.slice(-6).map((c) => c.content),
+            userComment: submittedText,
+          }),
+        })
+          .then((r) => r.json())
+          .then((data) => {
+            if (data?.reply) {
+              setFytroThreadReplies((prev) => [
+                ...prev,
+                { id: `fytro-${Date.now()}`, prompt: submittedText, reply: data.reply },
+              ])
+            }
+          })
+          .catch(() => {})
+          .finally(() => setLoadingFytroReply(false))
       }
 
       // Send notification to parent comment author or post author
@@ -1560,6 +1587,26 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
               )}
             </form>
           </div>
+
+          {loadingFytroReply && (
+            <div className="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/40 text-xs text-indigo-700 dark:text-indigo-300 flex items-center gap-2">
+              <Sparkles size={13} className="animate-pulse" />
+              <span>Fytro is analyzing the thread...</span>
+            </div>
+          )}
+
+          {fytroThreadReplies.map((fr) => (
+            <div
+              key={fr.id}
+              className="p-3 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/50 space-y-1 text-xs"
+            >
+              <div className="flex items-center gap-1.5 font-bold text-indigo-700 dark:text-indigo-300">
+                <Sparkles size={12} />
+                <span>Fytro AI Thread Co-Pilot</span>
+              </div>
+              <p className="text-gray-800 dark:text-slate-200 leading-relaxed">{fr.reply}</p>
+            </div>
+          ))}
 
           {loadingComments ? (
             <p className="text-xs text-gray-400 text-center py-2">Loading comments…</p>

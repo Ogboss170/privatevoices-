@@ -37,6 +37,9 @@ function InboxContent(): React.JSX.Element {
   const [filter, setFilter] = useState<FilterTab>('all')
   const [showComposeMenu, setShowComposeMenu] = useState(false)
   const [whispers, setWhispers] = useState<any[]>([])
+  const [replyingWhisperId, setReplyingWhisperId] = useState<string | null>(null)
+  const [whisperReplyText, setWhisperReplyText] = useState('')
+  const [sendingWhisperReply, setSendingWhisperReply] = useState(false)
   const [conversations, setConversations] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
@@ -564,6 +567,27 @@ function InboxContent(): React.JSX.Element {
     setWhispers((prev) => prev.filter((w) => w.id !== whisper.id))
   }
 
+  async function handleReplyToWhisper(whisperId: string) {
+    if (!whisperReplyText.trim() || sendingWhisperReply) return
+    setSendingWhisperReply(true)
+    const reply = whisperReplyText.trim()
+    const repliedAt = new Date().toISOString()
+    const { error } = await supabase
+      .from('whispers')
+      .update({ reply_content: reply, replied_at: repliedAt, is_read: true })
+      .eq('id', whisperId)
+    if (!error) {
+      setWhispers((prev) =>
+        prev.map((w) =>
+          w.id === whisperId ? { ...w, reply_content: reply, replied_at: repliedAt, is_read: true } : w
+        )
+      )
+      setReplyingWhisperId(null)
+      setWhisperReplyText('')
+    }
+    setSendingWhisperReply(false)
+  }
+
   async function handleShareWhisper(whisper: any) {
     const textToShare = `Anonymous Whisper:\n"${whisper.content}"\n\nâ€” via Private Voices`
 
@@ -731,11 +755,46 @@ function InboxContent(): React.JSX.Element {
                     <span className="text-white/50">{formatCompactTime(w.created_at)}</span>
                   </div>
                   <p className="text-[15px] text-white/95 leading-relaxed">&ldquo;{w.content}&rdquo;</p>
+                  {w.reply_content && (
+                    <div className="rounded-xl bg-violet-500/15 border border-violet-400/25 p-3 text-xs text-violet-100 space-y-1">
+                      <div className="font-semibold text-violet-300">Your Anonymous Thread Reply</div>
+                      <p className="leading-relaxed">{w.reply_content}</p>
+                    </div>
+                  )}
+                  {replyingWhisperId === w.id && (
+                    <div className="flex gap-2 pt-1">
+                      <input
+                        type="text"
+                        value={whisperReplyText}
+                        onChange={(e) => setWhisperReplyText(e.target.value)}
+                        placeholder="Reply to this anonymous Whisper..."
+                        className="flex-1 bg-black/40 border border-white/15 rounded-xl px-3 py-1.5 text-xs text-white placeholder-white/40 outline-none focus:border-violet-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleReplyToWhisper(w.id)}
+                        disabled={sendingWhisperReply || !whisperReplyText.trim()}
+                        className="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-40 text-xs font-semibold text-white"
+                      >
+                        {sendingWhisperReply ? 'Sending...' : 'Send'}
+                      </button>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between pt-1">
                     <span className="inline-flex items-center gap-1.5 text-xs text-emerald-400 font-medium">
                       <Shield size={13} /> Sender hidden
                     </span>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReplyingWhisperId(replyingWhisperId === w.id ? null : w.id)
+                          setWhisperReplyText(w.reply_content || '')
+                        }}
+                        className="text-xs px-3 py-1 rounded-full bg-violet-500/20 text-violet-200 hover:bg-violet-500/30"
+                      >
+                        {w.reply_content ? 'Edit Reply' : 'Reply'}
+                      </button>
                       <button
                         onClick={() => handleShareWhisper(w)}
                         className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-white/10 hover:bg-white/15"
