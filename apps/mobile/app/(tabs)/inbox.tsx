@@ -102,6 +102,9 @@ export default function InboxScreen() {
   const insets = useSafeAreaInsets()
   const [filter, setFilter] = useState<FilterTab>('all')
   const [whispers, setWhispers] = useState<any[]>([])
+  const [replyingWhisperId, setReplyingWhisperId] = useState<string | null>(null)
+  const [whisperReplyText, setWhisperReplyText] = useState('')
+  const [sendingWhisperReply, setSendingWhisperReply] = useState(false)
   const [conversations, setConversations] = useState<any[]>([])
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
@@ -399,6 +402,53 @@ export default function InboxScreen() {
     ])
   }
 
+  function handleSilentBlockWhisper(whisper: any) {
+    Alert.alert(
+      'Silent Block & Delete',
+      'Block this sender silently and delete the whisper? Their identity stays hidden.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Block & Delete',
+          style: 'destructive',
+          onPress: async () => {
+            if (currentUserId && whisper.sender_id) {
+              await supabase
+                .from('user_blocks')
+                .upsert(
+                  { blocker_id: currentUserId, blocked_id: whisper.sender_id },
+                  { onConflict: 'blocker_id,blocked_id' }
+                )
+            }
+            await supabase.from('whispers').delete().eq('id', whisper.id)
+            setWhispers((prev) => prev.filter((w) => w.id !== whisper.id))
+          },
+        },
+      ]
+    )
+  }
+
+  async function handleReplyToWhisper(whisperId: string) {
+    if (!whisperReplyText.trim() || sendingWhisperReply) return
+    setSendingWhisperReply(true)
+    const reply = whisperReplyText.trim()
+    const repliedAt = new Date().toISOString()
+    const { error } = await supabase
+      .from('whispers')
+      .update({ reply_content: reply, replied_at: repliedAt, is_read: true })
+      .eq('id', whisperId)
+    if (!error) {
+      setWhispers((prev) =>
+        prev.map((w) =>
+          w.id === whisperId ? { ...w, reply_content: reply, replied_at: repliedAt, is_read: true } : w
+        )
+      )
+      setReplyingWhisperId(null)
+      setWhisperReplyText('')
+    }
+    setSendingWhisperReply(false)
+  }
+
   async function handleShareWhisper(whisper: any) {
     try {
       await Share.share({
@@ -536,12 +586,78 @@ export default function InboxScreen() {
                   <Text style={styles.timeText}>{formatCompactTime(item.created_at)}</Text>
                 </View>
                 <Text style={styles.whisperBody}>&ldquo;{item.content}&rdquo;</Text>
+                {!!item.reply_content && (
+                  <View
+                    style={{
+                      backgroundColor: 'rgba(139, 92, 246, 0.14)',
+                      borderColor: 'rgba(167, 139, 250, 0.28)',
+                      borderWidth: 1,
+                      borderRadius: 12,
+                      padding: 10,
+                      marginBottom: 8,
+                      gap: 3,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#c4b5fd' }}>
+                      Your Anonymous Thread Reply
+                    </Text>
+                    <Text style={{ fontSize: 13, color: '#f3e8ff' }}>{item.reply_content}</Text>
+                  </View>
+                )}
+                {replyingWhisperId === item.id && (
+                  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+                    <TextInput
+                      value={whisperReplyText}
+                      onChangeText={setWhisperReplyText}
+                      placeholder="Reply to this Whisper..."
+                      placeholderTextColor="#9ca3af"
+                      style={{
+                        flex: 1,
+                        backgroundColor: 'rgba(0,0,0,0.35)',
+                        borderColor: 'rgba(255,255,255,0.16)',
+                        borderWidth: 1,
+                        borderRadius: 10,
+                        paddingHorizontal: 10,
+                        paddingVertical: 7,
+                        color: '#fff',
+                        fontSize: 12,
+                      }}
+                    />
+                    <TouchableOpacity
+                      onPress={() => handleReplyToWhisper(item.id)}
+                      disabled={sendingWhisperReply || !whisperReplyText.trim()}
+                      style={{
+                        backgroundColor: '#7c3aed',
+                        borderRadius: 10,
+                        paddingHorizontal: 12,
+                        justifyContent: 'center',
+                        opacity: sendingWhisperReply || !whisperReplyText.trim() ? 0.5 : 1,
+                      }}
+                    >
+                      <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>
+                        {sendingWhisperReply ? '...' : 'Send'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
                 <View style={styles.whisperFooter}>
                   <View style={styles.whisperBadgeRow}>
                     <ShieldCheck size={14} color="#34d399" />
                     <Text style={styles.hiddenLabel}>Sender hidden</Text>
                   </View>
                   <View style={styles.whisperActions}>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setReplyingWhisperId(replyingWhisperId === item.id ? null : item.id)
+                        setWhisperReplyText(item.reply_content || '')
+                      }}
+                      style={[styles.whisperBtn, { backgroundColor: 'rgba(139,92,246,0.22)' }]}
+                    >
+                      <Text style={styles.whisperBtnText}>{item.reply_content ? 'Edit Reply' : 'Reply'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => handleSilentBlockWhisper(item)} style={styles.whisperBtn}>
+                      <Text style={[styles.whisperBtnText, { color: '#fca5a5' }]}>Block</Text>
+                    </TouchableOpacity>
                     <TouchableOpacity onPress={() => handleShareWhisper(item)} style={styles.whisperBtn}>
                       <Share2 size={14} color={TEXT} />
                       <Text style={styles.whisperBtnText}>Share</Text>

@@ -40,7 +40,7 @@ import { useRouter } from 'expo-router'
 import { supabase } from '../lib/supabase'
 import { colors } from '../constants/colors'
 import type { Post } from '@private-voices/shared'
-import { getOptimizedImageUrl, needsTranslation } from '@private-voices/shared'
+import { getOptimizedImageUrl, needsTranslation, getScopedMaskPersona } from '@private-voices/shared'
 import { FormattedText } from './FormattedText'
 import { MentionSuggestions } from './MentionSuggestions'
 import { MobileInteractivePoll } from './MobileInteractivePoll'
@@ -392,6 +392,28 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
   const [modalVisible, setModalVisible] = useState(false)
   const [modalImageIndex, setModalImageIndex] = useState(0)
   const [showInsightsModal, setShowInsightsModal] = useState(false)
+  const [isMaskedComment, setIsMaskedComment] = useState(false)
+  const [fytroThreadReplies, setFytroThreadReplies] = useState<Array<{ id: string; reply: string }>>([])
+  const [loadingFytroReply, setLoadingFytroReply] = useState(false)
+
+  // Lock identity per thread to prevent double-dipping (Social + Mask on the same thread)
+  const existingOwnComment = currentUserId
+    ? comments.find((c) => c.author_id === currentUserId)
+    : null
+  const lockedThreadMode: 'masked' | 'social' | null = existingOwnComment
+    ? existingOwnComment.is_masked
+      ? 'masked'
+      : 'social'
+    : currentUserId && post.authorId === currentUserId
+    ? post.isMasked
+      ? 'masked'
+      : 'social'
+    : null
+
+  useEffect(() => {
+    if (lockedThreadMode === 'masked') setIsMaskedComment(true)
+    else if (lockedThreadMode === 'social') setIsMaskedComment(false)
+  }, [lockedThreadMode])
 
   const mentionMatch = commentText.match(/(?:^|\s)@([a-zA-Z0-9_]*)$/)
   const mentionQuery = mentionMatch ? mentionMatch[1] : null
@@ -666,22 +688,83 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
     }
 
     setSubmittingComment(true)
-    const { data: newComment, error } = await supabase
+    const submittedText = commentText.trim()
+    const scopedPersona =
+      isMaskedComment && currentUserId
+        ? getScopedMaskPersona(
+            currentUserId,
+            (post as any).communityId ? `community:${(post as any).communityId}` : `thread:${post.id}`
+          )
+        : null
+
+    const commentPayload: any = {
+      post_id: post.id,
+      author_id: currentUserId,
+      content: submittedText,
+      parent_id: replyToComment?.id || null,
+    }
+    if (isMaskedComment && scopedPersona) {
+      commentPayload.is_masked = true
+      commentPayload.masked_persona = scopedPersona
+    }
+
+    let { data: newComment, error } = await supabase
       .from('comments')
-      .insert({
-        post_id: post.id,
-        author_id: currentUserId,
-        content: commentText.trim(),
-        parent_id: replyToComment?.id || null,
-      })
+      .insert(commentPayload)
       .select('*, author:profiles!comments_author_id_fkey(id, username, display_name, avatar_url)')
       .maybeSingle()
+
+    if (error && /is_masked|masked_persona/i.test(error.message)) {
+      const retry = await supabase
+        .from('comments')
+        .insert({
+          post_id: post.id,
+          author_id: currentUserId,
+          content: isMaskedComment ? `🎭 [${scopedPersona || 'Masked Voice'}]: ${submittedText}` : submittedText,
+          parent_id: replyToComment?.id || null,
+        })
+        .select('*, author:profiles!comments_author_id_fkey(id, username, display_name, avatar_url)')
+        .maybeSingle()
+      newComment = retry.data
+      error = retry.error
+    }
 
     if (error) {
       Alert.alert('Error', error.message)
     } else if (newComment) {
       setComments((prev) => [...prev, { ...newComment, likeCount: 0, isLikedByMe: false }])
       setCommentText('')
+
+      if (/@fytro\b/i.test(submittedText)) {
+        setLoadingFytroReply(true)
+        supabase.auth
+          .getSession()
+          .then(async ({ data: sessionData }) => {
+            const token = sessionData.session?.access_token
+            const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://private-voices-web.vercel.app'
+            const res = await fetch(`${apiUrl}/api/fytro/thread-reply`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              },
+              body: JSON.stringify({
+                postContent: post.content,
+                recentComments: comments.slice(-6).map((c) => c.content),
+                userComment: submittedText,
+              }),
+            })
+            const data = await res.json().catch(() => ({}))
+            if (data?.reply) {
+              setFytroThreadReplies((prev) => [
+                ...prev,
+                { id: `fytro-${Date.now()}`, reply: data.reply },
+              ])
+            }
+          })
+          .catch(() => {})
+          .finally(() => setLoadingFytroReply(false))
+      }
 
       if (replyToComment) {
         const { data: parentComm } = await supabase
@@ -1219,7 +1302,7 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
           <View style={styles.commentInputRow}>
             <TextInput
               style={styles.commentInput}
-              placeholder="Write a comment... (use @ to mention)"
+              placeholder={isMaskedComment ? 'Comment anonymously as Mask...' : 'Write a comment... (@fytro or @user)'}
               placeholderTextColor="#9ca3af"
               value={commentText}
               onChangeText={setCommentText}
@@ -1227,6 +1310,28 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
               textAlignVertical="top"
               maxLength={1000}
             />
+            <TouchableOpacity
+              onPress={() => {
+                if (lockedThreadMode === null) setIsMaskedComment((v) => !v)
+              }}
+              disabled={lockedThreadMode !== null}
+              style={{
+                paddingHorizontal: 8,
+                paddingVertical: 8,
+                borderRadius: 10,
+                backgroundColor: isMaskedComment ? '#f3e8ff' : '#f3f4f6',
+                opacity: lockedThreadMode !== null ? 0.6 : 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+              }}
+              accessibilityLabel="Toggle masked comment"
+            >
+              <EyeOff size={14} color={isMaskedComment ? '#7c3aed' : '#6b7280'} />
+              <Text style={{ fontSize: 11, fontWeight: '700', color: isMaskedComment ? '#7c3aed' : '#6b7280' }}>
+                {isMaskedComment ? 'Masked' : 'Mask'}
+              </Text>
+            </TouchableOpacity>
             <TouchableOpacity
               style={[
                 styles.sendCommentBtn,
@@ -1242,6 +1347,40 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
               )}
             </TouchableOpacity>
           </View>
+
+          {lockedThreadMode && (
+            <Text style={{ fontSize: 10, color: '#9ca3af', marginTop: 4 }}>
+              Locked to {lockedThreadMode === 'masked' ? 'Masked' : 'Social'} identity on this thread.
+            </Text>
+          )}
+
+          {loadingFytroReply && (
+            <View style={{ backgroundColor: '#eef2ff', borderRadius: 10, padding: 8, marginTop: 6 }}>
+              <Text style={{ fontSize: 11, color: '#4338ca', fontWeight: '600' }}>
+                Fytro is analyzing the thread...
+              </Text>
+            </View>
+          )}
+
+          {fytroThreadReplies.map((fr) => (
+            <View
+              key={fr.id}
+              style={{
+                backgroundColor: '#eef2ff',
+                borderColor: '#c7d2fe',
+                borderWidth: 1,
+                borderRadius: 12,
+                padding: 10,
+                marginTop: 6,
+                gap: 3,
+              }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#4338ca' }}>
+                Fytro AI Thread Co-Pilot
+              </Text>
+              <Text style={{ fontSize: 12, color: '#1e293b', lineHeight: 17 }}>{fr.reply}</Text>
+            </View>
+          ))}
 
           {/* Comment List */}
           {loadingComments ? (
@@ -1288,12 +1427,15 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
                       <View style={{ flex: 1, flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                         <TouchableOpacity
                           onPress={() => {
+                            if (c.is_masked) return
                             if (onPressMention && c.author?.username) onPressMention(c.author.username)
                             else if (c.author_id && onPressAuthor) onPressAuthor(c.author_id)
                           }}
-                          disabled={!onPressMention && !onPressAuthor}
+                          disabled={!!c.is_masked || (!onPressMention && !onPressAuthor)}
                         >
-                          <Text style={styles.commentAuthor}>@{c.author?.username || 'user'}:</Text>
+                          <Text style={[styles.commentAuthor, c.is_masked && { color: '#7c3aed' }]}>
+                            {c.is_masked ? `${c.masked_persona || 'Masked Voice'}:` : `@${c.author?.username || 'user'}:`}
+                          </Text>
                         </TouchableOpacity>
                         <FormattedText
                           text={c.content}

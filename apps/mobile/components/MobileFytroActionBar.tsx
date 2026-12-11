@@ -23,7 +23,9 @@ import {
   Flag,
   MoreHorizontal,
   X,
+  EyeOff,
 } from 'lucide-react-native'
+import { useRouter } from 'expo-router'
 import { useTheme } from '../context/ThemeContext'
 import { FytroService } from '../lib/fytroService'
 import type { FytroReaction, FytroFeedbackReason } from '@private-voices/shared'
@@ -62,6 +64,7 @@ export function MobileFytroActionBar({
   onReactionChange,
 }: MobileFytroActionBarProps) {
   const { colors: themeColors, isDark } = useTheme()
+  const router = useRouter()
   const [copied, setCopied] = useState(false)
   const [activeReaction, setActiveReaction] = useState<FytroReaction | null>(currentReaction)
   const [showFeedbackModal, setShowFeedbackModal] = useState(false)
@@ -249,6 +252,24 @@ export function MobileFytroActionBar({
           accessibilityLabel="Share response"
         >
           <Share2 size={14} color={isDark ? '#94A3B8' : '#64748B'} />
+        </TouchableOpacity>
+
+        {/* Flywheel: Post Anonymously to Community */}
+        <TouchableOpacity
+          onPress={() =>
+            router.push({
+              pathname: '/(tabs)/create' as any,
+              params: { masked: '1', draft: content.slice(0, 800) },
+            })
+          }
+          style={[
+            styles.iconBtn,
+            { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8 },
+          ]}
+          accessibilityLabel="Post Anonymously"
+        >
+          <EyeOff size={13} color="#8B5CF6" />
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#8B5CF6' }}>Post Anonymously</Text>
         </TouchableOpacity>
 
         {/* More */}

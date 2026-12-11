@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   View,
   Text,
@@ -44,7 +44,7 @@ const AUDIENCE_OPTIONS = [
 
 export default function CreateScreen() {
   const router = useRouter()
-  const params = useLocalSearchParams<{ type?: string }>()
+  const params = useLocalSearchParams<{ type?: string; draft?: string; masked?: string }>()
   const isStory = params.type === 'story'
   const { colors: themeColors } = useTheme()
 
@@ -65,6 +65,44 @@ export default function CreateScreen() {
   const [isMasked, setIsMasked] = useState(false)
   const [maskedPersona, setMaskedPersona] = useState('Thoughtful Owl')
   const [showPersonaModal, setShowPersonaModal] = useState(false)
+  const [shieldScanning, setShieldScanning] = useState(false)
+
+  useEffect(() => {
+    if (params.draft) setContent(params.draft)
+    if (params.masked === '1' || params.masked === 'true') setIsMasked(true)
+  }, [params.draft, params.masked])
+
+  async function handleFytroShieldCheck() {
+    if (!content.trim() || shieldScanning) return
+    setShieldScanning(true)
+    try {
+      const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://private-voices-web.vercel.app'
+      const res = await fetch(`${apiUrl}/api/fytro/shield`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: content.trim() }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (data?.safe) {
+        Alert.alert('Fytro Shield', 'No identifying personal clues detected.')
+      } else if (data?.sanitizedText && data.sanitizedText !== content.trim()) {
+        Alert.alert(
+          'Fytro Shield Flagged Clues',
+          'Apply Fytro Mask rewrite to remove potential identifying details?',
+          [
+            { text: 'Keep Original', style: 'cancel' },
+            { text: 'Apply Rewrite', onPress: () => setContent(data.sanitizedText) },
+          ]
+        )
+      } else {
+        Alert.alert('Fytro Shield', 'Review your draft for names, workplaces, or locations.')
+      }
+    } catch {
+      Alert.alert('Fytro Shield', 'Unable to scan right now.')
+    } finally {
+      setShieldScanning(false)
+    }
+  }
 
   const handleCancel = () => {
     if (content.trim() || mediaItems.length > 0 || pollOptions.some((o) => o.trim())) {
@@ -488,6 +526,15 @@ export default function CreateScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.maskedBannerTitle}>Posting as {maskedPersona}</Text>
+                  <TouchableOpacity
+                    onPress={handleFytroShieldCheck}
+                    disabled={shieldScanning || !content.trim()}
+                    style={{ marginTop: 4 }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#7c3aed' }}>
+                      {shieldScanning ? 'Scanning with Fytro...' : '🛡️ Scan draft with Fytro Shield'}
+                    </Text>
+                  </TouchableOpacity>
                   <Text style={styles.maskedBannerSubtitle}>Your real identity and profile are hidden</Text>
                 </View>
               </View>
