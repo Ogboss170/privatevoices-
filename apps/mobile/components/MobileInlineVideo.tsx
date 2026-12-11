@@ -5,6 +5,7 @@ import { Volume2, VolumeX } from 'lucide-react-native'
 import type { Post } from '@private-voices/shared'
 import { supabase } from '../lib/supabase'
 import { MobileReelsModal } from './MobileReelsModal'
+import { fetchReelsQueue } from '../lib/reelsQueue'
 
 interface MobileInlineVideoProps {
   post: Post
@@ -39,47 +40,8 @@ export function MobileInlineVideo({
     setQueue([post])
     setReelsOpen(true)
     try {
-      const { data } = await supabase
-        .from('posts')
-        .select('id, user_id, content, video_url, image_urls, like_count, comment_count, repost_count, view_count, is_masked, masked_persona, created_at, author:profiles!posts_user_id_fkey(id, username, display_name, avatar_url, is_private)')
-        .not('video_url', 'is', null)
-        .neq('id', post.id)
-        .order('created_at', { ascending: false })
-        .limit(12)
-
-      if (data && data.length > 0) {
-        const extra: Post[] = data.map((row: any) => ({
-          id: row.id,
-          authorId: row.user_id,
-          author: {
-            id: row.author?.id || row.user_id,
-            username: row.author?.username || 'user',
-            displayName: row.author?.display_name || row.author?.username || 'User',
-            avatarUrl: row.author?.avatar_url || null,
-            bio: null,
-            isPrivate: !!row.author?.is_private,
-            followerCount: 0,
-            followingCount: 0,
-            postCount: 0,
-          },
-          content: row.content || '',
-          imageUrls: row.image_urls || [],
-          videoUrl: row.video_url,
-          hashtags: [],
-          likeCount: row.like_count || 0,
-          commentCount: row.comment_count || 0,
-          repostCount: row.repost_count || 0,
-          viewCount: row.view_count || 0,
-          isLikedByMe: false,
-          isSavedByMe: false,
-          isRepostedByMe: false,
-          isMasked: !!row.is_masked,
-          maskedPersona: row.masked_persona || null,
-          createdAt: row.created_at,
-          updatedAt: row.created_at,
-        }))
-        setQueue([post, ...extra])
-      }
+      const extra = await fetchReelsQueue(supabase, post.id, currentUserId)
+      if (extra.length > 0) setQueue([post, ...extra])
     } catch {
       // keep single post queue
     }

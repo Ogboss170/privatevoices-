@@ -55,7 +55,6 @@ export default function ReelsViewerModal({
   onPostUpdate,
 }: ReelsViewerModalProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null)
-  const touchStartYRef = useRef<number | null>(null)
   const initialIdx = Math.max(
     0,
     posts.findIndex((p) => p.id === initialPostId)
@@ -109,17 +108,7 @@ export default function ReelsViewerModal({
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        onTouchStart={(e) => {
-          touchStartYRef.current = e.touches[0]?.clientY ?? null
-        }}
-        onTouchEnd={(e) => {
-          if (touchStartYRef.current === null) return
-          const endY = e.changedTouches[0]?.clientY ?? touchStartYRef.current
-          const delta = touchStartYRef.current - endY
-          touchStartYRef.current = null
-          if (delta > 50 && activeIndex < posts.length - 1) goToIndex(activeIndex + 1)
-          else if (delta < -50 && activeIndex > 0) goToIndex(activeIndex - 1)
-        }}
+        style={{ touchAction: 'pan-y', overscrollBehaviorY: 'contain' }}
         className="h-full w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar"
       >
         {posts.map((post, idx) => (
@@ -390,7 +379,7 @@ function ReelSlide({
   return (
     <div
       ref={slideRef}
-      className="relative h-full w-full snap-start flex flex-col justify-between bg-black overflow-hidden"
+      className="relative h-full w-full snap-start snap-always flex flex-col justify-between bg-black overflow-hidden"
     >
       {/* Top bar */}
       <div
