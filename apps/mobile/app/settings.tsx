@@ -113,6 +113,7 @@ export default function SettingsScreen() {
   const [deleteConfirmText, setDeleteConfirmText] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [exportingData, setExportingData] = useState(false)
+  const [blockedWordsInput, setBlockedWordsInput] = useState('')
 
   const [userEmail, setUserEmail] = useState<string | null>(null)
 
@@ -758,10 +759,76 @@ export default function SettingsScreen() {
                   privacy?.whisper_visibility === opt && styles.optionTextActive,
                 ]}
               >
-                {opt === 'anyone' ? 'Everyone' : opt === 'followers' ? 'Followers' : 'Nobody'}
+                {opt === 'anyone' ? 'Everyone' : opt === 'followers' ? 'Followers' : 'Paused / Off'}
               </Text>
             </TouchableOpacity>
           ))}
+        </View>
+
+        <View style={styles.rowItemNoClick}>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={styles.rowLabel}>Allow Non-Members via Link</Text>
+            <Text style={styles.rowSubLabel}>When off, senders must sign in first</Text>
+          </View>
+          <Switch
+            value={privacy?.whisper_allow_non_members ?? true}
+            onValueChange={(val) => handleUpdatePrivacy('whisper_allow_non_members', val)}
+            trackColor={{ false: colors.gray200, true: colors.brand }}
+          />
+        </View>
+
+        <View style={styles.rowItemNoClick}>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={styles.rowLabel}>Require Approval Before Appearing</Text>
+            <Text style={styles.rowSubLabel}>Review Whispers in Inbox before showing</Text>
+          </View>
+          <Switch
+            value={privacy?.whisper_require_moderation ?? false}
+            onValueChange={(val) => handleUpdatePrivacy('whisper_require_moderation', val)}
+            trackColor={{ false: colors.gray200, true: colors.brand }}
+          />
+        </View>
+
+        <View style={{ paddingHorizontal: 14, paddingBottom: 12, gap: 6 }}>
+          <Text style={styles.rowSubLabel}>Filtered Words &amp; Topics (comma-separated)</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TextInput
+              value={
+                blockedWordsInput ||
+                (Array.isArray(privacy?.whisper_blocked_words) ? privacy.whisper_blocked_words.join(', ') : '')
+              }
+              onChangeText={setBlockedWordsInput}
+              placeholder="e.g., spam, keyword"
+              placeholderTextColor={colors.gray400}
+              style={{
+                flex: 1,
+                borderWidth: 1,
+                borderColor: colors.gray200,
+                borderRadius: 10,
+                paddingHorizontal: 10,
+                paddingVertical: 7,
+                fontSize: 12,
+                color: colors.gray900,
+              }}
+            />
+            <TouchableOpacity
+              onPress={() => {
+                const arr = blockedWordsInput
+                  .split(',')
+                  .map((w) => w.trim())
+                  .filter(Boolean)
+                handleUpdatePrivacy('whisper_blocked_words', arr)
+              }}
+              style={{
+                backgroundColor: colors.brand,
+                borderRadius: 10,
+                paddingHorizontal: 12,
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>Save</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         <TouchableOpacity style={styles.rowItem} activeOpacity={0.7}>

@@ -581,6 +581,16 @@ function InboxContent(): React.JSX.Element {
     setTogglingPause(false)
   }
 
+  async function handleApproveWhisper(whisperId: string) {
+    const { error } = await supabase
+      .from('whispers')
+      .update({ is_approved: true, is_read: true })
+      .eq('id', whisperId)
+    if (!error) {
+      setWhispers((prev) => prev.map((w) => (w.id === whisperId ? { ...w, is_approved: true } : w)))
+    }
+  }
+
   async function handleReportWhisper(whisper: any) {
     if (!currentUserId) return
     if (!confirm('Report this anonymous Whisper for harassment, threats, or abuse?')) return
@@ -819,6 +829,11 @@ function InboxContent(): React.JSX.Element {
                   <div className="flex items-center justify-between text-xs">
                     <span className="inline-flex items-center gap-1.5 text-violet-300 font-semibold">
                       <Lock size={13} /> Anonymous Whisper
+                      {w.is_approved === false && (
+                        <span className="ml-1.5 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 text-[10px]">
+                          Needs Approval
+                        </span>
+                      )}
                     </span>
                     <span className="text-white/50">{formatCompactTime(w.created_at)}</span>
                   </div>
@@ -853,6 +868,15 @@ function InboxContent(): React.JSX.Element {
                       <Shield size={13} /> Sender hidden
                     </span>
                     <div className="flex items-center gap-2">
+                      {w.is_approved === false && (
+                        <button
+                          type="button"
+                          onClick={() => handleApproveWhisper(w.id)}
+                          className="text-xs px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30 font-semibold"
+                        >
+                          Approve
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {

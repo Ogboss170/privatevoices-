@@ -53,15 +53,23 @@ export default async function PublicWhisperPage({ params }: PageProps) {
     .maybeSingle()
 
   let whisperVisibility = 'anyone'
+  let allowNonMembers = true
+  let requireModeration = false
+  let blockedWords: string[] = []
+
+  const { data: authData } = await supabase.auth.getUser()
+  const isSignedIn = Boolean(authData?.user)
+
   if (recipient) {
     const { data: priv } = await supabase
       .from('privacy_settings')
-      .select('whisper_visibility')
+      .select('whisper_visibility, whisper_allow_non_members, whisper_require_moderation, whisper_blocked_words')
       .eq('user_id', recipient.id)
       .maybeSingle()
-    if (priv?.whisper_visibility) {
-      whisperVisibility = priv.whisper_visibility
-    }
+    if (priv?.whisper_visibility) whisperVisibility = priv.whisper_visibility
+    if (typeof priv?.whisper_allow_non_members === 'boolean') allowNonMembers = priv.whisper_allow_non_members
+    if (typeof priv?.whisper_require_moderation === 'boolean') requireModeration = priv.whisper_require_moderation
+    if (Array.isArray(priv?.whisper_blocked_words)) blockedWords = priv.whisper_blocked_words
   }
 
   return (
@@ -83,6 +91,10 @@ export default async function PublicWhisperPage({ params }: PageProps) {
           recipient={recipient}
           cleanUsername={cleanUsername}
           whisperVisibility={whisperVisibility}
+          allowNonMembers={allowNonMembers}
+          requireModeration={requireModeration}
+          blockedWords={blockedWords}
+          isSignedIn={isSignedIn}
         />
       </main>
 

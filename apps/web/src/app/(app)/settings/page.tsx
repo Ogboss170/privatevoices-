@@ -110,6 +110,7 @@ export default function SettingsPage(): React.JSX.Element {
   const [deleteInputText, setDeleteInputText] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [exportingData, setExportingData] = useState(false)
+  const [blockedWordsInput, setBlockedWordsInput] = useState('')
 
   // Logout All Confirmation Modal state
   const [showLogoutAllConfirm, setShowLogoutAllConfirm] = useState(false)
@@ -781,8 +782,73 @@ export default function SettingsPage(): React.JSX.Element {
             >
               <option value="anyone">Everyone</option>
               <option value="followers">Followers only</option>
-              <option value="nobody">Nobody</option>
+              <option value="nobody">Paused / Nobody</option>
             </select>
+          </div>
+
+          <div className="flex items-center justify-between p-2">
+            <div>
+              <span className="font-semibold text-gray-800 dark:text-gray-100 block text-xs">
+                Allow Non-Members via Whisper Link
+              </span>
+              <span className="text-[11px] text-gray-400">
+                When off, visitors must sign in before sending a Whisper
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={privacy?.whisper_allow_non_members ?? true}
+              onChange={(e) => handleUpdatePrivacy('whisper_allow_non_members', e.target.checked)}
+              className="h-4 w-4 accent-brand-600 cursor-pointer"
+            />
+          </div>
+
+          <div className="flex items-center justify-between p-2">
+            <div>
+              <span className="font-semibold text-gray-800 dark:text-gray-100 block text-xs">
+                Require Approval Before Appearing
+              </span>
+              <span className="text-[11px] text-gray-400">
+                Hold incoming Whispers in Inbox for your review first
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={privacy?.whisper_require_moderation ?? false}
+              onChange={(e) => handleUpdatePrivacy('whisper_require_moderation', e.target.checked)}
+              className="h-4 w-4 accent-brand-600 cursor-pointer"
+            />
+          </div>
+
+          <div className="p-2 space-y-1.5">
+            <span className="font-semibold text-gray-800 dark:text-gray-100 block text-xs">
+              Filtered Words &amp; Topics (Whispers)
+            </span>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={
+                  blockedWordsInput ||
+                  (Array.isArray(privacy?.whisper_blocked_words) ? privacy.whisper_blocked_words.join(', ') : '')
+                }
+                onChange={(e) => setBlockedWordsInput(e.target.value)}
+                placeholder="Comma-separated words or topics to block..."
+                className="input-field flex-1 py-1.5 px-3 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const arr = blockedWordsInput
+                    .split(',')
+                    .map((w) => w.trim())
+                    .filter(Boolean)
+                  handleUpdatePrivacy('whisper_blocked_words', arr)
+                }}
+                className="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700"
+              >
+                Save Filter
+              </button>
+            </div>
           </div>
 
           <div className="flex items-center justify-between p-2">

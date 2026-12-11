@@ -17,12 +17,20 @@ interface Props {
   recipient: RecipientProfile | null
   cleanUsername: string
   whisperVisibility: string
+  allowNonMembers?: boolean
+  requireModeration?: boolean
+  blockedWords?: string[]
+  isSignedIn?: boolean
 }
 
 export default function PublicWhisperForm({
   recipient,
   cleanUsername,
   whisperVisibility,
+  allowNonMembers = true,
+  requireModeration = false,
+  blockedWords = [],
+  isSignedIn = false,
 }: Props) {
   const [content, setContent] = useState('')
   const [loading, setLoading] = useState(false)
@@ -85,6 +93,16 @@ export default function PublicWhisperForm({
       }
     }
 
+    // Custom recipient word/topic filter check
+    if (blockedWords.length > 0) {
+      const lower = content.trim().toLowerCase()
+      const matched = blockedWords.find((w) => w.trim() && lower.includes(w.trim().toLowerCase()))
+      if (matched) {
+        setError(`This message contains a word or topic filtered by @${recipient.username}.`)
+        return
+      }
+    }
+
     setLoading(true)
     setError(null)
 
@@ -128,11 +146,18 @@ export default function PublicWhisperForm({
     // 2. Fallback directly to Supabase client
     if (!delivered) {
       const supabase = createSupabaseBrowserClient()
-      const { error: insertError } = await supabase.from('whispers').insert({
+      const baseInsert: any = {
         recipient_id: recipient.id,
         content: content.trim(),
-        moderation_status: evalResult.action,
-      })
+        moderation_status: requireModeration ? 'HOLD_FOR_REVIEW' : evalResult.action,
+        is_approved: !requireModeration,
+      }
+      let { error: insertError } = await supabase.from('whispers').insert(baseInsert)
+      if (insertError && /is_approved/i.test(insertError.message)) {
+        delete baseInsert.is_approved
+        const retry = await supabase.from('whispers').insert(baseInsert)
+        insertError = retry.error
+      }
 
       if (insertError) {
         setError('Unable to deliver whisper right now. Please try again.')
@@ -185,6 +210,26 @@ export default function PublicWhisperForm({
     )
   }
 
+  if (!allowNonMembers && !isSignedIn && recipient) {
+    return (
+      <div className="bg-white/10 backdrop-blur-xl border border-white/15 rounded-3xl p-8 text-center space-y-4 shadow-2xl">
+        <div className="w-16 h-16 bg-purple-500/20 rounded-full flex items-center justify-center mx-auto text-3xl">
+          🛡️
+        </div>
+        <h2 className="text-2xl font-bold text-white">Members-Only Anonymous Inbox</h2>
+        <p className="text-gray-300 text-sm">
+          <span className="font-semibold text-purple-300">@{recipient.username}</span> only accepts anonymous Whispers from signed-in Private Voices members. Your identity remains hidden from the recipient.
+        </p>
+        <Link
+          href="/login"
+          className="inline-block px-6 py-2.5 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white rounded-full font-medium text-sm transition-all shadow-lg"
+        >
+          Sign In to Send Whisper
+        </Link>
+      </div>
+    )
+  }
+
   if (whisperVisibility === 'followers') {
     return (
       <div className="bg-white/10 backdrop-blur-xl border border-white/15 rounded-3xl p-8 text-center space-y-4 shadow-2xl">
@@ -212,10 +257,13 @@ export default function PublicWhisperForm({
           🤫
         </div>
         <div>
-          <h2 className="text-2xl font-black text-white">Whisper Sent!</h2>
+          <h2 className="text-2xl font-black text-white">
+            {requireModeration ? 'Submitted for Approval!' : 'Whisper Sent!'}
+          </h2>
           <p className="text-purple-200 text-sm mt-1">
-            Your anonymous message has been delivered to{' '}
-            <span className="font-bold text-white">{recipient.display_name}</span>.
+            {requireModeration
+              ? `Your anonymous message is waiting for @${recipient.username}'s approval before appearing.`
+              : `Your anonymous message has been delivered to ${recipient.display_name}.`}
           </p>
         </div>
 
