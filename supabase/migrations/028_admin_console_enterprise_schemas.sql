@@ -25,6 +25,7 @@ CREATE INDEX IF NOT EXISTS idx_admin_roles_role ON public.admin_roles(role);
 
 ALTER TABLE public.admin_roles ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Admin roles readable by admins" ON public.admin_roles;
 CREATE POLICY "Admin roles readable by admins"
   ON public.admin_roles FOR SELECT
   TO authenticated
@@ -52,6 +53,7 @@ CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_target ON public.admin_audit_log
 
 ALTER TABLE public.admin_audit_logs ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Audit logs readable by admins" ON public.admin_audit_logs;
 CREATE POLICY "Audit logs readable by admins"
   ON public.admin_audit_logs FOR SELECT
   TO authenticated
@@ -59,6 +61,7 @@ CREATE POLICY "Audit logs readable by admins"
     EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND is_admin = TRUE)
   );
 
+DROP POLICY IF EXISTS "Audit logs insertable by admins" ON public.admin_audit_logs;
 CREATE POLICY "Audit logs insertable by admins"
   ON public.admin_audit_logs FOR INSERT
   TO authenticated
@@ -123,11 +126,13 @@ CREATE INDEX IF NOT EXISTS idx_user_badges_badge ON public.user_badges(badge_id)
 ALTER TABLE public.badge_definitions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_badges ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Badge definitions are publicly readable" ON public.badge_definitions;
 CREATE POLICY "Badge definitions are publicly readable"
   ON public.badge_definitions FOR SELECT
   TO authenticated, anon
   USING (TRUE);
 
+DROP POLICY IF EXISTS "User badges are publicly readable" ON public.user_badges;
 CREATE POLICY "User badges are publicly readable"
   ON public.user_badges FOR SELECT
   TO authenticated, anon
@@ -206,21 +211,25 @@ ALTER TABLE public.preview_tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.preview_participants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.preview_feedback ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Preview programs viewable by authenticated users" ON public.preview_programs;
 CREATE POLICY "Preview programs viewable by authenticated users"
   ON public.preview_programs FOR SELECT
   TO authenticated
   USING (TRUE);
 
+DROP POLICY IF EXISTS "Preview tasks viewable by authenticated users" ON public.preview_tasks;
 CREATE POLICY "Preview tasks viewable by authenticated users"
   ON public.preview_tasks FOR SELECT
   TO authenticated
   USING (TRUE);
 
+DROP POLICY IF EXISTS "Preview participants view own or admins view all" ON public.preview_participants;
 CREATE POLICY "Preview participants view own or admins view all"
   ON public.preview_participants FOR SELECT
   TO authenticated
   USING (user_id = auth.uid() OR EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND is_admin = TRUE));
 
+DROP POLICY IF EXISTS "Preview feedback view own or admins view all" ON public.preview_feedback;
 CREATE POLICY "Preview feedback view own or admins view all"
   ON public.preview_feedback FOR SELECT
   TO authenticated
@@ -261,6 +270,7 @@ CREATE INDEX IF NOT EXISTS idx_appeals_user ON public.moderation_appeals(user_id
 
 ALTER TABLE public.moderation_appeals ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Appeals view own or admins view all" ON public.moderation_appeals;
 CREATE POLICY "Appeals view own or admins view all"
   ON public.moderation_appeals FOR SELECT
   TO authenticated
