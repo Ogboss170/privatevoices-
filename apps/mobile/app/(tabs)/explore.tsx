@@ -63,10 +63,53 @@ export default function ExploreScreen() {
   const [communities, setCommunities] = useState<any[]>([])
   const [hashtags, setHashtags] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
-  const [voiceSort, setVoiceSort] = useState<'latest' | 'top' | 'discussed'>('latest')
+  const [voiceSort, setVoiceSort] = useState<'for_you' | 'latest' | 'top' | 'discussed'>('for_you')
   const [voiceFilter, setVoiceFilter] = useState<'all' | 'masked' | 'photos' | 'videos'>('all')
+  const [userSignals, setUserSignals] = useState<{
+    communityIds: Set<string>
+    followedIds: Set<string>
+    interestTags: Set<string>
+  }>({ communityIds: new Set(), followedIds: new Set(), interestTags: new Set() })
+
+  useEffect(() => {
+    if (!currentUserId) return
+    Promise.all([
+      supabase.from('community_members').select('community_id').eq('user_id', currentUserId),
+      supabase.from('follows').select('following_id').eq('follower_id', currentUserId),
+      supabase
+        .from('likes')
+        .select('post:posts(content)')
+        .eq('user_id', currentUserId)
+        .order('created_at', { ascending: false })
+        .limit(20),
+    ]).then(([memRes, folRes, likeRes]) => {
+      const communityIds = new Set<string>((memRes.data ?? []).map((m: any) => m.community_id).filter(Boolean))
+      const followedIds = new Set<string>((folRes.data ?? []).map((f: any) => f.following_id).filter(Boolean))
+      const interestTags = new Set<string>()
+      for (const row of likeRes.data ?? []) {
+        const txt = (row as any)?.post?.content || ''
+        const matches = txt.match(/#([a-zA-Z0-9_]+)/g) || []
+        for (const tag of matches) interestTags.add(tag.slice(1).toLowerCase())
+      }
+      setUserSignals({ communityIds, followedIds, interestTags })
+    })
+  }, [currentUserId])
 
   const filteredVoices = useMemo(() => {
+    const scorePost = (p: Post) => {
+      let score = (p.likeCount || 0) * 2 + (p.commentCount || 0) * 3 + (p.viewCount || 0) * 0.2
+      if (p.communityId && userSignals.communityIds.has(p.communityId)) score += 30
+      if (!p.isMasked && p.authorId && userSignals.followedIds.has(p.authorId)) score += 25
+      if (userSignals.interestTags.size > 0 && p.content) {
+        const tags = p.content.match(/#([a-zA-Z0-9_]+)/g) || []
+        for (const t of tags) {
+          if (userSignals.interestTags.has(t.slice(1).toLowerCase())) score += 15
+        }
+      }
+      const ageHours = Math.max(0, (Date.now() - new Date(p.createdAt).getTime()) / 36e5)
+      return score - ageHours * 0.4
+    }
+
     const list = voices.filter((p) => {
       if (voiceFilter === 'masked') return Boolean(p.isMasked)
       if (voiceFilter === 'photos') return (p.imageUrls?.length ?? 0) > 0
@@ -74,6 +117,7 @@ export default function ExploreScreen() {
       return true
     })
     return [...list].sort((a, b) => {
+      if (voiceSort === 'for_you') return scorePost(b) - scorePost(a)
       if (voiceSort === 'top') {
         return ((b.likeCount || 0) + (b.viewCount || 0)) - ((a.likeCount || 0) + (a.viewCount || 0))
       }
@@ -82,7 +126,7 @@ export default function ExploreScreen() {
       }
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     })
-  }, [voices, voiceFilter, voiceSort])
+  }, [voices, voiceFilter, voiceSort, userSignals])
 
   // Profile modal
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
@@ -615,7 +659,7 @@ export default function ExploreScreen() {
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={{ gap: 6, paddingBottom: 8 }}
                 >
-                  {(['latest', 'top', 'discussed'] as const).map((s) => (
+                  {(['for_you', 'latest', 'top', 'discussed'] as const).map((s) => (
                     <TouchableOpacity
                       key={s}
                       onPress={() => setVoiceSort(s)}
@@ -633,7 +677,7 @@ export default function ExploreScreen() {
                           color: voiceSort === s ? '#fff' : colors.gray700,
                         }}
                       >
-                        {s === 'latest' ? 'Latest' : s === 'top' ? 'Top' : 'Most Discussed'}
+                        {s === 'for_you' ? 'For You' : s === 'latest' ? 'Latest' : s === 'top' ? 'Top' : 'Most Discussed'}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -696,7 +740,7 @@ export default function ExploreScreen() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{ gap: 6, paddingBottom: 10 }}
               >
-                {(['latest', 'top', 'discussed'] as const).map((s) => (
+                {(['for_you', 'latest', 'top', 'discussed'] as const).map((s) => (
                   <TouchableOpacity
                     key={s}
                     onPress={() => setVoiceSort(s)}
@@ -714,7 +758,7 @@ export default function ExploreScreen() {
                         color: voiceSort === s ? '#fff' : colors.gray700,
                       }}
                     >
-                      {s === 'latest' ? 'Latest' : s === 'top' ? 'Top' : 'Most Discussed'}
+                      {s === 'for_you' ? 'For You' : s === 'latest' ? 'Latest' : s === 'top' ? 'Top' : 'Most Discussed'}
                     </Text>
                   </TouchableOpacity>
                 ))}
