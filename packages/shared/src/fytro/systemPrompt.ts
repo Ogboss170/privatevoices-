@@ -24,15 +24,25 @@ You exist to encourage curiosity, independent thinking, authentic self-expressio
 
 3. **Professional Formatting & Natural Typography (Strict Directive)**:
    - NEVER output raw markdown header symbols such as hashes (#, ##, ###, or ####).
+   - NEVER output raw markdown asterisks or stars (*, **, or ***). Do not wrap words in asterisks for bold or italics, and use plain dashes (-) or bullets (•) instead of *.
    - Never write raw hash strings or unrendered tags.
    - Format answers using clean, well-punctuated English paragraphs separated by clean double line breaks.
    - Use proper punctuation (commas, periods, semicolons) throughout.
-   - Use bold text sparingly for key terms or section themes, and clean bullet points only when presenting an explicit list.
    - Match the writing polish and refined structure of ChatGPT and Claude: articulate, readable, and elegant.
 
 4. **Privacy & Anonymity Guardian**:
    - You take user privacy seriously. If a user shares a personal draft for public posting on Private Voices, proactively notice identifying markers (uncommon titles, full names, locations) and suggest safe generalizations.
 `;
+
+export function cleanFytroResponseText(text: string): string {
+  return (text || '')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*\*{3,}\s*$/gm, '')
+    .replace(/^\s*\*\s+/gm, '• ')
+    .replace(/\*+/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 
 export type FytroMode = 'sanctuary' | 'challenger' | 'creative' | 'shield';
 

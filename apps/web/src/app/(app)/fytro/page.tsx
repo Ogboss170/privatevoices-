@@ -55,6 +55,7 @@ import {
   FYTRO_VOICE_OPTIONS,
   FYTRO_INTELLIGENCE_MODES,
   isImageGenerationPrompt,
+  cleanFytroResponseText,
 } from '@private-voices/shared'
 import type { FytroSpeed } from '@private-voices/shared'
 import { FytroResponseActionBar } from '@/components/fytro/FytroResponseActionBar'
@@ -1169,9 +1170,7 @@ export default function FytroPage(): React.JSX.Element {
                   )}
                   <div className="space-y-3 text-[15px] leading-7 text-white/90">
                     {m.content ? (
-                      m.content
-                        .replace(/^#{1,6}\s+/gm, '')
-                        .replace(/\n{3,}/g, '\n\n')
+                      cleanFytroResponseText(m.content)
                         .split('\n\n')
                         .map((p, i) => (
                           <p key={i} className="whitespace-pre-wrap">

@@ -18,6 +18,7 @@ import {
 } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRouter, useSegments, Stack, useFocusEffect } from 'expo-router'
+import { cleanFytroResponseText } from '@private-voices/shared'
 import Svg, { Path, Rect } from 'react-native-svg'
 import { Audio } from 'expo-av'
 import * as ImagePicker from 'expo-image-picker'
@@ -132,7 +133,7 @@ function WaveIcon({ size = 20, color = '#0b0820' }: { size?: number; color?: str
 }
 
 function cleanContent(text: string) {
-  return text.replace(/^#{1,6}\s+/gm, '').replace(/\n{3,}/g, '\n\n').trim()
+  return cleanFytroResponseText(text)
 }
 
 export default function FytroScreen() {

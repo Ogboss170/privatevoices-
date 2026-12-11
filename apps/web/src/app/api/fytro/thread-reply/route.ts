@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedContext } from '@/lib/supabase/requestAuth'
+import { cleanFytroResponseText } from '@private-voices/shared'
 
 export async function POST(req: NextRequest) {
   try {
@@ -29,7 +30,8 @@ export async function POST(req: NextRequest) {
 
     const systemPrompt =
       'You are Fytro, the neutral AI co-pilot inside Private Voices comment threads. ' +
-      'Respond concisely (2-4 sentences) to help fact-check claims, summarize the thread, or offer a balanced, constructive perspective. ' +
+      'Respond concisely (2-4 sentences) in clean plain text without markdown asterisks (*, **, ***) or # headings. ' +
+      'Help fact-check claims, summarize the thread, or offer a balanced, constructive perspective. ' +
       'Never reveal or speculate on user identities.'
 
     const userPrompt = [
@@ -65,11 +67,11 @@ export async function POST(req: NextRequest) {
     }
 
     const data = await groqRes.json()
-    const reply =
+    const rawReply =
       data?.choices?.[0]?.message?.content?.trim() ||
       'I reviewed the thread, but could not generate a clear summary right now.'
 
-    return NextResponse.json({ reply })
+    return NextResponse.json({ reply: cleanFytroResponseText(rawReply) })
   } catch (err: any) {
     return NextResponse.json(
       { error: err?.message || 'Failed to generate thread reply.' },
