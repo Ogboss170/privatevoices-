@@ -81,32 +81,32 @@ interface FytroSession {
 
 const FYTRO_PROMPTS = [
   {
+    icon: <Compass size={16} className="text-sky-500" />,
+    badge: 'Understand & Learn',
+    title: 'Understand a difficult topic',
+    desc: 'Break down complex or unfamiliar subjects clearly.',
+    starter: 'Explain this complex topic clearly from first principles, and suggest how I can learn it step by step: ',
+  },
+  {
+    icon: <Scale size={16} className="text-amber-500" />,
+    badge: 'Opposing Viewpoints',
+    title: 'Explore opposing viewpoints',
+    desc: 'Steel-man counter-arguments to strengthen independent thinking.',
+    starter: 'Here is a perspective I hold strongly. Give me the strongest, good-faith counter-arguments against it: ',
+  },
+  {
     icon: <Feather size={16} className="text-purple-500" />,
-    badge: 'Sanctuary',
-    title: 'Untangle raw feelings',
-    desc: 'Speak honestly without judgment or performance.',
-    starter: "I've been carrying something heavy today and need a safe place to untangle what I really feel...",
+    badge: 'Brainstorm & Decide',
+    title: 'Brainstorm & reflect on decisions',
+    desc: 'Generate fresh ideas or weigh tradeoffs on personal choices.',
+    starter: 'I am weighing a decision or brainstorming a new idea. Help me map the tradeoffs and options clearly: ',
   },
   {
     icon: <Shield size={16} className="text-emerald-500" />,
     badge: 'Anonymity Shield',
     title: 'Audit draft for leaks',
-    desc: 'Ensure no identifiable employers, names, or markers leak.',
-    starter: 'Review this draft confession to verify that no identifying details, timestamps, or locations could expose who I am: ',
-  },
-  {
-    icon: <Scale size={16} className="text-amber-500" />,
-    badge: 'Challenger',
-    title: 'Stress-test my viewpoint',
-    desc: 'Steel-man opposing counter-arguments to find blind spots.',
-    starter: "Here is a perspective I hold strongly. Give me the strongest, good-faith counter-arguments against it: ",
-  },
-  {
-    icon: <Compass size={16} className="text-sky-500" />,
-    badge: 'Life Dilemma',
-    title: 'Explore difficult choices',
-    desc: 'Unbiased Socratic clarity on personal or ethical decisions.',
-    starter: "I have a difficult personal dilemma with conflicting values. Help me analyze the tradeoffs clearly: ",
+    desc: 'Ensure no identifying details leak before posting masked.',
+    starter: 'Review this draft to verify that no identifying details, timestamps, or locations could expose who I am: ',
   },
 ]
 
@@ -114,7 +114,7 @@ const DEFAULT_WELCOME_MSG: Message = {
   id: 'welcome',
   role: 'assistant',
   content:
-    "Hi! I'm Fytro, your built-in AI assistant on Private Voices.\n\nAsk me anything — brainstorm, write, research, solve problems, untangle tough thoughts, or check a draft with Anonymity Shield before you post.",
+    "Fytro — Your Mind Space. Think Freely.\n\nAsk anything to understand difficult topics, explore opposing viewpoints, brainstorm ideas, research unfamiliar subjects, learn new skills, or reflect on personal decisions — with zero engagement hooks.",
   timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
 }
 
