@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import {
   View,
   Text,
@@ -63,6 +63,26 @@ export default function ExploreScreen() {
   const [communities, setCommunities] = useState<any[]>([])
   const [hashtags, setHashtags] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
+  const [voiceSort, setVoiceSort] = useState<'latest' | 'top' | 'discussed'>('latest')
+  const [voiceFilter, setVoiceFilter] = useState<'all' | 'masked' | 'photos' | 'videos'>('all')
+
+  const filteredVoices = useMemo(() => {
+    const list = voices.filter((p) => {
+      if (voiceFilter === 'masked') return Boolean(p.isMasked)
+      if (voiceFilter === 'photos') return (p.imageUrls?.length ?? 0) > 0
+      if (voiceFilter === 'videos') return Boolean(p.videoUrl)
+      return true
+    })
+    return [...list].sort((a, b) => {
+      if (voiceSort === 'top') {
+        return ((b.likeCount || 0) + (b.viewCount || 0)) - ((a.likeCount || 0) + (a.viewCount || 0))
+      }
+      if (voiceSort === 'discussed') {
+        return (b.commentCount || 0) - (a.commentCount || 0)
+      }
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    })
+  }, [voices, voiceFilter, voiceSort])
 
   // Profile modal
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
@@ -578,28 +598,79 @@ export default function ExploreScreen() {
                       {isSearching ? 'Matching Voices' : 'Popular Voices'}
                     </Text>
                   </View>
-                  {voices.length > 4 && (
+                  {filteredVoices.length > 4 && (
                     <TouchableOpacity
                       onPress={() => {
                         setActiveTab('voices')
                         router.setParams({ q: searchTerm, tab: 'voices' })
                       }}
                     >
-                      <Text style={styles.viewAllText}>See all {voices.length}</Text>
+                      <Text style={styles.viewAllText}>See all {filteredVoices.length}</Text>
                     </TouchableOpacity>
                   )}
                 </View>
 
-                {voices.length === 0 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 6, paddingBottom: 8 }}
+                >
+                  {(['latest', 'top', 'discussed'] as const).map((s) => (
+                    <TouchableOpacity
+                      key={s}
+                      onPress={() => setVoiceSort(s)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 999,
+                        backgroundColor: voiceSort === s ? colors.brand : colors.gray100,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '700',
+                          color: voiceSort === s ? '#fff' : colors.gray700,
+                        }}
+                      >
+                        {s === 'latest' ? 'Latest' : s === 'top' ? 'Top' : 'Most Discussed'}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                  {(['all', 'masked', 'photos', 'videos'] as const).map((f) => (
+                    <TouchableOpacity
+                      key={f}
+                      onPress={() => setVoiceFilter(f)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 999,
+                        backgroundColor: voiceFilter === f ? '#7c3aed' : colors.gray100,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '700',
+                          color: voiceFilter === f ? '#fff' : colors.gray700,
+                        }}
+                      >
+                        {f === 'all' ? 'All Media' : f.charAt(0).toUpperCase() + f.slice(1)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+
+                {filteredVoices.length === 0 ? (
                   <View style={styles.emptyCard}>
                     <Text style={styles.emptyTitle}>No matching Voices found</Text>
                     <Text style={styles.emptySubtitle}>
-                      Try searching with a broader keyword or tap a trending #hashtag above.
+                      Try adjusting your filters or tap a trending #hashtag above.
                     </Text>
                   </View>
                 ) : (
                   <View style={styles.voicesList}>
-                    {voices.map((post) => (
+                    {filteredVoices.map((post) => (
                       <MobilePostCard
                         key={post.id}
                         post={post}
@@ -620,17 +691,68 @@ export default function ExploreScreen() {
           {/* ════════════════════ TAB: VOICES ════════════════════ */}
           {activeTab === 'voices' && (
             <View style={styles.tabContent}>
-              {voices.length === 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 6, paddingBottom: 10 }}
+              >
+                {(['latest', 'top', 'discussed'] as const).map((s) => (
+                  <TouchableOpacity
+                    key={s}
+                    onPress={() => setVoiceSort(s)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor: voiceSort === s ? colors.brand : colors.gray100,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color: voiceSort === s ? '#fff' : colors.gray700,
+                      }}
+                    >
+                      {s === 'latest' ? 'Latest' : s === 'top' ? 'Top' : 'Most Discussed'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+                {(['all', 'masked', 'photos', 'videos'] as const).map((f) => (
+                  <TouchableOpacity
+                    key={f}
+                    onPress={() => setVoiceFilter(f)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor: voiceFilter === f ? '#7c3aed' : colors.gray100,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color: voiceFilter === f ? '#fff' : colors.gray700,
+                      }}
+                    >
+                      {f === 'all' ? 'All Media' : f.charAt(0).toUpperCase() + f.slice(1)}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              {filteredVoices.length === 0 ? (
                 <View style={styles.emptyCard}>
                   <MessageSquare size={36} color={colors.gray300} style={styles.emptyIcon} />
                   <Text style={styles.emptyTitle}>No Voices Found</Text>
                   <Text style={styles.emptySubtitle}>
-                    We couldn't find any Voices matching "{searchTerm}". Try a different keyword or explore trending hashtags.
+                    We couldn't find any Voices matching your filters. Try another filter or keyword.
                   </Text>
                 </View>
               ) : (
                 <View style={styles.voicesList}>
-                  {voices.map((post) => (
+                  {filteredVoices.map((post) => (
                     <MobilePostCard
                       key={post.id}
                       post={post}

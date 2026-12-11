@@ -281,6 +281,7 @@ export default function SettingsPage(): React.JSX.Element {
       who_can_message: 'anyone',
       show_in_recommendations: true,
       allow_profile_indexing: true,
+      fytro_memory_enabled: true,
     })
 
     if (notifPrefs) {
@@ -849,6 +850,45 @@ export default function SettingsPage(): React.JSX.Element {
                 Save Filter
               </button>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between p-2 border-t border-gray-100 dark:border-zinc-800 pt-3">
+            <div>
+              <span className="font-semibold text-gray-800 dark:text-gray-100 block text-xs">
+                Use Fytro Memory Vault
+              </span>
+              <span className="text-[11px] text-gray-400">
+                Allow Fytro AI to personalize replies using your saved Memory Vault
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={privacy?.fytro_memory_enabled ?? true}
+              onChange={(e) => handleUpdatePrivacy('fytro_memory_enabled', e.target.checked)}
+              className="h-4 w-4 accent-brand-600 cursor-pointer"
+            />
+          </div>
+
+          <div className="flex items-center justify-between p-2">
+            <div>
+              <span className="font-semibold text-gray-800 dark:text-gray-100 block text-xs">
+                Clear Fytro Memory Vault
+              </span>
+              <span className="text-[11px] text-gray-400">
+                Permanently erase all saved Fytro AI memories
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!confirm('Burn Fytro Memory Vault? Fytro will forget everything saved about you.')) return
+                await supabase.rpc('burn_fytro_memories')
+                showSavedBadge()
+              }}
+              className="px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 text-xs font-semibold hover:bg-red-50 dark:hover:bg-red-950/30"
+            >
+              Burn Memories
+            </button>
           </div>
 
           <div className="flex items-center justify-between p-2">

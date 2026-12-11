@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useCallback, Suspense } from 'react'
+import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Image from 'next/image'
@@ -60,6 +60,26 @@ function ExploreContent(): React.JSX.Element {
   const [places, setPlaces] = useState<any[]>([])
   const [liveSpaces, setLiveSpaces] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
+  const [voiceSort, setVoiceSort] = useState<'latest' | 'top' | 'discussed'>('latest')
+  const [voiceFilter, setVoiceFilter] = useState<'all' | 'masked' | 'photos' | 'videos'>('all')
+
+  const filteredVoices = useMemo(() => {
+    const list = voices.filter((p) => {
+      if (voiceFilter === 'masked') return Boolean(p.isMasked)
+      if (voiceFilter === 'photos') return (p.imageUrls?.length ?? 0) > 0
+      if (voiceFilter === 'videos') return Boolean(p.videoUrl)
+      return true
+    })
+    return [...list].sort((a, b) => {
+      if (voiceSort === 'top') {
+        return ((b.likeCount || 0) + (b.viewCount || 0)) - ((a.likeCount || 0) + (a.viewCount || 0))
+      }
+      if (voiceSort === 'discussed') {
+        return (b.commentCount || 0) - (a.commentCount || 0)
+      }
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    })
+  }, [voices, voiceFilter, voiceSort])
 
   // Sync state if URL query params change (e.g. from clicking a #hashtag link)
   useEffect(() => {
@@ -556,32 +576,62 @@ function ExploreContent(): React.JSX.Element {
 
               {/* Voices Section in All */}
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 font-bold text-gray-900 text-sm">
                     <MessageSquare size={16} className="text-brand-600" />
                     <span>{isSearching ? 'Matching Voices' : 'Popular Voices'}</span>
                   </div>
-                  {voices.length > 5 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(['latest', 'top', 'discussed'] as const).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setVoiceSort(s)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                          voiceSort === s
+                            ? 'bg-brand-600 text-white'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        }`}
+                      >
+                        {s === 'latest' ? 'Latest' : s === 'top' ? 'Top' : 'Most Discussed'}
+                      </button>
+                    ))}
+                    {(['all', 'masked', 'photos', 'videos'] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setVoiceFilter(f)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                          voiceFilter === f
+                            ? 'bg-purple-600 text-white'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        }`}
+                      >
+                        {f === 'all' ? 'All Media' : f.charAt(0).toUpperCase() + f.slice(1)}
+                      </button>
+                    ))}
+                  </div>
+                  {filteredVoices.length > 5 && (
                     <button
                       onClick={() => handleTabChange('voices')}
                       className="text-xs text-brand-600 hover:underline font-semibold flex items-center gap-1"
                     >
-                      <span>See all {voices.length} voices</span>
+                      <span>See all {filteredVoices.length} voices</span>
                       <ArrowRight size={13} />
                     </button>
                   )}
                 </div>
 
-                {voices.length === 0 ? (
+                {filteredVoices.length === 0 ? (
                   <div className="card p-8 text-center text-gray-500 text-sm space-y-2">
                     <p className="font-semibold text-gray-700">No matching Voices found</p>
                     <p className="text-xs text-gray-400">
-                      Try searching for broader terms or click a trending #hashtag above.
+                      Try adjusting your sort/media filter or search for broader terms.
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {voices.map((post) => (
+                    {filteredVoices.map((post) => (
                       <PostCard key={post.id} post={post} currentUserId={currentUserId ?? undefined} />
                     ))}
                   </div>
@@ -593,27 +643,57 @@ function ExploreContent(): React.JSX.Element {
           {/* ════════════════════ TAB: VOICES ════════════════════ */}
           {activeTab === 'voices' && (
             <div className="space-y-4">
-              {isSearching && (
-                <div className="flex items-center justify-between text-xs text-gray-500 px-1">
-                  <span>
-                    Showing voices matching <strong className="text-gray-900">"{searchTerm}"</strong>
-                  </span>
-                  <span>{voices.length} result{voices.length === 1 ? '' : 's'}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['latest', 'top', 'discussed'] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setVoiceSort(s)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                        voiceSort === s
+                          ? 'bg-brand-600 text-white'
+                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      }`}
+                    >
+                      {s === 'latest' ? 'Latest' : s === 'top' ? 'Top' : 'Most Discussed'}
+                    </button>
+                  ))}
+                  {(['all', 'masked', 'photos', 'videos'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setVoiceFilter(f)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                        voiceFilter === f
+                          ? 'bg-purple-600 text-white'
+                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      }`}
+                    >
+                      {f === 'all' ? 'All Media' : f.charAt(0).toUpperCase() + f.slice(1)}
+                    </button>
+                  ))}
                 </div>
-              )}
+                {isSearching && (
+                  <span className="text-xs text-gray-500">
+                    {filteredVoices.length} result{filteredVoices.length === 1 ? '' : 's'} for{' '}
+                    <strong className="text-gray-900">"{searchTerm}"</strong>
+                  </span>
+                )}
+              </div>
 
-              {voices.length === 0 ? (
+              {filteredVoices.length === 0 ? (
                 <div className="card p-12 text-center text-gray-500 text-sm space-y-3">
                   <div className="w-12 h-12 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto">
                     <MessageSquare size={24} />
                   </div>
                   <h3 className="font-bold text-gray-800">No Voices found</h3>
                   <p className="text-xs text-gray-400 max-w-sm mx-auto">
-                    We couldn't find any Voices matching "{searchTerm}". Try a different keyword or explore trending hashtags.
+                    We couldn't find any Voices matching your filters. Try another filter or keyword.
                   </p>
                 </div>
               ) : (
-                voices.map((post) => (
+                filteredVoices.map((post) => (
                   <PostCard key={post.id} post={post} currentUserId={currentUserId ?? undefined} />
                 ))
               )}

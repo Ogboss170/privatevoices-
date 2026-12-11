@@ -831,6 +831,49 @@ export default function SettingsScreen() {
           </View>
         </View>
 
+        <View style={styles.rowItemNoClick}>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={styles.rowLabel}>Use Fytro Memory Vault</Text>
+            <Text style={styles.rowSubLabel}>Allow Fytro AI to use saved memories in replies</Text>
+          </View>
+          <Switch
+            value={privacy?.fytro_memory_enabled ?? true}
+            onValueChange={(val) => handleUpdatePrivacy('fytro_memory_enabled', val)}
+            trackColor={{ false: colors.gray200, true: colors.brand }}
+          />
+        </View>
+
+        <View style={styles.rowItemNoClick}>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={styles.rowLabel}>Clear Fytro Memory Vault</Text>
+            <Text style={styles.rowSubLabel}>Erase all saved Fytro AI memories</Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => {
+              Alert.alert('Burn Memory Vault', 'Erase everything Fytro remembers about you?', [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Burn All',
+                  style: 'destructive',
+                  onPress: async () => {
+                    await supabase.rpc('burn_fytro_memories')
+                    Alert.alert('Cleared', 'Fytro Memory Vault erased.')
+                  },
+                },
+              ])
+            }}
+            style={{
+              borderWidth: 1,
+              borderColor: '#fecaca',
+              borderRadius: 10,
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+            }}
+          >
+            <Text style={{ color: '#dc2626', fontSize: 12, fontWeight: '700' }}>Burn</Text>
+          </TouchableOpacity>
+        </View>
+
         <TouchableOpacity style={styles.rowItem} activeOpacity={0.7}>
           <View style={styles.rowLeft}>
             <Users size={18} color={colors.gray600} />

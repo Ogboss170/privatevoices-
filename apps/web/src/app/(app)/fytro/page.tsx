@@ -165,9 +165,26 @@ export default function FytroPage(): React.JSX.Element {
   const [activeProject, setActiveProject] = useState<{ id: string; title: string } | null>(null)
   const [unreadActivity, setUnreadActivity] = useState(0)
   const [isIncognito, setIsIncognito] = useState(false)
+  const [fytroMemoryEnabled, setFytroMemoryEnabled] = useState(true)
   const [showModeMenu, setShowModeMenu] = useState(false)
   const [showSpeedMenu, setShowSpeedMenu] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      if (!data.user) return
+      supabase
+        .from('privacy_settings')
+        .select('fytro_memory_enabled')
+        .eq('user_id', data.user.id)
+        .maybeSingle()
+        .then(({ data: priv }) => {
+          if (priv && typeof priv.fytro_memory_enabled === 'boolean') {
+            setFytroMemoryEnabled(priv.fytro_memory_enabled)
+          }
+        })
+    })
+  }, [supabase])
 
   // Tell AppShell to hide the mobile dock once a conversation starts
   useEffect(() => {
@@ -693,7 +710,7 @@ export default function FytroPage(): React.JSX.Element {
           intelligenceMode,
           projectId: activeProject?.id || null,
           temporary: isTemporaryChat || isIncognito,
-          memories: isTemporaryChat
+          memories: (isTemporaryChat || isIncognito || !fytroMemoryEnabled)
             ? []
             : memories.map((m) => ({
                 category: m.category,

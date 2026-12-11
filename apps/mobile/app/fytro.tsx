@@ -46,6 +46,7 @@ import {
   FolderKanban,
 } from 'lucide-react-native'
 import { FytroService, FytroMobileSession } from '../lib/fytroService'
+import { supabase } from '../lib/supabase'
 import { setFytroChatActive } from '../lib/fytroUiStore'
 import { MobileFytroWorkspaceModal } from '../components/MobileFytroWorkspaceModal'
 import type {
@@ -173,7 +174,24 @@ export default function FytroScreen() {
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
   const [feedbackMap, setFeedbackMap] = useState<Record<string, FytroReaction>>({})
   const [isTemporaryChat, setIsTemporaryChat] = useState(false)
+  const [fytroMemoryEnabled, setFytroMemoryEnabled] = useState(true)
   const [selectedVoice, setSelectedVoice] = useState<FytroVoiceId>('serene')
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      if (!data.user) return
+      supabase
+        .from('privacy_settings')
+        .select('fytro_memory_enabled')
+        .eq('user_id', data.user.id)
+        .maybeSingle()
+        .then(({ data: priv }) => {
+          if (priv && typeof priv.fytro_memory_enabled === 'boolean') {
+            setFytroMemoryEnabled(priv.fytro_memory_enabled)
+          }
+        })
+    })
+  }, [])
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null)
 
   // Voice recording
@@ -514,7 +532,7 @@ export default function FytroScreen() {
             imageUrl: m.imageUrl,
           })),
           mode: activeMode,
-          memories: ephemeral ? [] : memories,
+          memories: (ephemeral || !fytroMemoryEnabled) ? [] : memories,
           speed,
           intelligenceMode,
           projectId: activeProject?.id || null,
