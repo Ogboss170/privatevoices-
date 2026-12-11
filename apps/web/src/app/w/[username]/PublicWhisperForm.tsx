@@ -61,6 +61,30 @@ export default function PublicWhisperForm({
     e.preventDefault()
     if (!content.trim() || !recipient) return
 
+    // Client/session rate limiting & duplicate spam detection (max 3 per 60s)
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = sessionStorage.getItem('pv_whisper_rl')
+        const parsed = raw ? (JSON.parse(raw) as { ts: number[]; lastText?: string }) : { ts: [] }
+        const now = Date.now()
+        const recent = (parsed.ts || []).filter((t) => now - t < 60_000)
+        if (recent.length >= 3) {
+          setError('You are sending Whispers too quickly. Please wait a minute before trying again.')
+          return
+        }
+        if (parsed.lastText && parsed.lastText === content.trim().toLowerCase() && recent.length > 0) {
+          setError('Duplicate Whisper detected. Please avoid sending repeated spam messages.')
+          return
+        }
+        sessionStorage.setItem(
+          'pv_whisper_rl',
+          JSON.stringify({ ts: [...recent, now], lastText: content.trim().toLowerCase() })
+        )
+      } catch {
+        // ignore storage errors
+      }
+    }
+
     setLoading(true)
     setError(null)
 

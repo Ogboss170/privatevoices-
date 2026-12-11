@@ -105,6 +105,8 @@ export default function InboxScreen() {
   const [replyingWhisperId, setReplyingWhisperId] = useState<string | null>(null)
   const [whisperReplyText, setWhisperReplyText] = useState('')
   const [sendingWhisperReply, setSendingWhisperReply] = useState(false)
+  const [whisperPaused, setWhisperPaused] = useState(false)
+  const [togglingPause, setTogglingPause] = useState(false)
   const [conversations, setConversations] = useState<any[]>([])
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
@@ -164,6 +166,13 @@ export default function InboxScreen() {
       ])
 
       setWhispers(whisperRes.data ?? [])
+
+      const { data: privRow } = await supabase
+        .from('privacy_settings')
+        .select('whisper_visibility')
+        .eq('user_id', currentUserId)
+        .maybeSingle()
+      setWhisperPaused(privRow?.whisper_visibility === 'nobody')
 
       const directConvs = (directRes.data ?? []).filter((c: any) => !c.is_group)
       let groupConvs: any[] = []
@@ -402,6 +411,47 @@ export default function InboxScreen() {
     ])
   }
 
+  async function handleToggleWhisperPause() {
+    if (!currentUserId || togglingPause) return
+    setTogglingPause(true)
+    const nextPaused = !whisperPaused
+    const nextVis = nextPaused ? 'nobody' : 'anyone'
+    const { data: existing } = await supabase
+      .from('privacy_settings')
+      .select('user_id')
+      .eq('user_id', currentUserId)
+      .maybeSingle()
+    if (existing) {
+      await supabase.from('privacy_settings').update({ whisper_visibility: nextVis }).eq('user_id', currentUserId)
+    } else {
+      await supabase.from('privacy_settings').insert({ user_id: currentUserId, whisper_visibility: nextVis })
+    }
+    setWhisperPaused(nextPaused)
+    setTogglingPause(false)
+  }
+
+  async function handleReportWhisper(whisper: any) {
+    if (!currentUserId) return
+    Alert.alert('Report Whisper', 'Report this anonymous Whisper for harassment, threats, or abuse?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Report',
+        style: 'destructive',
+        onPress: async () => {
+          await supabase.from('content_reports').insert({
+            reporter_id: currentUserId,
+            target_type: 'whisper',
+            target_id: whisper.id,
+            reason: 'Anonymous Whisper Harassment / Abuse',
+            details: whisper.content?.slice(0, 300) || null,
+            status: 'pending',
+          })
+          Alert.alert('Reported', 'Our moderation team will review this Whisper.')
+        },
+      },
+    ])
+  }
+
   function handleSilentBlockWhisper(whisper: any) {
     Alert.alert(
       'Silent Block & Delete',
@@ -566,6 +616,44 @@ export default function InboxScreen() {
             data={filteredWhispers}
             keyExtractor={(item) => item.id}
             contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 100 }}
+            ListHeaderComponent={
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: 'rgba(255,255,255,0.06)',
+                  borderColor: 'rgba(255,255,255,0.1)',
+                  borderWidth: 1,
+                  borderRadius: 14,
+                  padding: 12,
+                  marginBottom: 12,
+                }}
+              >
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>
+                    {whisperPaused ? 'Anonymous Inbox Paused' : 'Anonymous Inbox Active'}
+                  </Text>
+                  <Text style={{ color: '#9ca3af', fontSize: 11 }}>
+                    {whisperPaused ? 'New Whispers are blocked.' : 'Tap to pause incoming Whispers.'}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={handleToggleWhisperPause}
+                  disabled={togglingPause}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    borderRadius: 999,
+                    backgroundColor: whisperPaused ? 'rgba(16,185,129,0.22)' : 'rgba(245,158,11,0.22)',
+                  }}
+                >
+                  <Text style={{ color: whisperPaused ? '#6ee7b7' : '#fcd34d', fontSize: 12, fontWeight: '700' }}>
+                    {togglingPause ? '...' : whisperPaused ? 'Resume' : 'Pause'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            }
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
@@ -654,6 +742,9 @@ export default function InboxScreen() {
                       style={[styles.whisperBtn, { backgroundColor: 'rgba(139,92,246,0.22)' }]}
                     >
                       <Text style={styles.whisperBtnText}>{item.reply_content ? 'Edit Reply' : 'Reply'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => handleReportWhisper(item)} style={styles.whisperBtn}>
+                      <Text style={[styles.whisperBtnText, { color: '#fcd34d' }]}>Report</Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => handleSilentBlockWhisper(item)} style={styles.whisperBtn}>
                       <Text style={[styles.whisperBtnText, { color: '#fca5a5' }]}>Block</Text>

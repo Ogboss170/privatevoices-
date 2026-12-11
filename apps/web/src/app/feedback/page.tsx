@@ -9,6 +9,7 @@ const CATEGORIES = [
   { id: 'suggestion', label: 'Feature Suggestion' },
   { id: 'ux', label: 'UX / Usability' },
   { id: 'safety', label: 'Safety & Privacy' },
+  { id: 'appeal', label: 'Moderation Appeal' },
 ]
 
 export default function PublicFeedbackPage(): React.JSX.Element {

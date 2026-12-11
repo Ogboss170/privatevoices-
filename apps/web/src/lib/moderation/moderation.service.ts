@@ -28,15 +28,21 @@ export class ModerationService {
     })
 
     // 2. If content is flagged, on hold, or blocked -> record in moderation_cases
+    // High/Critical threats & holds always stay PENDING for human moderator review.
     if (evalResult.action !== 'ALLOW') {
       try {
+        const needsHumanEscalation =
+          evalResult.riskLevel === 'HIGH' ||
+          evalResult.riskLevel === 'CRITICAL' ||
+          evalResult.action === 'HOLD_FOR_REVIEW'
+
         await this.supabase.from('moderation_cases').insert({
           target_type: targetType,
           target_id: targetId,
           author_id: isAnonymousWhisper ? null : authorId, // Strict Privacy: Keep whisper sender NULL
           reason: evalResult.reason,
           risk_level: evalResult.riskLevel,
-          status: evalResult.action === 'BLOCK' ? 'RESOLVED' : 'PENDING',
+          status: needsHumanEscalation ? 'PENDING' : 'RESOLVED',
           action_taken: evalResult.action,
           category_scores: evalResult.categories,
         })
@@ -89,6 +95,18 @@ export class ModerationService {
         restricted_until: restrictedUntil,
         updated_at: new Date().toISOString(),
       })
+
+      if (isRestricted) {
+        await this.supabase.from('moderation_cases').insert({
+          target_type: 'profile',
+          target_id: userId,
+          author_id: userId,
+          reason: `Repeat-offender threshold reached (${strikeCount} strikes, safety score ${currentScore})`,
+          risk_level: 'CRITICAL',
+          status: 'PENDING',
+          action_taken: 'ESCALATE_REPEAT_OFFENDER',
+        })
+      }
     } catch (err) {
       console.error('Error updating user safety score:', err)
     }

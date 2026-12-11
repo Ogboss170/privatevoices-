@@ -40,6 +40,8 @@ function InboxContent(): React.JSX.Element {
   const [replyingWhisperId, setReplyingWhisperId] = useState<string | null>(null)
   const [whisperReplyText, setWhisperReplyText] = useState('')
   const [sendingWhisperReply, setSendingWhisperReply] = useState(false)
+  const [whisperPaused, setWhisperPaused] = useState(false)
+  const [togglingPause, setTogglingPause] = useState(false)
   const [conversations, setConversations] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
@@ -348,6 +350,13 @@ function InboxContent(): React.JSX.Element {
 
       setWhispers(whisperData ?? [])
 
+      const { data: privRow } = await supabase
+        .from('privacy_settings')
+        .select('whisper_visibility')
+        .eq('user_id', resolvedUserId)
+        .maybeSingle()
+      setWhisperPaused(privRow?.whisper_visibility === 'nobody')
+
       {
         // 1. Fetch conversations where user is user_a or user_b (1-on-1)
         // Try joined query first
@@ -553,6 +562,39 @@ function InboxContent(): React.JSX.Element {
     }
   }
 
+  async function handleToggleWhisperPause() {
+    if (!currentUserId || togglingPause) return
+    setTogglingPause(true)
+    const nextPaused = !whisperPaused
+    const nextVis = nextPaused ? 'nobody' : 'anyone'
+    const { data: existing } = await supabase
+      .from('privacy_settings')
+      .select('user_id')
+      .eq('user_id', currentUserId)
+      .maybeSingle()
+    if (existing) {
+      await supabase.from('privacy_settings').update({ whisper_visibility: nextVis }).eq('user_id', currentUserId)
+    } else {
+      await supabase.from('privacy_settings').insert({ user_id: currentUserId, whisper_visibility: nextVis })
+    }
+    setWhisperPaused(nextPaused)
+    setTogglingPause(false)
+  }
+
+  async function handleReportWhisper(whisper: any) {
+    if (!currentUserId) return
+    if (!confirm('Report this anonymous Whisper for harassment, threats, or abuse?')) return
+    await supabase.from('content_reports').insert({
+      reporter_id: currentUserId,
+      target_type: 'whisper',
+      target_id: whisper.id,
+      reason: 'Anonymous Whisper Harassment / Abuse',
+      details: whisper.content?.slice(0, 300) || null,
+      status: 'pending',
+    })
+    alert('Thank you. Our moderation team will review this Whisper.')
+  }
+
   async function handleSilentBlockWhisper(whisper: any) {
     if (!confirm('Silently block this sender and remove the whisper? Their identity stays hidden.')) return
     if (currentUserId && whisper.sender_id) {
@@ -734,16 +776,42 @@ function InboxContent(): React.JSX.Element {
             <p className="text-sm">Loading messages...</p>
           </div>
         ) : filter === 'whispers' ? (
-          filteredWhispers.length === 0 ? (
-            <div className="py-16 text-center">
-              <p className="text-lg font-bold">No whispers yet</p>
-              <p className="text-sm text-white/55 mt-1">
-                Share your profile link to receive anonymous whispers.
-              </p>
+          <div className="space-y-3 pt-1">
+            {/* Anonymous Inbox Pause Control */}
+            <div className="flex items-center justify-between rounded-2xl bg-white/[0.05] border border-white/10 px-4 py-3">
+              <div className="text-xs">
+                <div className="font-bold text-white">
+                  {whisperPaused ? 'Anonymous Inbox Paused' : 'Anonymous Inbox Active'}
+                </div>
+                <div className="text-white/55">
+                  {whisperPaused
+                    ? 'New Whispers are temporarily blocked.'
+                    : 'Anyone can send you Whispers via your link.'}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleToggleWhisperPause}
+                disabled={togglingPause}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                  whisperPaused
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 hover:bg-emerald-500/30'
+                    : 'bg-amber-500/20 text-amber-200 border border-amber-400/30 hover:bg-amber-500/30'
+                }`}
+              >
+                {togglingPause ? 'Saving...' : whisperPaused ? 'Resume Whispers' : 'Pause Whispers'}
+              </button>
             </div>
-          ) : (
-            <div className="space-y-3 pt-1">
-              {filteredWhispers.map((w) => (
+
+            {filteredWhispers.length === 0 ? (
+              <div className="py-16 text-center">
+                <p className="text-lg font-bold">No whispers yet</p>
+                <p className="text-sm text-white/55 mt-1">
+                  Share your profile link to receive anonymous whispers.
+                </p>
+              </div>
+            ) : (
+              filteredWhispers.map((w) => (
                 <div
                   key={w.id}
                   className="rounded-2xl bg-white/[0.06] border border-white/10 p-4 space-y-2.5"
@@ -803,6 +871,14 @@ function InboxContent(): React.JSX.Element {
                         {shareStatus[w.id] === 'copied' ? 'Copied' : 'Share'}
                       </button>
                       <button
+                        type="button"
+                        onClick={() => handleReportWhisper(w)}
+                        className="text-xs px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
+                        title="Report abusive Whisper"
+                      >
+                        Report
+                      </button>
+                      <button
                         onClick={() => handleSilentBlockWhisper(w)}
                         className="text-xs px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 hover:bg-rose-500/25"
                         title="Silently block sender & delete"
@@ -819,9 +895,9 @@ function InboxContent(): React.JSX.Element {
                     </div>
                   </div>
                 </div>
-              ))}
-            </div>
-          )
+              ))
+            )}
+          </div>
         ) : filteredConversations.length === 0 ? (
           <div className="py-16 text-center">
             <p className="text-lg font-bold">
