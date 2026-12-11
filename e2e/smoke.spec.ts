@@ -20,7 +20,7 @@ test.describe('Private Voices — Production Smoke & Auth Loop Tests', () => {
 
     // Check Hero title
     const heroTitle = page.getByRole('heading', { level: 1 })
-    await expect(heroTitle).toContainText('Express yourself')
+    await expect(heroTitle).toContainText('Your voice. Your thoughts. Your space.')
 
     // Check entry buttons
     const getStartedBtn = page.getByRole('link', { name: /Get Started|Create Your Account/i }).first()
