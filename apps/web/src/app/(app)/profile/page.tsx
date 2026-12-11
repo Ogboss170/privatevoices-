@@ -375,6 +375,79 @@ export default function ProfileDashboardPage(): React.JSX.Element {
         </div>
       </div>
 
+      {/* Inline Privacy Controls Bar (Privacy as a Product Feature) */}
+      <div className="card p-4 space-y-2.5 border border-gray-200/80">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Shield size={15} className="text-brand-600" />
+            <span className="text-xs font-bold text-gray-900">Your Privacy Controls</span>
+          </div>
+          <Link href="/settings" className="text-[11px] font-semibold text-brand-600 hover:underline">
+            Export or Delete Data &rarr;
+          </Link>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              const nextPrivate = !profile.is_private
+              setProfile((prev: any) => ({ ...prev, is_private: nextPrivate }))
+              await supabase.from('profiles').update({ is_private: nextPrivate }).eq('id', profile.id)
+            }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+              profile.is_private
+                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            }`}
+          >
+            Profile: {profile.is_private ? 'Private' : 'Public'}
+          </button>
+
+          <button
+            type="button"
+            onClick={async () => {
+              const order = ['anyone', 'followers', 'nobody']
+              const cur = privacy?.whisper_visibility || 'anyone'
+              const next = order[(order.indexOf(cur) + 1) % order.length]
+              setPrivacy((prev: any) => ({ ...(prev || {}), whisper_visibility: next }))
+              await supabase
+                .from('privacy_settings')
+                .upsert({ user_id: profile.id, whisper_visibility: next }, { onConflict: 'user_id' })
+            }}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-purple-200 bg-purple-50 text-purple-800 transition-colors"
+          >
+            Whispers:{' '}
+            {privacy?.whisper_visibility === 'nobody'
+              ? 'Paused'
+              : privacy?.whisper_visibility === 'followers'
+              ? 'Followers'
+              : 'Open'}
+          </button>
+
+          <button
+            type="button"
+            onClick={async () => {
+              const order = ['anyone', 'followers', 'nobody']
+              const cur = privacy?.who_can_message || 'anyone'
+              const next = order[(order.indexOf(cur) + 1) % order.length]
+              setPrivacy((prev: any) => ({ ...(prev || {}), who_can_message: next }))
+              await supabase
+                .from('privacy_settings')
+                .upsert({ user_id: profile.id, who_can_message: next }, { onConflict: 'user_id' })
+            }}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-sky-200 bg-sky-50 text-sky-800 transition-colors"
+          >
+            Messages:{' '}
+            {privacy?.who_can_message === 'nobody'
+              ? 'Off'
+              : privacy?.who_can_message === 'followers'
+              ? 'Followers'
+              : 'Everyone'}
+          </button>
+        </div>
+      </div>
+
       {/* Your Anonymous Whisper Link Card */}
       <div className="card p-5 bg-gradient-to-r from-purple-900 to-indigo-900 text-white space-y-3 shadow-lg">
         <div className="flex items-center justify-between">

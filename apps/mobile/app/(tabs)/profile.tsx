@@ -300,6 +300,52 @@ export default function ProfileScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Inline Privacy Controls (Privacy as a Product Feature) */}
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: 8,
+          paddingHorizontal: 16,
+          marginBottom: 12,
+        }}
+      >
+        <TouchableOpacity
+          onPress={async () => {
+            if (!profile || !user?.id) return
+            const nextPrivate = !profile.is_private
+            setProfile((prev) => (prev ? { ...prev, is_private: nextPrivate } : prev))
+            await supabase.from('profiles').update({ is_private: nextPrivate }).eq('id', user.id)
+          }}
+          style={{
+            paddingHorizontal: 12,
+            paddingVertical: 7,
+            borderRadius: 12,
+            backgroundColor: profile?.is_private ? '#fef3c7' : '#d1fae5',
+          }}
+        >
+          <Text style={{ fontSize: 12, fontWeight: '700', color: profile?.is_private ? '#92400e' : '#065f46' }}>
+            Profile: {profile?.is_private ? 'Private' : 'Public'}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => router.push('/settings' as any)}
+          style={{
+            paddingHorizontal: 12,
+            paddingVertical: 7,
+            borderRadius: 12,
+            backgroundColor: themeColors.surface,
+            borderWidth: 1,
+            borderColor: themeColors.surfaceBorder,
+          }}
+        >
+          <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.textPrimary }}>
+            Whispers, Data &amp; Privacy
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       {/* Stats */}
       <View style={[styles.statsRow, { backgroundColor: themeColors.surface, borderColor: themeColors.surfaceBorder }]}>
         <View style={styles.stat}>

@@ -925,7 +925,16 @@ export default function FytroPage(): React.JSX.Element {
           )}
         </div>
 
-        <div className="flex items-center justify-end min-w-[120px]">
+        <div className="flex items-center justify-end min-w-[120px] gap-1">
+          <button
+            type="button"
+            onClick={() => setShowVault(true)}
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
+            title="Fytro's memory is separate from your social messages. Tap to manage Memory Vault."
+          >
+            <Shield size={12} />
+            <span>Isolated Memory</span>
+          </button>
           <button
             onClick={() => setShowWorkspace(true)}
             className="p-2 rounded-full hover:bg-white/10 relative"
