@@ -993,6 +993,23 @@ export default function SettingsPage(): React.JSX.Element {
 
           {profile?.is_admin && <AdminVerificationQueue />}
 
+          <div className="flex items-center justify-between p-2 border-t border-gray-100 dark:border-zinc-800 pt-3">
+            <div>
+              <span className="font-semibold text-gray-800 dark:text-gray-100 block text-xs">
+                Creator &amp; Community Programs
+              </span>
+              <span className="text-[11px] text-gray-400">
+                Apply for Creator Partner, Community Builder, or Campus Voice Lead
+              </span>
+            </div>
+            <Link
+              href="/programs"
+              className="px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 text-xs font-semibold hover:bg-purple-100"
+            >
+              Explore Programs
+            </Link>
+          </div>
+
           <div className="flex items-center justify-between p-2">
             <div className="flex items-center space-x-3">
               <Users size={18} className="text-gray-500" />

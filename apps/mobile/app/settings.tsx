@@ -999,6 +999,18 @@ export default function SettingsScreen() {
           )}
         </View>
 
+        <TouchableOpacity
+          style={styles.rowItem}
+          activeOpacity={0.7}
+          onPress={() => router.push('/programs' as any)}
+        >
+          <View style={styles.rowLeft}>
+            <Shield size={18} color={colors.brand} />
+            <Text style={styles.rowLabel}>Creator &amp; Community Programs</Text>
+          </View>
+          <ChevronRight size={18} color={colors.gray400} />
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.rowItem} activeOpacity={0.7}>
           <View style={styles.rowLeft}>
             <Users size={18} color={colors.gray600} />
