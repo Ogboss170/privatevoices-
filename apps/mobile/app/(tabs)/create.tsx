@@ -145,13 +145,19 @@ export default function CreateScreen() {
       allowsMultipleSelection: true,
       allowsEditing: true,
       quality: 0.8,
+      videoMaxDuration: 60,
     })
 
     if (!result.canceled) {
       const videoAsset = result.assets.find((a) => a.type === 'video')
       if (videoAsset) {
-        setVideoUri(videoAsset.uri)
-        setVideoMeta(null)
+        // expo-image-picker reports duration in milliseconds
+        if (typeof videoAsset.duration === 'number' && videoAsset.duration > 60500) {
+          Alert.alert('Video too long', 'Videos can be at most 60 seconds long. Please choose a shorter clip.')
+        } else {
+          setVideoUri(videoAsset.uri)
+          setVideoMeta(null)
+        }
       }
       const imageAssets = result.assets.filter((a) => a.type !== 'video').map((a) => a.uri)
       if (imageAssets.length > 0) {

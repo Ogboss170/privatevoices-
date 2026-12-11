@@ -93,8 +93,25 @@ export default function CreatePostComposer({ onPostCreated }: CreatePostComposer
       alert('Please select a video file.')
       return
     }
-    setVideoFile(file)
-    setVideoPreview(URL.createObjectURL(file))
+    const url = URL.createObjectURL(file)
+    const probe = document.createElement('video')
+    probe.preload = 'metadata'
+    probe.onloadedmetadata = () => {
+      if (probe.duration > 60.5) {
+        URL.revokeObjectURL(url)
+        alert('Videos can be at most 60 seconds long. Please choose a shorter clip.')
+        if (videoInputRef.current) videoInputRef.current.value = ''
+        return
+      }
+      setVideoFile(file)
+      setVideoPreview(url)
+    }
+    probe.onerror = () => {
+      URL.revokeObjectURL(url)
+      alert('Could not read this video. Please try another file.')
+      if (videoInputRef.current) videoInputRef.current.value = ''
+    }
+    probe.src = url
   }
 
   function handleRemoveVideo() {
