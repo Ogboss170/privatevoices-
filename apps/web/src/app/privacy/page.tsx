@@ -70,23 +70,26 @@ export default function PrivacyPolicyPage() {
             <section id="whispers" className="space-y-3 bg-indigo-50/70 dark:bg-indigo-950/20 p-5 rounded-2xl border border-indigo-100 dark:border-indigo-900/40">
               <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
                 <Sparkles size={16} className="text-indigo-500" />
-                <span>2. Anonymous Whisper Protections</span>
+                <span>2. Three Identity Modes &amp; Anonymous Whisper Protections</span>
               </h2>
               <p>
-                Whispers let people share honest thoughts without revealing their account identity to the recipient. Here is exactly how Whisper protection works:
+                Private Voices lets you choose how you show up without forcing a permanent choice between public and private expression: <strong>Public</strong> (using your profile), <strong>Masked</strong> (consistent scoped persona without displaying your public identity), and <strong>Anonymous</strong> (sending one-way Whispers or joining designated anonymous Spaces).
+              </p>
+              <p>
+                <strong>Anonymity to other users does not mean unaccountability to the platform.</strong> We protect your identity from recipients and other members while maintaining restricted internal abuse-prevention records:
               </p>
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>
-                  <strong>No Sender Identity Attached:</strong> When you send a Whisper (via <code>/w/username</code> or the mobile Whisper composer), your sender user ID is never stored on the Whisper record and never attached to Whisper notifications.
+                  <strong>Hidden from Recipients &amp; Peers:</strong> Masked posts/comments omit your public profile from feeds and public views (<code>posts_public</code> / <code>comments_public</code>), and Whisper notifications never attach your sender identity.
                 </li>
                 <li>
-                  <strong>Recipient Controls:</strong> In <strong>Settings &rarr; Privacy</strong>, you can restrict who can send you Whispers (<strong>Anyone</strong>, <strong>Followers only</strong>, or <strong>Nobody</strong>).
+                  <strong>Internal Abuse-Prevention Accountability:</strong> Restricted internal records (salted hashes, <code>moderation_cases</code>, <code>user_safety_scores</code>, and <code>content_reports</code>) are accessible only to authorized platform Trust &amp; Safety systems to detect repeat offenders, enforce silent blocks, and escalate credible threats, impersonation, or harassment.
                 </li>
                 <li>
-                  <strong>Safety Screening:</strong> Whisper text is checked by automated moderation before delivery to block threats, harassment, hate speech, and illegal content. Recipients can also block or report abusive Whispers.
+                  <strong>Recipient Controls:</strong> In <strong>Settings &rarr; Privacy</strong> or directly inside your <strong>Inbox</strong>, you can restrict who can send you Whispers (<strong>Anyone</strong>, <strong>Followers only</strong>, or <strong>Pause / Off</strong>) and report or silently block abusive senders.
                 </li>
                 <li>
-                  <strong>Infrastructure Scope:</strong> Whispers are encrypted in transit and at rest, not client-side E2EE. Standard web/API infrastructure may process transient request metadata (such as rate-limiting signals) solely to prevent spam and abuse.
+                  <strong>Infrastructure Scope:</strong> Whispers and Masked posts are encrypted in transit and at rest, not client-side E2EE, so automated safety screening and human moderation escalation can operate.
                 </li>
               </ul>
             </section>

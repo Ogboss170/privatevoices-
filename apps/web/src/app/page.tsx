@@ -150,9 +150,9 @@ export default async function LandingPage() {
             <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center mb-4">
               <Mic size={20} />
             </div>
-            <h3 className="font-bold text-gray-900 text-lg mb-2">Post &amp; Post Anonymously</h3>
+            <h3 className="font-bold text-gray-900 text-lg mb-2">Public, Masked &amp; Anonymous Modes</h3>
             <p className="text-gray-500 text-sm leading-relaxed">
-              Share posts, voice notes, images, and videos and interact with others — or toggle Mask mode to post anonymously without showing your profile.
+              Switch effortlessly between your <strong>Public</strong> profile, a scoped <strong>Masked</strong> persona in feeds and threads, and <strong>Anonymous</strong> Whispers or Spaces — protected by platform safety guardrails.
             </p>
           </div>
 

@@ -4,7 +4,7 @@ test.describe('Private Voices — Trust, Privacy, Discovery & API Guards', () =>
   test('Privacy Policy publishes verified encryption, Whisper protections, and deletion rights', async ({ page }) => {
     await page.goto('/privacy')
     await expect(page.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible()
-    await expect(page.getByText('Anonymous Whisper Protections')).toBeVisible()
+    await expect(page.getByText('Three Identity Modes')).toBeVisible()
     await expect(page.getByText('Download Your Data')).toBeVisible()
     await expect(page.getByText('Account Deletion & Privacy Rights')).toBeVisible()
   })
