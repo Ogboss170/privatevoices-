@@ -48,15 +48,14 @@ CREATE TRIGGER trg_comments_masked_hash
   EXECUTE FUNCTION public.populate_masked_author_hash();
 
 -- ─── 3. SAFE PUBLIC VIEWS THAT NEVER EXPOSE author_id ON MASKED ROWS ──────────
-CREATE OR REPLACE VIEW public.posts_public
+DROP VIEW IF EXISTS public.posts_public;
+CREATE VIEW public.posts_public
 WITH (security_invoker = true) AS
   SELECT
     id,
     CASE WHEN COALESCE(is_masked, FALSE) THEN NULL ELSE author_id END AS author_id,
     content,
     image_urls,
-    audio_url,
-    audio_duration,
     video_url,
     video_meta,
     community_id,
@@ -70,7 +69,8 @@ WITH (security_invoker = true) AS
     updated_at
   FROM public.posts;
 
-CREATE OR REPLACE VIEW public.comments_public
+DROP VIEW IF EXISTS public.comments_public;
+CREATE VIEW public.comments_public
 WITH (security_invoker = true) AS
   SELECT
     id,
