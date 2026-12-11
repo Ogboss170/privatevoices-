@@ -20,6 +20,7 @@ export default function CommunitiesPage(): React.JSX.Element {
   const [category, setCategory] = useState('General')
   const [privacy, setPrivacy] = useState<'public' | 'private'>('public')
   const [broadcastMode, setBroadcastMode] = useState(false)
+  const [allowMaskedPosts, setAllowMaskedPosts] = useState(true)
   const [coverUrl, setCoverUrl] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [creating, setCreating] = useState(false)
@@ -96,6 +97,7 @@ export default function CommunitiesPage(): React.JSX.Element {
         category: category.trim() || 'General',
         privacy,
         broadcast_mode: broadcastMode,
+        allow_masked_posts: allowMaskedPosts,
         cover_url: coverUrl.trim() || null,
         banner_url: coverUrl.trim() || null,
         avatar_url: avatarUrl.trim() || null,
@@ -392,16 +394,39 @@ export default function CommunitiesPage(): React.JSX.Element {
                 />
               </div>
 
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-purple-50/70 border border-purple-200/60">
+                <div>
+                  <span className="block text-xs font-bold text-gray-800">Allow Masked Participation</span>
+                  <span className="text-[11px] text-gray-500">
+                    Let members post and comment with a consistent community Mask
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={allowMaskedPosts}
+                  onChange={(e) => setAllowMaskedPosts(e.target.checked)}
+                  className="h-4 w-4 accent-brand-600 cursor-pointer"
+                />
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Category Topic</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Technology, Education, Music"
+                  <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="input-field text-xs"
-                  />
+                    className="input-field text-xs w-full font-medium"
+                  >
+                    <option value="Relationships">Relationships</option>
+                    <option value="Technology">Technology</option>
+                    <option value="Education">Education</option>
+                    <option value="Entrepreneurship">Entrepreneurship</option>
+                    <option value="Personal Development">Personal Development</option>
+                    <option value="Entertainment">Entertainment</option>
+                    <option value="Career Discussions">Career Discussions</option>
+                    <option value="Life Experiences">Life Experiences</option>
+                    <option value="General">General</option>
+                  </select>
                 </div>
 
                 <div>
@@ -427,6 +452,21 @@ export default function CommunitiesPage(): React.JSX.Element {
                   <option value="discussion">👥 Open Group (All members can post discussions)</option>
                   <option value="broadcast">📢 Broadcast Channel (Only Admins can broadcast voices)</option>
                 </select>
+              </div>
+
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-purple-50/70 border border-purple-200/60">
+                <div>
+                  <span className="block text-xs font-bold text-gray-800">Allow Masked Participation</span>
+                  <span className="text-[11px] text-gray-500">
+                    Let members post and comment with a consistent community Mask
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={allowMaskedPosts}
+                  onChange={(e) => setAllowMaskedPosts(e.target.checked)}
+                  className="h-4 w-4 accent-brand-600 cursor-pointer"
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

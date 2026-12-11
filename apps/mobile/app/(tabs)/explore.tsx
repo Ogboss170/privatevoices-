@@ -45,7 +45,17 @@ export default function ExploreScreen() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
 
   const [selectedCategory, setSelectedCategory] = useState<string>('All')
-  const COMMUNITY_CATEGORIES = ['All', 'Technology', 'Privacy', 'Crypto', 'Creative', 'Life', 'Gaming', 'Music']
+  const COMMUNITY_CATEGORIES = [
+    'All',
+    'Relationships',
+    'Technology',
+    'Education',
+    'Entrepreneurship',
+    'Personal Development',
+    'Entertainment',
+    'Career Discussions',
+    'Life Experiences',
+  ]
 
   // Data states
   const [profiles, setProfiles] = useState<any[]>([])

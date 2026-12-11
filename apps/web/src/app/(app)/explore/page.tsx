@@ -40,7 +40,17 @@ function ExploreContent(): React.JSX.Element {
   const [selectedCategory, setSelectedCategory] = useState<string>('All')
 
   // Community Topics / Categories
-  const COMMUNITY_CATEGORIES = ['All', 'Technology', 'Privacy', 'Crypto', 'Creative', 'Life', 'Gaming', 'Music']
+  const COMMUNITY_CATEGORIES = [
+    'All',
+    'Relationships',
+    'Technology',
+    'Education',
+    'Entrepreneurship',
+    'Personal Development',
+    'Entertainment',
+    'Career Discussions',
+    'Life Experiences',
+  ]
 
   // Data states
   const [trendingHashtags, setTrendingHashtags] = useState<any[]>([])

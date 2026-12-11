@@ -735,6 +735,37 @@ export default function CommunityDetailPage(): React.JSX.Element {
                     <span>Broadcast Channel</span>
                   </span>
                 )}
+
+                {/* Masked Participation Status & Owner/Mod Toggle */}
+                {isOwnerOrMod ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextAllowed = community.allow_masked_posts === false
+                      const { error } = await supabase
+                        .from('communities')
+                        .update({ allow_masked_posts: nextAllowed })
+                        .eq('id', community.id)
+                      if (!error) {
+                        setCommunity((prev: any) => ({ ...prev, allow_masked_posts: nextAllowed }))
+                      }
+                    }}
+                    className={`flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border transition-colors ${
+                      community.allow_masked_posts !== false
+                        ? 'text-purple-800 bg-purple-50 border-purple-200 hover:bg-purple-100'
+                        : 'text-gray-700 bg-gray-100 border-gray-200 hover:bg-gray-200'
+                    }`}
+                    title="Toggle whether members can post with a scoped Mask in this community"
+                  >
+                    <span>🎭</span>
+                    <span>{community.allow_masked_posts !== false ? 'Masked Allowed' : 'Public Identity Only'}</span>
+                  </button>
+                ) : (
+                  <span className="flex items-center gap-1 text-[11px] font-bold text-purple-800 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200">
+                    <span>🎭</span>
+                    <span>{community.allow_masked_posts !== false ? 'Masked Allowed' : 'Public Identity Only'}</span>
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-2 mt-1">
