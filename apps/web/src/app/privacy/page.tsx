@@ -111,12 +111,13 @@ export default function PrivacyPolicyPage() {
                 <span>4. How We Use &amp; Share Data</span>
               </h2>
               <p>
-                We do <strong>not</strong> sell, rent, or trade your personal data to advertisers or data brokers. We share data only with essential infrastructure processors operating under confidentiality and security obligations:
+                We do <strong>not</strong> sell, rent, or trade your personal data to advertisers or data brokers. Under the <strong>Nigeria Data Protection Act 2023 (NDPA 2023)</strong> and applicable global privacy laws, we process personal data only under lawful bases:
               </p>
               <ul className="list-disc pl-5 space-y-1.5">
-                <li><strong>Supabase:</strong> Authentication, PostgreSQL database, real-time messaging/signaling, and media storage.</li>
-                <li><strong>AI &amp; Communications Providers:</strong> Groq (Fytro AI inference/transcription), Twilio (optional verification codes), Expo/APNs/FCM (push delivery), and Sentry (error monitoring).</li>
-                <li><strong>Legal &amp; Safety Compliance:</strong> Disclosures required by valid legal process or to prevent imminent harm, CSAM, or severe abuse.</li>
+                <li><strong>Lawful Bases:</strong> Contractual necessity (operating your account, feed, DMs, and Whispers), explicit consent (optional Fytro Memory Vault, push notifications, and age confirmation), legitimate interest (safety screening, anti-fraud, and platform security), and legal obligation.</li>
+                <li><strong>Fytro AI Memory Isolation:</strong> Fytro&apos;s Memory Vault (<code>fytro_memories</code>) is strictly separated from Private Voices&apos; social data. Your private DMs, Anonymous Whispers, and social posts are <strong>never</strong> automatically turned into Fytro AI memories. You can inspect, edit, or burn your Fytro Memory Vault at any time, or use Temporary/Incognito Chat.</li>
+                <li><strong>Cross-Border Data Transfers:</strong> Our cloud infrastructure and processors — <strong>Supabase</strong> (auth, database, realtime, storage), <strong>Groq</strong> (Fytro AI inference), <strong>Twilio</strong> (optional verification), <strong>Expo/APNs/FCM</strong> (push delivery), and <strong>Sentry</strong> (error diagnostics) — may process data outside Nigeria (including the US and EU) under contractual data-protection safeguards and encryption in transit and at rest.</li>
+                <li><strong>Data Privacy Impact Assessments (DPIA):</strong> In line with <strong>NDPA 2023 Section 28</strong>, we maintain Data Privacy Impact Assessments for high-risk processing (Anonymous Whispers, Masked participation, AI interactions, and live audio/video calling).</li>
               </ul>
             </section>
 
@@ -133,7 +134,7 @@ export default function PrivacyPolicyPage() {
                   <strong>Audience &amp; Safety Controls:</strong> Manage Whisper visibility, DM permissions, blocked/muted accounts, masked posting, and active device sessions in Settings.
                 </li>
                 <li>
-                  <strong>Retention:</strong> We retain your account data while your account is active. When you delete your account or specific content, it is removed from active production databases; transient backups age out on standard infrastructure cycles.
+                  <strong>Retention &amp; Deletion Periods:</strong> Account data is retained while your account remains active. When you delete your account, active profile, content, tokens, and authentication records are purged immediately from production tables; automated infrastructure backups roll off within <strong>30 days</strong>. Temporary/Incognito Fytro chats are not stored, and operational security/abuse-prevention logs are retained for up to <strong>90 days</strong>.
                 </li>
               </ul>
             </section>
@@ -154,9 +155,9 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section className="space-y-2">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">7. Children&apos;s Privacy (13+)</h2>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">7. Children&apos;s Privacy &amp; Age Screening (NDPA Section 31)</h2>
               <p>
-                Private Voices is not intended for children under 13 (or the minimum age of digital consent in your country). We do not knowingly collect personal data from children below that age.
+                Private Voices is not intended for children under 13 (or under the applicable age of digital consent in your jurisdiction; in Nigeria, verifiable parental or guardian consent is required for minors under <strong>NDPA 2023 Section 31</strong>). We enforce an explicit age confirmation gate during registration and do not knowingly collect personal data from underage children without required consent.
               </p>
             </section>
 

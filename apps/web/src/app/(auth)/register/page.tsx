@@ -68,6 +68,7 @@ function RegisterForm() {
   
   // Consent Checkbox state — starts UNCHECKED
   const [hasConsented, setHasConsented] = useState(false)
+  const [hasConfirmedAge, setHasConfirmedAge] = useState(false)
 
   // Modal state for Terms & Privacy
   const [legalModal, setLegalModal] = useState<'terms' | 'privacy' | null>(null)
@@ -406,6 +407,10 @@ function RegisterForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!hasConfirmedAge) {
+      setError('Please confirm that you meet the minimum age requirement (13+, or 18+ / parental consent under NDPA Section 31).')
+      return
+    }
     if (!hasConsented) {
       setError('You must accept the Terms & Conditions and Privacy Policy to proceed.')
       return
@@ -908,8 +913,20 @@ function RegisterForm() {
           </div>
         )}
 
-        {/* Consent Checkbox */}
-        <div className="pt-2">
+        {/* Age Screening & Consent Checkboxes */}
+        <div className="pt-2 space-y-2.5">
+          <label className="flex items-start gap-3 cursor-pointer group">
+            <input
+              type="checkbox"
+              checked={hasConfirmedAge}
+              onChange={(e) => setHasConfirmedAge(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
+            />
+            <span className="text-xs text-gray-600 leading-normal">
+              I confirm that I am at least <strong>13 years old</strong> (or have verified parental/guardian consent where required under applicable law, including NDPA Section 31).
+            </span>
+          </label>
+
           <label className="flex items-start gap-3 cursor-pointer group">
             <input
               type="checkbox"
@@ -933,17 +950,16 @@ function RegisterForm() {
                 className="text-brand-600 hover:underline font-medium"
               >
                 Privacy Policy
-              </button>
-              , and confirm that I meet the minimum age requirement to use Private Voices.
+              </button>.
             </span>
           </label>
         </div>
 
         <button
           type="submit"
-          disabled={!hasConsented || loading}
+          disabled={!hasConsented || !hasConfirmedAge || loading}
           className={`w-full py-2.5 px-4 rounded-xl font-semibold text-sm transition-colors ${
-            hasConsented && !loading
+            hasConsented && hasConfirmedAge && !loading
               ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-sm'
               : 'bg-gray-200 text-gray-400 cursor-not-allowed'
           }`}

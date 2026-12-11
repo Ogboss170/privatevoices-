@@ -28,6 +28,7 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [hasConsented, setHasConsented] = useState(false)
+  const [hasConfirmedAge, setHasConfirmedAge] = useState(false)
 
   // Verification code states
   const [emailOtp, setEmailOtp] = useState('')
@@ -261,6 +262,10 @@ export default function RegisterScreen() {
   }
 
   async function handleRegister() {
+    if (!hasConfirmedAge) {
+      Alert.alert('Age Confirmation Required', 'Please confirm you are at least 13 years old (or have parental consent under NDPA Section 31).')
+      return
+    }
     if (!hasConsented) {
       Alert.alert('Terms Required', 'Please accept the Terms & Conditions and Privacy Policy.')
       return
@@ -579,6 +584,19 @@ export default function RegisterScreen() {
             </TouchableOpacity>
           </View>
 
+          {/* Age Screening */}
+          <TouchableOpacity
+            style={styles.consentRow}
+            onPress={() => setHasConfirmedAge(!hasConfirmedAge)}
+          >
+            <View style={[styles.checkbox, hasConfirmedAge && styles.checkboxActive]}>
+              {hasConfirmedAge && <Check size={14} color="#fff" />}
+            </View>
+            <Text style={styles.consentText}>
+              I confirm I am at least 13 years old (or have parental consent under NDPA Section 31).
+            </Text>
+          </TouchableOpacity>
+
           {/* Consent */}
           <TouchableOpacity
             style={styles.consentRow}
@@ -594,9 +612,9 @@ export default function RegisterScreen() {
 
           {/* Register Button */}
           <TouchableOpacity
-            style={[styles.button, (!hasConsented || loading) && styles.buttonDisabled]}
+            style={[styles.button, (!hasConsented || !hasConfirmedAge || loading) && styles.buttonDisabled]}
             onPress={handleRegister}
-            disabled={!hasConsented || loading}
+            disabled={!hasConsented || !hasConfirmedAge || loading}
           >
             {loading ? (
               <ActivityIndicator color="#fff" />
