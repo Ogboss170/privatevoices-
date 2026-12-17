@@ -79,6 +79,8 @@ function CreatePostContent(): React.JSX.Element {
 
   const [isMasked, setIsMasked] = useState(false)
   const [maskedPersona, setMaskedPersona] = useState('Thoughtful Owl')
+  const [selectedTopic, setSelectedTopic] = useState<string | null>(null)
+  const TOPIC_PILLS = ['Relationships', 'Career', 'Tech', 'Campus', 'Life']
 
   // Pre-fill from Fytro Flywheel (/create?masked=1&draft=...)
   useEffect(() => {
@@ -351,9 +353,16 @@ function CreatePostContent(): React.JSX.Element {
       return
     }
 
+    const contentWithTopic =
+      selectedTopic && !new RegExp(`#${selectedTopic}\\b`, 'i').test(finalContent)
+        ? finalContent
+          ? `${finalContent}\n\n#${selectedTopic}`
+          : `#${selectedTopic}`
+        : finalContent
+
     let insertPayload: any = {
       author_id: userRes.user.id,
-      content: (finalContent || (uploadedVideoUrl ? '🎥 Video post' : 'Voice attachment')) + (uploadedVideoUrl ? `\n\n${uploadedVideoUrl}` : ''),
+      content: (contentWithTopic || (uploadedVideoUrl ? '🎥 Video post' : 'Voice attachment')) + (uploadedVideoUrl ? `\n\n${uploadedVideoUrl}` : ''),
       image_urls: uploadedUrls,
       moderation_status: evalResult.action,
       is_sensitive: evalResult.isSensitive || false,
@@ -582,8 +591,26 @@ function CreatePostContent(): React.JSX.Element {
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder="What's on your mind?"
-            className="w-full text-base text-gray-900 placeholder-gray-400 bg-transparent border-none outline-none resize-none p-0 focus:ring-0 leading-relaxed"
+            className="w-full text-base text-gray-900 dark:text-gray-100 placeholder-gray-400 bg-transparent border-none outline-none resize-none p-0 focus:ring-0 leading-relaxed"
           />
+        </div>
+
+        {/* 1-tap Topic Pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          <span className="text-[11px] font-semibold text-gray-400 mr-1 shrink-0">Topic:</span>
+          {TOPIC_PILLS.map((topic) => {
+            const active = selectedTopic === topic
+            return (
+              <button
+                key={topic}
+                type="button"
+                onClick={() => setSelectedTopic(active ? null : topic)}
+                className={active ? 'pill-chip-active py-1 px-3 text-xs' : 'pill-chip py-1 px-3 text-xs'}
+              >
+                #{topic}
+              </button>
+            )
+          })}
         </div>
 
         {/* Media Previews (Images Grid) */}

@@ -11,19 +11,20 @@ export default function RightSidebar(): React.JSX.Element {
   const router = useRouter()
   const supabase = createSupabaseBrowserClient()
   const [searchQuery, setSearchQuery] = useState('')
-  const [trendingCommunities, setTrendingCommunities] = useState<any[]>([])
+  const [liveSpaces, setLiveSpaces] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     async function fetchSidebarData() {
       const { data } = await supabase
-        .from('communities')
-        .select('*')
+        .from('spaces')
+        .select('id, title, topic, speaker_count, listener_count')
+        .eq('status', 'live')
         .order('created_at', { ascending: false })
-        .limit(4)
+        .limit(3)
 
       if (data) {
-        setTrendingCommunities(data)
+        setLiveSpaces(data)
       }
       setLoading(false)
     }
@@ -56,17 +57,17 @@ export default function RightSidebar(): React.JSX.Element {
       {/* People You May Know Widget */}
       <PeopleYouMayKnow variant="sidebar" />
 
-      {/* Featured Communities & Spaces Widget */}
+      {/* Live Spaces & Topics Widget */}
       <div className="card p-4 space-y-3 bg-gradient-to-b from-white/95 to-brand-50/40 dark:from-[#12121c]/95 dark:to-brand-950/20">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-gray-900 dark:text-gray-100 font-bold text-xs">
             <span className="w-6 h-6 rounded-lg bg-brand-500/15 dark:bg-brand-400/15 text-brand-600 dark:text-brand-300 flex items-center justify-center">
               <Radio size={13} />
             </span>
-            <span>Communities &amp; Spaces</span>
+            <span>Spaces &amp; Topics</span>
           </div>
           <Link
-            href="/communities"
+            href="/spaces"
             className="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 flex items-center gap-0.5 transition-colors"
           >
             <span>Explore</span>
@@ -77,39 +78,41 @@ export default function RightSidebar(): React.JSX.Element {
         {loading ? (
           <div className="space-y-2 py-1">
             <div className="h-11 bg-gray-100 dark:bg-white/[0.05] rounded-xl animate-pulse" />
-            <div className="h-11 bg-gray-100 dark:bg-white/[0.05] rounded-xl animate-pulse" />
           </div>
-        ) : trendingCommunities.length > 0 ? (
+        ) : liveSpaces.length > 0 ? (
           <div className="space-y-1">
-            {trendingCommunities.map((community) => (
+            {liveSpaces.map((space) => (
               <Link
-                key={community.id}
-                href={`/community/${community.slug}`}
+                key={space.id}
+                href="/spaces"
                 className="flex items-center justify-between p-2 rounded-xl hover:bg-gray-900/[0.04] dark:hover:bg-white/[0.06] transition-colors group"
               >
-                <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                  <div className="w-8 h-8 rounded-xl bg-brand-500/10 dark:bg-brand-400/15 text-brand-700 dark:text-brand-300 font-bold text-xs flex items-center justify-center shrink-0">
-                    {(community.name || 'C').charAt(0).toUpperCase()}
-                  </div>
-                  <div className="min-w-0">
-                    <h4 className="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate group-hover:text-brand-600 dark:group-hover:text-brand-300 transition-colors">
-                      {community.name}
-                    </h4>
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate">
-                      {community.category || `c/${community.slug}`}
-                    </p>
-                  </div>
+                <div className="min-w-0 pr-2">
+                  <h4 className="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate group-hover:text-brand-600 dark:group-hover:text-brand-300 transition-colors">
+                    {space.title}
+                  </h4>
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate">
+                    {(space.speaker_count || 0) + (space.listener_count || 0)} listening
+                  </p>
                 </div>
-                <span className="text-[10px] font-semibold bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300 px-2.5 py-1 rounded-full group-hover:bg-brand-600 group-hover:text-white transition-colors shrink-0">
-                  View
+                <span className="text-[10px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-300 px-2.5 py-1 rounded-full shrink-0">
+                  Live
                 </span>
               </Link>
             ))}
           </div>
         ) : (
-          <p className="text-[11px] text-gray-500 dark:text-gray-400 py-1">
-            Discover topic spaces to connect openly or with your Mask.
-          </p>
+          <div className="flex flex-wrap gap-1.5 pt-0.5">
+            {['Relationships', 'Career', 'Tech', 'Campus', 'Life'].map((topic) => (
+              <Link
+                key={topic}
+                href={`/explore?q=${encodeURIComponent('#' + topic)}&tab=voices`}
+                className="pill-chip text-[11px] py-1 px-2.5"
+              >
+                #{topic}
+              </Link>
+            ))}
+          </div>
         )}
       </div>
 

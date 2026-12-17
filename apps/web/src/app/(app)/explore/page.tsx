@@ -25,7 +25,7 @@ import PostCard from '@/components/feed/PostCard'
 import type { Post } from '@private-voices/shared'
 import { extractPostMediaAndCleanContent } from '@private-voices/shared'
 
-type SearchTab = 'all' | 'people' | 'voices' | 'communities' | 'places'
+type SearchTab = 'all' | 'people' | 'voices' | 'places'
 
 function ExploreContent(): React.JSX.Element {
   const router = useRouter()
@@ -238,15 +238,14 @@ function ExploreContent(): React.JSX.Element {
 
         if (!cleanTerm) {
           // Default / Explore Mode: fetch recommended & top items
-          const [{ data: profs }, { data: comms }, { data: topPosts }, { data: spacesData }] = await Promise.all([
+          const [{ data: profs }, { data: topPosts }, { data: spacesData }] = await Promise.all([
             supabase.from('profiles').select('*').limit(6),
-            supabase.from('communities').select('*').limit(6),
             supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(30),
             supabase.from('spaces').select('id, title, topic, speaker_count, listener_count').eq('status', 'live').order('created_at', { ascending: false }).limit(4),
           ])
 
           setProfiles(profs ?? [])
-          setCommunities(comms ?? [])
+          setCommunities([])
           setLiveSpaces(spacesData ?? [])
           const formattedPosts = await formatPosts(topPosts ?? [])
           setVoices(formattedPosts)
@@ -267,19 +266,8 @@ function ExploreContent(): React.JSX.Element {
             setProfiles([])
           }
 
-          // Fetch Communities
-          if (tab === 'all' || tab === 'communities') {
-            let commsQuery = supabase.from('communities').select('*')
-            if (selectedCategory !== 'All') {
-              commsQuery = commsQuery.or(`category.ilike.%${selectedCategory}%,tags.cs.{${selectedCategory.toLowerCase()}}`)
-            }
-            const { data: matchedCommunities } = await commsQuery
-              .or(`name.ilike.%${keyword}%,slug.ilike.%${keyword}%,description.ilike.%${keyword}%`)
-              .limit(tab === 'communities' ? 20 : 4)
-            setCommunities(matchedCommunities ?? [])
-          } else {
-            setCommunities([])
-          }
+          // Communities parked for launch — keep state empty
+          setCommunities([])
 
           // Fetch Voices (Posts)
           if (tab === 'all' || tab === 'voices') {
@@ -376,7 +364,7 @@ function ExploreContent(): React.JSX.Element {
         />
         <input
           type="text"
-          placeholder="Search people, voices, #hashtags, communities..."
+          placeholder="Search people, voices, #hashtags, places..."
           value={searchTerm}
           onChange={handleSearchChange}
           className="input-field pl-11 pr-10 text-sm py-3 rounded-2xl w-full"
@@ -476,7 +464,6 @@ function ExploreContent(): React.JSX.Element {
           { id: 'all', label: 'All', icon: Sparkles },
           { id: 'voices', label: 'Voices', icon: MessageSquare, count: voices.length },
           { id: 'people', label: 'People', icon: User, count: profiles.length },
-          { id: 'communities', label: 'Communities', icon: Users, count: communities.length },
           { id: 'places', label: 'Places', icon: MapPin, count: places.length },
         ].map((tab) => {
           const Icon = tab.icon
@@ -561,69 +548,6 @@ function ExploreContent(): React.JSX.Element {
                             <p className="text-xs text-gray-500 truncate">@{prof.username}</p>
                           </div>
                         </div>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Communities Section in All */}
-              {communities.length > 0 && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 font-bold text-gray-900 text-sm">
-                      <Users size={16} className="text-purple-600" />
-                      <span>{isSearching ? 'Matching Communities' : 'Recommended Communities'}</span>
-                    </div>
-                    {isSearching && communities.length >= 4 && (
-                      <button
-                        onClick={() => handleTabChange('communities')}
-                        className="text-xs text-brand-600 hover:underline font-semibold flex items-center gap-1"
-                      >
-                        <span>View all</span>
-                        <ArrowRight size={13} />
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {communities.slice(0, 4).map((comm) => (
-                      <Link
-                        key={comm.id}
-                        href={`/community/${comm.slug}`}
-                        className="card p-3.5 flex items-center justify-between hover:border-gray-300 transition-colors group"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold flex-shrink-0 overflow-hidden">
-                            {comm.avatar_url ? (
-                              <Image src={comm.avatar_url} alt={comm.name} width={40} height={40} className="object-cover w-full h-full" />
-                            ) : (
-                              comm.name.charAt(0).toUpperCase()
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <h4 className="font-bold text-sm text-gray-900 truncate group-hover:text-purple-600 transition-colors">
-                                {comm.name}
-                              </h4>
-                              {comm.privacy === 'private' ? (
-                                <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
-                                  Private
-                                </span>
-                              ) : (
-                                <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
-                                  Public
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-gray-500 truncate">
-                              c/{comm.slug} • {comm.category || 'General'}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="text-xs font-semibold text-purple-600 group-hover:underline flex-shrink-0">
-                          View
-                        </span>
                       </Link>
                     ))}
                   </div>
@@ -811,105 +735,6 @@ function ExploreContent(): React.JSX.Element {
                         </div>
                       </div>
                       <span className="text-xs font-semibold text-brand-600 group-hover:underline flex-shrink-0">
-                        View
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ════════════════════ TAB: COMMUNITIES ════════════════════ */}
-          {activeTab === 'communities' && (
-            <div className="space-y-4">
-              {/* Category Topics Filter */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                {COMMUNITY_CATEGORIES.map((cat) => (
-                  <button
-                    key={cat}
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
-                      selectedCategory === cat
-                        ? 'bg-purple-600 text-white shadow-xs'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-
-              {isSearching && (
-                <div className="flex items-center justify-between text-xs text-gray-500 px-1">
-                  <span>
-                    Communities matching <strong className="text-gray-900">"{searchTerm}"</strong>
-                    {selectedCategory !== 'All' && <span> in <strong>{selectedCategory}</strong></span>}
-                  </span>
-                  <span>{communities.length} result{communities.length === 1 ? '' : 's'}</span>
-                </div>
-              )}
-
-              {communities.length === 0 ? (
-                <div className="card p-12 text-center text-gray-500 text-sm space-y-3">
-                  <div className="w-12 h-12 rounded-full bg-purple-50 text-purple-600 flex items-center justify-center mx-auto">
-                    <Users size={24} />
-                  </div>
-                  <h3 className="font-bold text-gray-800">No communities found</h3>
-                  <p className="text-xs text-gray-400 max-w-sm mx-auto">
-                    No communities matching "{searchTerm}". Try a different topic or create your own community.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {communities.map((comm) => (
-                    <Link
-                      key={comm.id}
-                      href={`/community/${comm.slug}`}
-                      className="card p-4 flex items-center justify-between hover:border-gray-300 transition-colors group"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-12 h-12 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold flex-shrink-0 text-lg overflow-hidden">
-                          {comm.avatar_url ? (
-                            <Image src={comm.avatar_url} alt={comm.name} width={48} height={48} className="object-cover w-full h-full" />
-                          ) : (
-                            comm.name.charAt(0).toUpperCase()
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <h4 className="font-bold text-sm text-gray-900 truncate group-hover:text-purple-600 transition-colors">
-                              {comm.name}
-                            </h4>
-                            {comm.privacy === 'private' ? (
-                              <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
-                                Private
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
-                                Public
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-gray-400 font-mono">c/{comm.slug}</p>
-                          <p className="text-xs text-gray-600 truncate mt-0.5">
-                            {comm.description || 'Private Voices Community'}
-                          </p>
-                          {comm.category && (
-                            <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                              <span className="text-[10px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md">
-                                {comm.category}
-                              </span>
-                              {comm.tags && comm.tags.length > 0 && comm.tags.slice(0, 3).map((t: string) => (
-                                <span key={t} className="text-[10px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">
-                                  #{t}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <span className="text-xs font-semibold text-purple-600 group-hover:underline flex-shrink-0">
                         View
                       </span>
                     </Link>

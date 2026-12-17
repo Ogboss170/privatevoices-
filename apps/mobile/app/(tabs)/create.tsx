@@ -56,6 +56,8 @@ export default function CreateScreen() {
   const [videoUri, setVideoUri] = useState<string | null>(null)
   const [videoMeta, setVideoMeta] = useState<VideoEditMeta | null>(null)
   const [showVideoEditor, setShowVideoEditor] = useState(false)
+  const [selectedTopic, setSelectedTopic] = useState<string | null>(null)
+  const TOPIC_PILLS = ['Relationships', 'Career', 'Tech', 'Campus', 'Life']
   
   // Poll state
   const [showPollCreator, setShowPollCreator] = useState(false)
@@ -203,6 +205,9 @@ export default function CreateScreen() {
     }
 
     let finalContent = content.trim()
+    if (!isStory && selectedTopic && !new RegExp(`#${selectedTopic}\\b`, 'i').test(finalContent)) {
+      finalContent = finalContent ? `${finalContent}\n\n#${selectedTopic}` : `#${selectedTopic}`
+    }
     const validPollOptions = pollOptions.filter((o) => o.trim())
     if (showPollCreator && validPollOptions.length >= 2) {
       finalContent += '\n\n📊 Poll:\n' + validPollOptions.map((o, idx) => `${idx + 1}. ${o.trim()}`).join('\n')
@@ -431,6 +436,36 @@ export default function CreateScreen() {
             onChangeText={setContent}
             maxLength={500}
           />
+
+          {/* 1-tap Topic Pills */}
+          {!isStory && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 6, paddingVertical: 8, alignItems: 'center' }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '600', color: colors.gray400, marginRight: 4 }}>Topic:</Text>
+              {TOPIC_PILLS.map((topic) => {
+                const active = selectedTopic === topic
+                return (
+                  <TouchableOpacity
+                    key={topic}
+                    onPress={() => setSelectedTopic(active ? null : topic)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      backgroundColor: active ? colors.brand : colors.gray100,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: active ? '#fff' : colors.gray700 }}>
+                      #{topic}
+                    </Text>
+                  </TouchableOpacity>
+                )
+              })}
+            </ScrollView>
+          )}
 
           {/* Media Previews */}
           {mediaItems.length > 0 && (

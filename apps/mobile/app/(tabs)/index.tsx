@@ -28,7 +28,6 @@ const TABS = [
   { id: 'following', label: 'Following' },
   { id: 'trending', label: 'Trending' },
   { id: 'latest', label: 'Latest' },
-  { id: 'community', label: 'Community' },
 ]
 
 export type ThoughtDiscoveryFilter = 'all' | 'reflections' | 'advice' | 'masked' | 'voice_only' | 'nearby'

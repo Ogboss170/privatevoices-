@@ -44,6 +44,8 @@ export default function CreatePostComposer({ onPostCreated }: CreatePostComposer
   const [pollOptions, setPollOptions] = useState(['', ''])
   const [isMasked, setIsMasked] = useState(false)
   const [maskedPersona, setMaskedPersona] = useState('Thoughtful Owl')
+  const [selectedTopic, setSelectedTopic] = useState<string | null>(null)
+  const TOPIC_PILLS = ['Relationships', 'Career', 'Tech', 'Campus', 'Life']
 
   // Location Tagging state
   const [selectedLocation, setSelectedLocation] = useState<LocationPlace | null>(null)
@@ -276,6 +278,9 @@ export default function CreatePostComposer({ onPostCreated }: CreatePostComposer
 
     // Prepare content text
     let finalContent = content.trim()
+    if (selectedTopic && !new RegExp(`#${selectedTopic}\\b`, 'i').test(finalContent)) {
+      finalContent = finalContent ? `${finalContent}\n\n#${selectedTopic}` : `#${selectedTopic}`
+    }
     if (!finalContent) {
       if (uploadedAudioUrl) finalContent = '🎙️ Voice Whisper note'
       else if (uploadedVideoUrl) finalContent = '🎥 Video post'
@@ -481,6 +486,24 @@ export default function CreatePostComposer({ onPostCreated }: CreatePostComposer
             )}
           </div>
         )}
+
+        {/* 1-tap Topic Pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <span className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 mr-1 shrink-0">Topic:</span>
+          {TOPIC_PILLS.map((topic) => {
+            const active = selectedTopic === topic
+            return (
+              <button
+                key={topic}
+                type="button"
+                onClick={() => setSelectedTopic(active ? null : topic)}
+                className={active ? 'pill-chip-active py-1 px-2.5 text-[11px]' : 'pill-chip py-1 px-2.5 text-[11px]'}
+              >
+                #{topic}
+              </button>
+            )
+          })}
+        </div>
 
         {/* Selected Location Pill */}
         {selectedLocation && !isMasked && (

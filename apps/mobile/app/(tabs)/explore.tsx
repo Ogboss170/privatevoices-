@@ -32,7 +32,7 @@ import type { Post } from '@private-voices/shared'
 import { extractPostMediaAndCleanContent } from '@private-voices/shared'
 import { useTheme } from '../../context/ThemeContext'
 
-type SearchTab = 'all' | 'voices' | 'people' | 'communities'
+type SearchTab = 'all' | 'voices' | 'people'
 
 export default function ExploreScreen() {
   const router = useRouter()
@@ -137,7 +137,7 @@ export default function ExploreScreen() {
     if (params.q !== undefined) {
       setSearchTerm(params.q)
     }
-    if (params.tab && ['all', 'voices', 'people', 'communities'].includes(params.tab)) {
+    if (params.tab && ['all', 'voices', 'people'].includes(params.tab)) {
       setActiveTab(params.tab as SearchTab)
     }
   }, [params.q, params.tab])
@@ -263,14 +263,13 @@ export default function ExploreScreen() {
 
         if (!cleanTerm) {
           // Explore discovery mode
-          const [{ data: profs }, { data: comms }, { data: recentPosts }] = await Promise.all([
+          const [{ data: profs }, { data: recentPosts }] = await Promise.all([
             supabase.from('profiles').select('*').limit(6),
-            supabase.from('communities').select('*').limit(6),
             supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(30),
           ])
 
           setProfiles(profs ?? [])
-          setCommunities(comms ?? [])
+          setCommunities([])
           const formatted = await formatPosts(recentPosts ?? [])
           setVoices(formatted)
         } else {
@@ -290,19 +289,8 @@ export default function ExploreScreen() {
             setProfiles([])
           }
 
-          // Fetch matching Communities
-          if (tab === 'all' || tab === 'communities') {
-            let commsQuery = supabase.from('communities').select('*')
-            if (selectedCategory !== 'All') {
-              commsQuery = commsQuery.or(`category.ilike.%${selectedCategory}%,tags.cs.{${selectedCategory.toLowerCase()}}`)
-            }
-            const { data: matchedCommunities } = await commsQuery
-              .or(`name.ilike.%${keyword}%,slug.ilike.%${keyword}%,description.ilike.%${keyword}%`)
-              .limit(tab === 'communities' ? 20 : 4)
-            setCommunities(matchedCommunities ?? [])
-          } else {
-            setCommunities([])
-          }
+          // Communities parked for launch — keep state empty
+          setCommunities([])
 
           // Fetch matching Voices
           if (tab === 'all' || tab === 'voices') {
@@ -491,7 +479,6 @@ export default function ExploreScreen() {
           { id: 'all', label: 'All', icon: Sparkles },
           { id: 'voices', label: 'Voices', icon: MessageSquare, count: voices.length },
           { id: 'people', label: 'People', icon: User, count: profiles.length },
-          { id: 'communities', label: 'Communities', icon: Users, count: communities.length },
         ].map((tab) => {
           const Icon = tab.icon
           const isActive = activeTab === tab.id
@@ -586,58 +573,6 @@ export default function ExploreScreen() {
                           )}
                         </View>
                         <Text style={styles.cardActionText}>View</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-              )}
-
-              {/* Communities Section */}
-              {communities.length > 0 && (
-                <View style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <View style={styles.sectionTitleRow}>
-                      <Users size={16} color="#7c3aed" />
-                      <Text style={styles.sectionTitle}>
-                        {isSearching ? 'Matching Communities' : 'Recommended Communities'}
-                      </Text>
-                    </View>
-                    {isSearching && communities.length >= 4 && (
-                      <TouchableOpacity
-                        onPress={() => {
-                          setActiveTab('communities')
-                          router.setParams({ q: searchTerm, tab: 'communities' })
-                        }}
-                      >
-                        <Text style={styles.viewAllText}>View all</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-
-                  <View style={styles.listGap}>
-                    {communities.slice(0, 4).map((comm) => (
-                      <TouchableOpacity
-                        key={comm.id}
-                        style={styles.commCard}
-                        onPress={() => router.push(`/community/${comm.slug}` as any)}
-                        activeOpacity={0.7}
-                      >
-                        <View style={[styles.avatarCircle, { backgroundColor: '#f3e8ff' }]}>
-                          {comm.avatar_url ? (
-                            <Image source={{ uri: comm.avatar_url }} style={styles.avatarImg} contentFit="cover" />
-                          ) : (
-                            <Text style={[styles.avatarText, { color: '#7c3aed' }]}>
-                              {comm.name.charAt(0).toUpperCase()}
-                            </Text>
-                          )}
-                        </View>
-                        <View style={styles.userInfo}>
-                          <Text style={styles.displayName}>{comm.name}</Text>
-                          <Text style={styles.username} numberOfLines={1}>
-                            c/{comm.slug} • {comm.privacy || 'public'}
-                          </Text>
-                        </View>
-                        <Text style={[styles.cardActionText, { color: '#7c3aed' }]}>View</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -870,93 +805,6 @@ export default function ExploreScreen() {
                         )}
                       </View>
                       <Text style={styles.cardActionText}>View</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
-            </View>
-          )}
-
-          {/* ════════════════════ TAB: COMMUNITIES ════════════════════ */}
-          {activeTab === 'communities' && (
-            <View style={styles.tabContent}>
-              {/* Category selector pills */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.categoryScroll}
-              >
-                {COMMUNITY_CATEGORIES.map((cat) => {
-                  const isSelected = selectedCategory === cat
-                  return (
-                    <TouchableOpacity
-                      key={cat}
-                      style={[styles.categoryPill, isSelected && styles.categoryPillActive]}
-                      onPress={() => setSelectedCategory(cat)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={[styles.categoryPillText, isSelected && styles.categoryPillTextActive]}>
-                        {cat}
-                      </Text>
-                    </TouchableOpacity>
-                  )
-                })}
-              </ScrollView>
-
-              {communities.length === 0 ? (
-                <View style={styles.emptyCard}>
-                  <Users size={36} color={colors.gray300} style={styles.emptyIcon} />
-                  <Text style={styles.emptyTitle}>No Communities Found</Text>
-                  <Text style={styles.emptySubtitle}>
-                    {selectedCategory !== 'All'
-                      ? `No communities found in category "${selectedCategory}". Try selecting another category.`
-                      : `No communities match "${searchTerm}". Create a community or explore existing ones.`}
-                  </Text>
-                </View>
-              ) : (
-                <View style={styles.listGap}>
-                  {communities.map((comm) => (
-                    <TouchableOpacity
-                      key={comm.id}
-                      style={styles.commCard}
-                      onPress={() => router.push(`/community/${comm.slug}` as any)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={[styles.avatarCircle, { backgroundColor: '#f3e8ff' }]}>
-                        {comm.avatar_url ? (
-                          <Image source={{ uri: comm.avatar_url }} style={styles.avatarImg} contentFit="cover" />
-                        ) : (
-                          <Text style={[styles.avatarText, { color: '#7c3aed' }]}>
-                            {comm.name.charAt(0).toUpperCase()}
-                          </Text>
-                        )}
-                      </View>
-                      <View style={styles.userInfo}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <Text style={styles.displayName}>{comm.name}</Text>
-                          {comm.category && (
-                            <View style={styles.categoryTagBadge}>
-                              <Text style={styles.categoryTagBadgeText}>{comm.category}</Text>
-                            </View>
-                          )}
-                        </View>
-                        <Text style={styles.username}>c/{comm.slug} • {comm.privacy || 'public'}</Text>
-                        {comm.description && (
-                          <Text style={styles.bioText} numberOfLines={2}>
-                            {comm.description}
-                          </Text>
-                        )}
-                        {Array.isArray(comm.tags) && comm.tags.length > 0 && (
-                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
-                            {comm.tags.slice(0, 3).map((tag: string) => (
-                              <View key={tag} style={styles.subTagChip}>
-                                <Text style={styles.subTagChipText}>#{tag}</Text>
-                              </View>
-                            ))}
-                          </View>
-                        )}
-                      </View>
-                      <Text style={[styles.cardActionText, { color: '#7c3aed' }]}>View</Text>
                     </TouchableOpacity>
                   ))}
                 </View>

@@ -226,7 +226,7 @@ export function HomeHeader({ currentUserId }: HomeHeaderProps) {
 
                 {/* 2. Spaces (radio icon) */}
                 <TouchableOpacity
-                  style={[styles.menuItem, { borderBottomColor: themeColors.surfaceBorder }]}
+                  style={[styles.menuItem, styles.menuItemLast]}
                   onPress={() => handleSelectOption('/spaces')}
                   activeOpacity={0.7}
                 >
@@ -234,18 +234,6 @@ export function HomeHeader({ currentUserId }: HomeHeaderProps) {
                     <Radio size={18} color="#9333ea" strokeWidth={2.2} />
                   </View>
                   <Text style={[styles.menuItemText, { color: themeColors.textPrimary }]}>Spaces</Text>
-                </TouchableOpacity>
-
-                {/* 3. Communities (users icon) */}
-                <TouchableOpacity
-                  style={[styles.menuItem, styles.menuItemLast]}
-                  onPress={() => handleSelectOption('/communities')}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.menuIconCircle, { backgroundColor: isDark ? 'rgba(99, 102, 241, 0.2)' : '#e0e7ff' }]}>
-                    <Users size={18} color="#4f46e5" strokeWidth={2.2} />
-                  </View>
-                  <Text style={[styles.menuItemText, { color: themeColors.textPrimary }]}>Communities</Text>
                 </TouchableOpacity>
               </RNAnimated.View>
             </TouchableWithoutFeedback>
