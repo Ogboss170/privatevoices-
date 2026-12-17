@@ -85,17 +85,12 @@ export default function HomeScreen() {
       setCurrentUserId(uid)
 
       // 2. Bounded posts query + follows (if needed) in parallel
-      const buildPostsQuery = () => {
-        let q = supabase
+      const buildPostsQuery = () =>
+        supabase
           .from('posts')
           .select('*, author:profiles(id, username, display_name, avatar_url), community:communities(id, name, slug, avatar_url, privacy)')
           .order('created_at', { ascending: false })
           .limit(25)
-        if (activeTab === 'community') {
-          q = q.not('community_id', 'is', null)
-        }
-        return q
-      }
 
       const [postsRes, followsRes] = await Promise.all([
         buildPostsQuery(),
@@ -109,15 +104,11 @@ export default function HomeScreen() {
       let data = postsRes.data
       if (postsRes.error || !data) {
         console.warn('Mobile feed query notice, using fallback select:', postsRes.error?.message)
-        let fallbackQuery = supabase
+        const fallbackRes = await supabase
           .from('posts')
           .select('*')
           .order('created_at', { ascending: false })
           .limit(25)
-        if (activeTab === 'community') {
-          fallbackQuery = fallbackQuery.not('community_id', 'is', null)
-        }
-        const fallbackRes = await fallbackQuery
         data = fallbackRes.data
       }
 

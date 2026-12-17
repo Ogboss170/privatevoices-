@@ -122,17 +122,12 @@ export default function FeedPage() {
       const uid = session?.user?.id
 
       // 2. Fetch candidate posts (bounded) + user safety/context signals in parallel
-      const buildPostsQuery = () => {
-        let q = supabase
+      const buildPostsQuery = () =>
+        supabase
           .from('posts')
           .select('*, author:profiles(id, username, display_name, avatar_url), community:communities(id, name, slug, avatar_url, privacy)')
           .order('created_at', { ascending: false })
           .limit(40)
-        if (activeTab === 'community') {
-          q = q.not('community_id', 'is', null)
-        }
-        return q
-      }
 
       const [postsRes, blocksRes, mutesRes, intersRes, membershipsRes, followsRes] = await Promise.all([
         buildPostsQuery(),
@@ -150,15 +145,11 @@ export default function FeedPage() {
       let rawPosts = postsRes.data
       if (postsRes.error || !rawPosts) {
         console.warn('Feed query join notice, using fallback select:', postsRes.error?.message)
-        let fallbackQuery = supabase
+        const fallbackRes = await supabase
           .from('posts')
           .select('*')
           .order('created_at', { ascending: false })
           .limit(40)
-        if (activeTab === 'community') {
-          fallbackQuery = fallbackQuery.not('community_id', 'is', null)
-        }
-        const fallbackRes = await fallbackQuery
         rawPosts = fallbackRes.data
       }
 
