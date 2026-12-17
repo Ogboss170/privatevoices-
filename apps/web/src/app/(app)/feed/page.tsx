@@ -378,9 +378,9 @@ export default function FeedPage() {
   })
 
   return (
-    <div className="space-y-0 max-w-xl mx-auto pb-12">
-      {/* ── 1. Top Header: Home Page Only Natural Scrolling Header ── */}
-      <header className="relative z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-gray-100 dark:border-slate-800 transition-colors">
+    <div className="space-y-3 max-w-xl mx-auto pb-12">
+      {/* ── 1. Top Frosted Glass Header ── */}
+      <header className="sticky top-2 z-30 rounded-2xl bg-white/85 dark:bg-[#111119]/85 backdrop-blur-xl border border-gray-200/70 dark:border-white/[0.08] shadow-[0_4px_20px_-8px_rgba(15,23,42,0.06)] transition-colors">
         <div className="relative flex items-center justify-between px-3 py-2.5 sm:px-4 sm:py-3 min-h-[52px]">
           {/* Left: Create (+) icon button */}
           <div className="flex items-center z-10">
@@ -424,7 +424,7 @@ export default function FeedPage() {
             {menuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-2 w-56 rounded-2xl bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 shadow-xl py-2 z-50 animate-in fade-in zoom-in-95 duration-150 origin-top-right focus:outline-none"
+                className="absolute right-0 mt-2 w-56 rounded-2xl bg-white/95 dark:bg-[#151520]/95 backdrop-blur-xl border border-gray-200/80 dark:border-white/10 shadow-2xl py-2 z-50 animate-in fade-in zoom-in-95 duration-150 origin-top-right focus:outline-none"
               >
                 {/* 1. Notifications (bell icon) */}
                 <Link
@@ -505,8 +505,8 @@ export default function FeedPage() {
         </div>
       </header>
 
-      {/* ── 3. Stories Tray (Subtle separator) ── */}
-      <div className="py-2.5 px-1 border-b border-gray-100 dark:border-slate-800/80 bg-white/50 dark:bg-slate-900/50">
+      {/* ── 3. Stories Tray ── */}
+      <div className="card py-2.5 px-2.5">
         <StoriesTray />
       </div>
 
@@ -524,11 +524,7 @@ export default function FeedPage() {
                 setActiveMoodFilter(filter.id)
                 setVisibleCount(25)
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                isSelected
-                  ? 'bg-brand-600 text-white shadow-xs'
-                  : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700 border border-gray-200/80 dark:border-slate-700/80'
-              }`}
+              className={isSelected ? 'pill-chip-active' : 'pill-chip'}
             >
               <span>{filter.icon}</span>
               <span>{filter.label}</span>
@@ -539,8 +535,22 @@ export default function FeedPage() {
 
       {/* 4. Feed Content */}
       {loading ? (
-        <div className="card p-12 text-center text-gray-400">
-          <p className="text-sm">Loading feed...</p>
+        <div className="space-y-3.5">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="card p-5 space-y-3.5 animate-pulse">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-gray-200/80 dark:bg-white/[0.08]" />
+                <div className="space-y-1.5 flex-1">
+                  <div className="h-3 w-28 rounded-full bg-gray-200/80 dark:bg-white/[0.08]" />
+                  <div className="h-2.5 w-20 rounded-full bg-gray-100 dark:bg-white/[0.05]" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <div className="h-3 w-full rounded-full bg-gray-200/70 dark:bg-white/[0.07]" />
+                <div className="h-3 w-4/5 rounded-full bg-gray-100 dark:bg-white/[0.05]" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : filteredPosts.length === 0 ? (
         <div className="space-y-4">
@@ -596,7 +606,7 @@ export default function FeedPage() {
               <button
                 type="button"
                 onClick={() => setVisibleCount((prev) => prev + 25)}
-                className="w-full py-3.5 px-6 rounded-2xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 hover:border-brand-500/50 hover:bg-gray-50/80 dark:hover:bg-slate-850 text-gray-900 dark:text-gray-100 font-bold text-sm shadow-2xs transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer group"
+                className="w-full py-3.5 px-6 rounded-2xl card hover:border-brand-500/40 text-gray-900 dark:text-gray-100 font-bold text-sm transition-all hover:scale-[1.005] active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer group"
               >
                 <span>See more posts</span>
                 <span className="text-xs text-gray-400 font-normal">

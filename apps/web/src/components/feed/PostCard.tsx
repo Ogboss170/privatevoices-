@@ -872,7 +872,7 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
   return (
     <article
       ref={cardRef}
-      className="bg-white dark:bg-slate-900 border-y sm:border sm:rounded-3xl border-gray-100 dark:border-slate-800/80 shadow-2xs overflow-hidden transition-colors"
+      className="card rounded-2xl sm:rounded-[22px] hover:border-gray-300/80 dark:hover:border-white/[0.13] overflow-hidden"
     >
       {/* ── 1. Post Author Header ── */}
       <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
@@ -979,29 +979,26 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
           </Link>
         )}
 
-        <div className="flex items-center gap-2 relative">
-          <span className="text-xs text-gray-400">
-            {new Date(post.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
-          </span>
+        <div className="flex items-center gap-1 relative">
           {isOwner && (
             <button
               onClick={handleDelete}
-              className="text-gray-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors"
+              className="text-gray-400 hover:text-red-500 p-1.5 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
               title="Delete post"
             >
-              <Trash2 size={16} />
+              <Trash2 size={15} />
             </button>
           )}
           <button
             onClick={() => setShowMenu(!showMenu)}
-            className="text-gray-400 hover:text-gray-700 p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
+            className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-white/[0.07] transition-colors"
             title="More options"
           >
             <MoreVertical size={16} />
           </button>
 
           {showMenu && (
-            <div className="absolute right-0 top-8 bg-white border border-gray-200 rounded-xl shadow-lg p-1.5 z-20 w-48 space-y-1">
+            <div className="absolute right-0 top-9 bg-white/95 dark:bg-[#161622]/95 backdrop-blur-xl border border-gray-200/80 dark:border-white/10 rounded-2xl shadow-2xl p-1.5 z-20 w-52 space-y-0.5">
               {canModerateCommunity && (
                 <button
                   onClick={handleTogglePin}
@@ -1201,11 +1198,11 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
           )}
 
           {post.imageUrls.length === 2 && (
-            <div className="grid grid-cols-2 gap-1.5 aspect-[16/9] max-h-[440px] rounded-2xl overflow-hidden border border-gray-200">
+            <div className="grid grid-cols-2 gap-1.5 aspect-[16/9] max-h-[440px] rounded-2xl overflow-hidden border border-gray-200/70 dark:border-white/10">
               {post.imageUrls.map((url, i) => (
                 <div
                   key={i}
-                  className="relative w-full h-full bg-gray-100 cursor-pointer group overflow-hidden"
+                  className="relative w-full h-full bg-gray-100 dark:bg-white/[0.04] cursor-pointer group overflow-hidden"
                   onClick={() => setLightboxIndex(i)}
                 >
                   <Image
@@ -1220,7 +1217,7 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
           )}
 
           {post.imageUrls.length === 3 && (
-            <div className="grid grid-cols-2 grid-rows-2 gap-1.5 aspect-[16/9] max-h-[440px] rounded-2xl overflow-hidden border border-gray-200">
+            <div className="grid grid-cols-2 grid-rows-2 gap-1.5 aspect-[16/9] max-h-[440px] rounded-2xl overflow-hidden border border-gray-200/70 dark:border-white/10">
               <div
                 className="relative row-span-2 col-span-1 bg-gray-100 cursor-pointer group overflow-hidden"
                 onClick={() => setLightboxIndex(0)}
@@ -1258,7 +1255,7 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
           )}
 
           {post.imageUrls.length >= 4 && (
-            <div className="grid grid-cols-2 grid-rows-2 gap-1.5 aspect-[16/9] max-h-[440px] rounded-2xl overflow-hidden border border-gray-200">
+            <div className="grid grid-cols-2 grid-rows-2 gap-1.5 aspect-[16/9] max-h-[440px] rounded-2xl overflow-hidden border border-gray-200/70 dark:border-white/10">
               {post.imageUrls.slice(0, 4).map((url, i) => (
                 <div
                   key={i}

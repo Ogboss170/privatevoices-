@@ -224,17 +224,17 @@ export default function NotificationsPage(): React.JSX.Element {
   return (
     <div className="space-y-6 max-w-2xl mx-auto pb-16">
       {/* ── Header Bar ── */}
-      <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+      <div className="flex items-center justify-between border-b border-gray-200/70 dark:border-white/[0.08] pb-3">
         <div className="flex items-center space-x-3">
           <Link
             href="/feed"
-            className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-full transition-colors"
+            className="p-2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/[0.07] rounded-full transition-colors"
             title="Back to Home"
           >
             <ArrowLeft size={20} />
           </Link>
           <div className="flex items-center space-x-2">
-            <h1 className="text-xl font-bold text-gray-900">Notifications</h1>
+            <h1 className="text-xl font-bold text-gray-900 dark:text-white">Notifications</h1>
             {unreadCount > 0 && (
               <span className="bg-brand-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">
                 {unreadCount > 9 ? '9+' : unreadCount}
@@ -262,11 +262,11 @@ export default function NotificationsPage(): React.JSX.Element {
       ) : notifications.length === 0 ? (
         /* Empty State */
         <div className="card p-12 text-center space-y-3">
-          <div className="w-16 h-16 bg-brand-50 text-brand-600 rounded-full flex items-center justify-center mx-auto text-2xl">
+          <div className="w-16 h-16 bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-300 rounded-full flex items-center justify-center mx-auto text-2xl">
             <Sparkles size={32} />
           </div>
-          <h2 className="text-lg font-bold text-gray-900">You're all caught up.</h2>
-          <p className="text-xs text-gray-500 max-w-xs mx-auto">
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white">You&apos;re all caught up.</h2>
+          <p className="text-xs text-gray-500 dark:text-gray-400 max-w-xs mx-auto">
             New activity, interactions, and updates will appear here.
           </p>
         </div>
@@ -278,25 +278,25 @@ export default function NotificationsPage(): React.JSX.Element {
               <div
                 key={notif.id}
                 onClick={() => handleNotificationClick(notif)}
-                className={`card p-4 flex items-start justify-between gap-3 cursor-pointer transition-colors ${
+                className={`card p-4 flex items-start justify-between gap-3 cursor-pointer ${
                   notif.isRead
-                    ? 'bg-white hover:bg-gray-50'
-                    : 'bg-brand-50/40 border-brand-200/80 hover:bg-brand-50/70'
+                    ? 'hover:bg-gray-50/80 dark:hover:bg-white/[0.04]'
+                    : 'bg-brand-50/50 dark:bg-brand-500/10 border-brand-200/80 dark:border-brand-400/25 hover:bg-brand-50/80 dark:hover:bg-brand-500/15'
                 }`}
               >
                 <div className="flex items-start gap-3 flex-1 min-w-0">
                   {/* Icon or Avatar */}
                   <div className="relative flex-shrink-0">
                     {isAnonymous ? (
-                      <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center font-bold text-purple-600">
+                      <div className="w-10 h-10 rounded-full bg-purple-100 dark:bg-purple-500/20 flex items-center justify-center font-bold text-purple-600 dark:text-purple-300">
                         🤫
                       </div>
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-brand-100 flex items-center justify-center font-bold text-brand-700">
+                      <div className="w-10 h-10 rounded-full bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center font-bold text-brand-700 dark:text-brand-300">
                         {notif.actor?.displayName.charAt(0).toUpperCase()}
                       </div>
                     )}
-                    <div className="absolute -bottom-1 -right-1 bg-white rounded-full p-0.5 shadow-sm border border-gray-100">
+                    <div className="absolute -bottom-1 -right-1 bg-white dark:bg-[#161622] rounded-full p-0.5 shadow-sm border border-gray-100 dark:border-white/10">
                       {getNotificationIcon(notif.type)}
                     </div>
                   </div>
@@ -305,7 +305,7 @@ export default function NotificationsPage(): React.JSX.Element {
                   <div className="space-y-0.5 flex-1 min-w-0">
                     <p
                       className={`text-xs ${
-                        notif.isRead ? 'text-gray-700 font-normal' : 'text-gray-900 font-semibold'
+                        notif.isRead ? 'text-gray-700 dark:text-gray-300 font-normal' : 'text-gray-900 dark:text-white font-semibold'
                       }`}
                     >
                       {notif.message}

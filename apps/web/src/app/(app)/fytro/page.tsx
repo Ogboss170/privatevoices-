@@ -868,9 +868,9 @@ export default function FytroPage(): React.JSX.Element {
   ]
 
   const subtitle = isIncognito
-    ? 'Masked Incognito Â· nothing is saved'
+    ? 'Masked Incognito · nothing is saved'
     : isTemporaryChat
-    ? 'Temporary chat Â· not saved to history'
+    ? 'Temporary chat · not saved to history'
     : 'Ask Fytro anything...'
 
   const canSend = (!!input.trim() || !!selectedImage || !!selectedFile) && !thinking

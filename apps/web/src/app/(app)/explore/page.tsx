@@ -23,6 +23,7 @@ import {
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import PostCard from '@/components/feed/PostCard'
 import type { Post } from '@private-voices/shared'
+import { extractPostMediaAndCleanContent } from '@private-voices/shared'
 
 type SearchTab = 'all' | 'people' | 'voices' | 'communities' | 'places'
 
@@ -184,18 +185,30 @@ function ExploreContent(): React.JSX.Element {
           }
 
           const authorData = p.author || profileMap.get(p.author_id)
+          const { content: cleanContent, imageUrls, audioUrl, videoUrl } = extractPostMediaAndCleanContent(
+            p.content,
+            p.image_urls,
+            null,
+            p.video_url
+          )
 
           return {
             id: p.id,
-            authorId: p.author_id,
+            authorId: p.is_masked ? '' : p.author_id,
             author: {
-              id: authorData?.id || p.author_id,
-              username: authorData?.username || 'user',
-              displayName: authorData?.display_name || 'User',
-              avatarUrl: authorData?.avatar_url || null,
+              id: p.is_masked ? '' : authorData?.id || p.author_id,
+              username: p.is_masked ? 'masked' : authorData?.username || 'user',
+              displayName: p.is_masked ? p.masked_persona || 'Masked Voice' : authorData?.display_name || 'User',
+              avatarUrl: p.is_masked ? null : authorData?.avatar_url || null,
             },
-            content: p.content,
-            imageUrls: p.image_urls ?? [],
+            content: cleanContent,
+            imageUrls,
+            audioUrl: audioUrl || null,
+            videoUrl: videoUrl || p.video_url || null,
+            videoMeta: p.video_meta || null,
+            communityId: p.community_id || null,
+            isMasked: Boolean(p.is_masked),
+            maskedPersona: p.masked_persona || null,
             hashtags: [],
             likeCount,
             commentCount,
@@ -228,7 +241,7 @@ function ExploreContent(): React.JSX.Element {
           const [{ data: profs }, { data: comms }, { data: topPosts }, { data: spacesData }] = await Promise.all([
             supabase.from('profiles').select('*').limit(6),
             supabase.from('communities').select('*').limit(6),
-            supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(6),
+            supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(30),
             supabase.from('spaces').select('id, title, topic, speaker_count, listener_count').eq('status', 'live').order('created_at', { ascending: false }).limit(4),
           ])
 
@@ -356,19 +369,22 @@ function ExploreContent(): React.JSX.Element {
   return (
     <div className="space-y-6 max-w-2xl mx-auto pb-16">
       {/* ── Search Bar ── */}
-      <div className="relative">
-        <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+      <div className="relative group">
+        <Search
+          size={18}
+          className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand-500 transition-colors"
+        />
         <input
           type="text"
           placeholder="Search people, voices, #hashtags, communities..."
           value={searchTerm}
           onChange={handleSearchChange}
-          className="input-field pl-10 pr-10 text-sm py-3 rounded-2xl shadow-sm border-gray-200 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 w-full"
+          className="input-field pl-11 pr-10 text-sm py-3 rounded-2xl w-full"
         />
         {searchTerm.length > 0 && (
           <button
             onClick={handleClearSearch}
-            className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors"
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
             title="Clear search"
           >
             <X size={16} />
@@ -379,14 +395,14 @@ function ExploreContent(): React.JSX.Element {
       {/* ── Trending Hashtags Bar ── */}
       <div className="card p-4 space-y-2.5">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-brand-600 font-bold text-xs uppercase tracking-wider">
+          <div className="flex items-center gap-1.5 text-brand-600 dark:text-brand-400 font-bold text-xs uppercase tracking-wider">
             <Flame size={15} />
             <span>Trending Hashtags</span>
           </div>
           {isSearching && normalizedSearch.startsWith('#') && (
             <button
               onClick={handleClearSearch}
-              className="text-xs text-brand-600 hover:underline font-medium"
+              className="text-xs text-brand-600 dark:text-brand-400 hover:underline font-medium"
             >
               Reset filter
             </button>
@@ -403,11 +419,7 @@ function ExploreContent(): React.JSX.Element {
                 <button
                   key={tag.id || tag.name}
                   onClick={() => handleTagClick(tag.name)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                    isSelected
-                      ? 'bg-brand-600 text-white shadow-sm ring-2 ring-brand-300'
-                      : 'bg-gray-100 text-gray-700 hover:bg-brand-50 hover:text-brand-700'
-                  }`}
+                  className={isSelected ? 'pill-chip-active' : 'pill-chip'}
                 >
                   #{tag.name}
                 </button>
@@ -422,44 +434,44 @@ function ExploreContent(): React.JSX.Element {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Link
             href="/spaces"
-            className="card p-4 border border-purple-200/70 bg-gradient-to-br from-purple-50 to-white hover:shadow-md transition-all flex items-center justify-between gap-3"
+            className="card p-4 bg-gradient-to-br from-purple-50/80 to-white dark:from-purple-950/25 dark:to-[#111119] hover:border-purple-300/70 dark:hover:border-purple-500/40 flex items-center justify-between gap-3 group"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-600 dark:text-purple-300 flex items-center justify-center shrink-0">
                 <Radio size={18} />
               </div>
               <div className="min-w-0">
-                <div className="font-bold text-sm text-gray-900 truncate">
+                <div className="font-bold text-sm text-gray-900 dark:text-gray-100 truncate">
                   Live Audio Spaces {liveSpaces.length > 0 ? `(${liveSpaces.length} Live)` : ''}
                 </div>
-                <div className="text-xs text-gray-500 truncate">
+                <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
                   {liveSpaces[0]?.title || 'Join thought-led voice lounges'}
                 </div>
               </div>
             </div>
-            <ArrowRight size={16} className="text-purple-500 shrink-0" />
+            <ArrowRight size={16} className="text-purple-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
           </Link>
 
           <Link
             href="/fytro"
-            className="card p-4 border border-indigo-200/70 bg-gradient-to-br from-indigo-50 to-white hover:shadow-md transition-all flex items-center justify-between gap-3"
+            className="card p-4 bg-gradient-to-br from-indigo-50/80 to-white dark:from-indigo-950/25 dark:to-[#111119] hover:border-indigo-300/70 dark:hover:border-indigo-500/40 flex items-center justify-between gap-3 group"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shrink-0">
                 <Bot size={18} />
               </div>
               <div className="min-w-0">
-                <div className="font-bold text-sm text-gray-900 truncate">Fytro Mind Space</div>
-                <div className="text-xs text-gray-500 truncate">Reflect, challenge ideas, or scan drafts</div>
+                <div className="font-bold text-sm text-gray-900 dark:text-gray-100 truncate">Fytro Mind Space</div>
+                <div className="text-xs text-gray-500 dark:text-gray-400 truncate">Reflect, challenge ideas, or scan drafts</div>
               </div>
             </div>
-            <ArrowRight size={16} className="text-indigo-500 shrink-0" />
+            <ArrowRight size={16} className="text-indigo-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
           </Link>
         </div>
       )}
 
       {/* ── Multi-Tab Switcher ── */}
-      <div className="flex border-b border-gray-200 gap-1 overflow-x-auto no-scrollbar">
+      <div className="flex border-b border-gray-200/70 dark:border-white/[0.08] gap-1 overflow-x-auto no-scrollbar">
         {[
           { id: 'all', label: 'All', icon: Sparkles },
           { id: 'voices', label: 'Voices', icon: MessageSquare, count: voices.length },
@@ -475,14 +487,14 @@ function ExploreContent(): React.JSX.Element {
               onClick={() => handleTabChange(tab.id as SearchTab)}
               className={`flex items-center gap-2 py-3 px-4 text-xs sm:text-sm font-semibold border-b-2 transition-colors whitespace-nowrap ${
                 isActive
-                  ? 'border-brand-600 text-brand-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-900 hover:border-gray-200'
+                  ? 'border-brand-600 text-brand-600 dark:text-brand-400 dark:border-brand-400'
+                  : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:border-gray-200 dark:hover:border-white/15'
               }`}
             >
               <Icon size={16} />
               <span>{tab.label}</span>
               {isSearching && tab.count !== undefined && tab.count > 0 && (
-                <span className="text-[11px] px-1.5 py-0.2 rounded-full bg-gray-100 text-gray-600 font-normal">
+                <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300 font-normal">
                   {tab.count}
                 </span>
               )}

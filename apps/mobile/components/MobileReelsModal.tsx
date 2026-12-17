@@ -213,7 +213,7 @@ function ReelSlide({
     if (!currentUserId || isOwner || post.isMasked || !post.authorId) return
     supabase
       .from('follows')
-      .select('id')
+      .select('follower_id')
       .eq('follower_id', currentUserId)
       .eq('following_id', post.authorId)
       .maybeSingle()

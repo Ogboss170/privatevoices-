@@ -10,6 +10,7 @@ import { applyVoiceFilterToStream } from '@/lib/audio/voiceModifiers'
 import VoiceWaveformPlayer from '../common/VoiceWaveformPlayer'
 import { LocationPickerModal } from '../common/LocationPickerModal'
 import QuickVideoEditModal from './QuickVideoEditModal'
+import { probeVideoDurationSeconds } from '@/lib/media/videoDuration'
 import type { LocationPlace, VideoEditMeta } from '@private-voices/shared'
 
 interface CreatePostComposerProps {
@@ -94,24 +95,22 @@ export default function CreatePostComposer({ onPostCreated }: CreatePostComposer
       return
     }
     const url = URL.createObjectURL(file)
-    const probe = document.createElement('video')
-    probe.preload = 'metadata'
-    probe.onloadedmetadata = () => {
-      if (probe.duration > 60.5) {
+    probeVideoDurationSeconds(url)
+      .then((dur) => {
+        if (dur > 60.5) {
+          URL.revokeObjectURL(url)
+          alert('Videos can be at most 60 seconds long. Please choose a shorter clip.')
+          if (videoInputRef.current) videoInputRef.current.value = ''
+          return
+        }
+        setVideoFile(file)
+        setVideoPreview(url)
+      })
+      .catch(() => {
         URL.revokeObjectURL(url)
-        alert('Videos can be at most 60 seconds long. Please choose a shorter clip.')
+        alert('Could not read this video. Please try another file.')
         if (videoInputRef.current) videoInputRef.current.value = ''
-        return
-      }
-      setVideoFile(file)
-      setVideoPreview(url)
-    }
-    probe.onerror = () => {
-      URL.revokeObjectURL(url)
-      alert('Could not read this video. Please try another file.')
-      if (videoInputRef.current) videoInputRef.current.value = ''
-    }
-    probe.src = url
+      })
   }
 
   function handleRemoveVideo() {

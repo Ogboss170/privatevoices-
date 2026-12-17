@@ -25,6 +25,7 @@ import {
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { ModerationService } from '@/lib/moderation/moderation.service'
 import { compressImage } from '@/lib/media/imageCompression'
+import { probeVideoDurationSeconds } from '@/lib/media/videoDuration'
 import { LocationPickerModal } from '@/components/common/LocationPickerModal'
 import QuickVideoEditModal from '@/components/feed/QuickVideoEditModal'
 import type { LocationPlace, VideoEditMeta } from '@private-voices/shared'
@@ -106,6 +107,7 @@ function CreatePostContent(): React.JSX.Element {
   const [showDiscardModal, setShowDiscardModal] = useState(false)
   const [loading, setLoading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const [videoError, setVideoError] = useState<string | null>(null)
 
   // Populate prompt from URL if provided (e.g. from Daily Thought Starter)
   useEffect(() => {
@@ -160,11 +162,29 @@ function CreatePostContent(): React.JSX.Element {
     const incoming = Array.from(files)
     const firstVideo = incoming.find((f) => f.type.startsWith('video/'))
     if (firstVideo) {
-      if (videoPreview) URL.revokeObjectURL(videoPreview)
-      setVideoFile(firstVideo)
-      setVideoPreview(URL.createObjectURL(firstVideo))
-      setVideoMeta(null)
+      const nextUrl = URL.createObjectURL(firstVideo)
       e.target.value = ''
+      setVideoError(null)
+      probeVideoDurationSeconds(nextUrl)
+        .then((dur) => {
+          if (dur > 60.5) {
+            URL.revokeObjectURL(nextUrl)
+            const msg = 'Videos can be at most 60 seconds long. Please choose a shorter clip.'
+            setVideoError(msg)
+            alert(msg)
+            return
+          }
+          if (videoPreview) URL.revokeObjectURL(videoPreview)
+          setVideoFile(firstVideo)
+          setVideoPreview(nextUrl)
+          setVideoMeta(null)
+        })
+        .catch(() => {
+          URL.revokeObjectURL(nextUrl)
+          const msg = 'Could not read this video. Please try another file.'
+          setVideoError(msg)
+          alert(msg)
+        })
       return
     }
 
@@ -444,7 +464,7 @@ function CreatePostContent(): React.JSX.Element {
 
   return (
     <div
-      className="fixed inset-x-0 top-0 h-[100dvh] bg-white text-gray-900 flex flex-col overflow-hidden"
+      className="fixed inset-x-0 top-0 h-[100dvh] bg-[#f8f8fb] dark:bg-[#09090f] text-gray-900 dark:text-gray-100 flex flex-col overflow-hidden transition-colors"
       style={
         viewportHeight
           ? {
@@ -473,22 +493,22 @@ function CreatePostContent(): React.JSX.Element {
       />
 
       {/* ── Top Header Bar ── */}
-      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-gray-100 px-4 py-3 flex items-center justify-between">
+      <header className="sticky top-0 z-30 bg-white/85 dark:bg-[#111119]/85 backdrop-blur-xl border-b border-gray-200/70 dark:border-white/[0.08] px-4 py-3 flex items-center justify-between">
         <button
           onClick={handleCancel}
-          className="text-sm font-semibold text-gray-600 hover:text-gray-900 transition-colors px-2 py-1 rounded-lg hover:bg-gray-100"
+          className="text-sm font-semibold text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors px-2.5 py-1 rounded-xl hover:bg-gray-100 dark:hover:bg-white/[0.07]"
         >
           Cancel
         </button>
 
-        <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">
+        <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
           New Voice
         </span>
 
         <button
           onClick={handlePublish}
           disabled={!isPublishEnabled}
-          className="px-4 py-1.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-40 disabled:hover:bg-brand-600 text-white font-bold rounded-full text-xs transition-all shadow-sm flex items-center space-x-1.5"
+          className="btn-primary rounded-full px-5 py-1.5 text-xs font-bold"
         >
           {loading ? (
             <span className="animate-pulse">
@@ -499,6 +519,17 @@ function CreatePostContent(): React.JSX.Element {
           )}
         </button>
       </header>
+
+      {videoError && (
+        <div className="mx-auto max-w-xl w-full px-4 pt-3">
+          <div className="flex items-center justify-between gap-2 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-500/30 px-4 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-200">
+            <span>{videoError}</span>
+            <button type="button" onClick={() => setVideoError(null)} className="text-rose-500 hover:text-rose-800">
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Upload Progress Bar */}
       {uploadProgress !== null && (

@@ -194,19 +194,30 @@ export default function ExploreScreen() {
           }
 
           const authorData = p.author || profileMap.get(p.author_id)
-          const { content: cleanContent, imageUrls } = extractPostMediaAndCleanContent(p.content, p.image_urls)
+          const { content: cleanContent, imageUrls, audioUrl, videoUrl } = extractPostMediaAndCleanContent(
+            p.content,
+            p.image_urls,
+            null,
+            p.video_url
+          )
 
           return {
             id: p.id,
-            authorId: p.author_id,
+            authorId: p.is_masked ? '' : p.author_id,
             author: {
-              id: authorData?.id || p.author_id,
-              username: authorData?.username || 'user',
-              displayName: authorData?.display_name || 'User',
-              avatarUrl: authorData?.avatar_url || null,
+              id: p.is_masked ? '' : authorData?.id || p.author_id,
+              username: p.is_masked ? 'masked' : authorData?.username || 'user',
+              displayName: p.is_masked ? p.masked_persona || 'Masked Voice' : authorData?.display_name || 'User',
+              avatarUrl: p.is_masked ? null : authorData?.avatar_url || null,
             },
             content: cleanContent,
             imageUrls,
+            audioUrl: audioUrl || null,
+            videoUrl: videoUrl || p.video_url || null,
+            videoMeta: p.video_meta || null,
+            communityId: p.community_id || null,
+            isMasked: Boolean(p.is_masked),
+            maskedPersona: p.masked_persona || null,
             hashtags: [],
             likeCount,
             commentCount,
@@ -255,7 +266,7 @@ export default function ExploreScreen() {
           const [{ data: profs }, { data: comms }, { data: recentPosts }] = await Promise.all([
             supabase.from('profiles').select('*').limit(6),
             supabase.from('communities').select('*').limit(6),
-            supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(6),
+            supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(30),
           ])
 
           setProfiles(profs ?? [])

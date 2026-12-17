@@ -132,7 +132,7 @@ export default function ReelsViewerModal({
           <button
             onClick={() => goToIndex(activeIndex - 1)}
             disabled={activeIndex === 0}
-            className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-30 backdrop-blur-xs transition-opacity"
+            className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-30 backdrop-blur-sm transition-opacity"
             aria-label="Previous video"
           >
             <ChevronUp size={20} />
@@ -140,7 +140,7 @@ export default function ReelsViewerModal({
           <button
             onClick={() => goToIndex(activeIndex + 1)}
             disabled={activeIndex >= posts.length - 1}
-            className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-30 backdrop-blur-xs transition-opacity"
+            className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-30 backdrop-blur-sm transition-opacity"
             aria-label="Next video"
           >
             <ChevronDown size={20} />
@@ -236,7 +236,7 @@ function ReelSlide({
     if (!currentUserId || isOwner || post.isMasked || !post.authorId) return
     supabase
       .from('follows')
-      .select('id')
+      .select('follower_id')
       .eq('follower_id', currentUserId)
       .eq('following_id', post.authorId)
       .maybeSingle()

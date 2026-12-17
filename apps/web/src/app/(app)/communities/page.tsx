@@ -176,17 +176,17 @@ export default function CommunitiesPage(): React.JSX.Element {
 
       {/* Community Onboarding Banner (shown until user joins their first community) */}
       {!loading && currentUserId && joinedCommunityIds.length === 0 && communities.length > 0 && (
-        <div className="card p-5 border border-indigo-200/80 bg-gradient-to-br from-indigo-50/80 via-white to-purple-50/60 space-y-4">
+        <div className="card p-5 border border-indigo-200/80 dark:border-indigo-500/25 bg-gradient-to-br from-indigo-50/80 via-white to-purple-50/60 dark:from-indigo-950/30 dark:via-[#111119] dark:to-purple-950/20 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-100 px-2.5 py-0.5 rounded-full">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 bg-indigo-100 dark:bg-indigo-500/20 px-2.5 py-0.5 rounded-full">
                 <Sparkles size={12} />
                 Community Onboarding
               </span>
-              <h2 className="text-base font-extrabold text-gray-900 mt-1.5">
+              <h2 className="text-base font-extrabold text-gray-900 dark:text-white mt-1.5">
                 Join your first Private Voices community
               </h2>
-              <p className="text-xs text-gray-600 mt-0.5">
+              <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
                 1. Pick a topic below &bull; 2. Review community rules &bull; 3. Share thoughts or listen in live rooms.
               </p>
             </div>
@@ -196,11 +196,11 @@ export default function CommunitiesPage(): React.JSX.Element {
             {communities.slice(0, 3).map((starter) => (
               <div
                 key={starter.id}
-                className="p-3 rounded-2xl bg-white border border-gray-200/80 flex items-center justify-between gap-2"
+                className="p-3 rounded-2xl bg-white/90 dark:bg-white/[0.04] border border-gray-200/80 dark:border-white/10 flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <div className="font-bold text-xs text-gray-900 truncate">{starter.name}</div>
-                  <div className="text-[11px] text-gray-500 truncate">{starter.category || 'Topic'}</div>
+                  <div className="font-bold text-xs text-gray-900 dark:text-gray-100 truncate">{starter.name}</div>
+                  <div className="text-[11px] text-gray-500 dark:text-gray-400 truncate">{starter.category || 'Topic'}</div>
                 </div>
                 <button
                   type="button"
@@ -238,7 +238,7 @@ export default function CommunitiesPage(): React.JSX.Element {
             return (
               <div
                 key={comm.id}
-                className="card overflow-hidden shadow-sm hover:shadow-md border border-gray-200/80 transition-all flex flex-col justify-between bg-white group"
+                className="card overflow-hidden hover:border-brand-300/60 dark:hover:border-brand-500/35 flex flex-col justify-between group"
               >
                 <div>
                   {/* Card Cover Banner */}
@@ -282,7 +282,7 @@ export default function CommunitiesPage(): React.JSX.Element {
                   {/* Card Profile Info & Avatar */}
                   <div className="p-4 relative pt-0">
                     <div className="flex items-end justify-between -mt-8 mb-2.5">
-                      <div className="w-14 h-14 rounded-2xl bg-white p-1 shadow-md border-2 border-white relative z-10 flex-shrink-0">
+                      <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#161622] p-1 shadow-md border-2 border-white dark:border-[#161622] relative z-10 flex-shrink-0">
                         {comm.avatar_url ? (
                           <img
                             src={comm.avatar_url}
@@ -296,19 +296,19 @@ export default function CommunitiesPage(): React.JSX.Element {
                         )}
                       </div>
 
-                      <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider bg-gray-100 px-2 py-0.5 rounded-md">
+                      <span className="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider bg-gray-100 dark:bg-white/[0.06] px-2 py-0.5 rounded-md">
                         {comm.category || 'General'}
                       </span>
                     </div>
 
                     <div>
-                      <h3 className="font-extrabold text-gray-900 text-base group-hover:text-brand-600 transition-colors">
+                      <h3 className="font-extrabold text-gray-900 dark:text-white text-base group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
                         {comm.name}
                       </h3>
-                      <p className="text-[11px] text-brand-600 font-mono font-semibold">
+                      <p className="text-[11px] text-brand-600 dark:text-brand-400 font-mono font-semibold">
                         c/{comm.slug}
                       </p>
-                      <p className="text-xs text-gray-600 line-clamp-2 mt-1.5 leading-relaxed">
+                      <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2 mt-1.5 leading-relaxed">
                         {comm.description || 'Welcome to our community. Tap view to explore posts and discussions.'}
                       </p>
                     </div>
@@ -316,13 +316,13 @@ export default function CommunitiesPage(): React.JSX.Element {
                 </div>
 
                 {/* Footer Controls */}
-                <div className="px-4 pb-4 pt-1 flex items-center gap-2 border-t border-gray-100">
+                <div className="px-4 pb-4 pt-2 flex items-center gap-2 border-t border-gray-100 dark:border-white/[0.06]">
                   <button
                     onClick={() => handleToggleJoin(comm.id, isPrivate)}
                     className={`flex-1 text-xs font-bold py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 active:scale-95 ${
                       isJoined
-                        ? 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200'
-                        : 'bg-brand-600 text-white hover:bg-brand-700 shadow-sm'
+                        ? 'bg-gray-100 dark:bg-white/[0.07] text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-white/[0.12] border border-gray-200 dark:border-white/10'
+                        : 'btn-primary py-2'
                     }`}
                   >
                     {isJoined ? (
@@ -340,7 +340,7 @@ export default function CommunitiesPage(): React.JSX.Element {
 
                   <Link
                     href={`/community/${comm.slug}`}
-                    className="px-4 text-xs font-bold py-2 rounded-xl bg-brand-50 text-brand-700 hover:bg-brand-100 border border-brand-200 transition-colors flex items-center justify-center active:scale-95"
+                    className="px-4 text-xs font-bold py-2 rounded-xl bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-500/25 border border-brand-200/70 dark:border-brand-400/25 transition-colors flex items-center justify-center active:scale-95"
                   >
                     View
                   </Link>

@@ -468,7 +468,7 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
   const encodedPrompt = encodeURIComponent(`💭 [${currentPrompt.tag}]\n"${currentPrompt.prompt}"\n\n`)
 
   return (
-    <div className="relative mx-3.5 my-3 p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-amber-500/10 via-purple-500/5 to-brand-500/10 dark:from-amber-950/20 dark:via-purple-950/15 dark:to-slate-800/80 border border-amber-200/50 dark:border-amber-900/30 shadow-xs overflow-hidden">
+    <div className="relative p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-amber-500/[0.08] via-brand-500/[0.04] to-purple-500/[0.08] dark:from-amber-500/[0.1] dark:via-brand-950/25 dark:to-[#13111f] border border-amber-200/60 dark:border-amber-400/15 shadow-sm overflow-hidden transition-colors">
       {/* Decorative Aura background */}
       <div className="absolute top-0 right-0 -mt-6 -mr-6 w-32 h-32 bg-gradient-to-br from-amber-400/20 to-purple-500/20 rounded-full blur-xl pointer-events-none" />
 

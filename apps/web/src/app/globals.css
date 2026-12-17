@@ -1,38 +1,102 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
+    --background: 240 20% 98%;
+    --foreground: 240 10% 6%;
+    --surface: 0 0% 100%;
+    --surface-muted: 240 14% 96%;
+    --border-subtle: 240 10% 90%;
+  }
+
+  .dark {
+    --background: 240 18% 4%;
+    --foreground: 240 10% 96%;
+    --surface: 240 17% 8%;
+    --surface-muted: 240 15% 11%;
+    --border-subtle: 240 12% 16%;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 
   body {
-    @apply bg-white text-gray-900 antialiased transition-colors duration-150;
+    @apply bg-[#f8f8fb] text-gray-900 antialiased selection:bg-brand-500/20 selection:text-brand-900 dark:selection:bg-brand-400/25 dark:selection:text-brand-100 transition-colors duration-200;
   }
 
   .dark body {
-    @apply bg-slate-950 text-gray-100;
+    @apply bg-[#09090f] text-gray-100;
+  }
+
+  /* Refined thin scrollbars for desktop panels */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  }
+  .dark * {
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.35);
+    border-radius: 9999px;
+  }
+  .dark *::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.16);
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+    @apply inline-flex items-center justify-center rounded-xl bg-gradient-to-b from-brand-500 to-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_2px_10px_-2px_rgba(124,58,237,0.45),inset_0_1px_0_rgba(255,255,255,0.2)] hover:from-brand-600 hover:to-brand-700 hover:shadow-[0_4px_16px_-2px_rgba(124,58,237,0.55)] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-50 disabled:pointer-events-none transition-all duration-150;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center rounded-lg bg-white dark:bg-slate-900 px-4 py-2.5 text-sm font-semibold text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+    @apply inline-flex items-center justify-center rounded-xl bg-white/90 dark:bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-gray-800 dark:text-gray-100 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-inset ring-gray-200/90 dark:ring-white/10 hover:bg-gray-50 dark:hover:bg-white/[0.1] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none backdrop-blur-sm transition-all duration-150;
   }
 
   .input-field {
-    @apply block w-full rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm text-gray-900 dark:text-gray-100 shadow-sm placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition;
+    @apply block w-full rounded-xl border border-gray-200/90 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.04] px-3.5 py-2.5 text-sm text-gray-900 dark:text-gray-100 shadow-[inset_0_1px_2px_rgba(15,23,42,0.02)] placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:bg-white dark:focus:bg-[#14141f] focus:border-brand-500 dark:focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15 transition-all duration-150;
   }
 
   .card {
-    @apply rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm transition-colors;
+    @apply rounded-2xl border border-gray-200/75 dark:border-white/[0.08] bg-white/95 dark:bg-[#111119]/95 shadow-[0_1px_3px_rgba(15,23,42,0.03),0_8px_24px_-12px_rgba(15,23,42,0.06)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.6)] backdrop-blur-sm transition-all duration-200;
+  }
+
+  .glass-header {
+    @apply sticky top-0 z-30 bg-white/85 dark:bg-[#09090f]/85 backdrop-blur-xl border-b border-gray-200/60 dark:border-white/[0.07] transition-colors duration-200;
+  }
+
+  .pill-chip {
+    @apply inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-white/90 dark:bg-white/[0.05] text-gray-600 dark:text-gray-300 border border-gray-200/80 dark:border-white/10 hover:bg-gray-100/80 dark:hover:bg-white/[0.1] active:scale-[0.97] transition-all duration-150 cursor-pointer;
+  }
+
+  .pill-chip-active {
+    @apply inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-brand-600 text-white border border-brand-500 shadow-[0_2px_10px_-2px_rgba(124,58,237,0.45)] active:scale-[0.97] transition-all duration-150 cursor-pointer;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar,
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar,
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
 }
 
@@ -63,4 +127,3 @@
 .compact-mode .p-6 {
   @apply p-4;
 }
-

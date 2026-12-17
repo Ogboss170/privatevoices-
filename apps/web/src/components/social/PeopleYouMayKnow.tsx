@@ -170,7 +170,7 @@ export default function PeopleYouMayKnow({
   // Variant: Horizontal Swipeable Carousel (Fits in Feed & Explore)
   if (variant === 'carousel') {
     return (
-      <div className={`my-4 bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 rounded-2xl p-4 shadow-2xs ${className}`}>
+      <div className={`my-2 card p-4 ${className}`}>
         <div className="flex items-center justify-between mb-3 px-1">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-full bg-brand-50 dark:bg-brand-950/60 flex items-center justify-center text-brand-600 dark:text-brand-400">
@@ -192,7 +192,7 @@ export default function PeopleYouMayKnow({
             return (
               <div
                 key={user.id}
-                className="w-38 sm:w-44 flex-shrink-0 bg-gray-50/70 dark:bg-slate-800/60 border border-gray-200/60 dark:border-slate-750 rounded-2xl p-3 flex flex-col items-center text-center relative group hover:border-brand-300 dark:hover:border-brand-700 transition-all"
+                className="w-38 sm:w-44 flex-shrink-0 bg-gray-50/70 dark:bg-white/[0.04] border border-gray-200/60 dark:border-white/[0.08] rounded-2xl p-3 flex flex-col items-center text-center relative group hover:border-brand-300 dark:hover:border-brand-500/40 transition-all"
               >
                 {/* Dismiss button */}
                 <button
@@ -276,7 +276,7 @@ export default function PeopleYouMayKnow({
 
   // Variant: Sidebar Widget (Fits in RightSidebar)
   return (
-    <div className={`bg-white dark:bg-slate-900 rounded-2xl p-4 border border-gray-200/70 dark:border-slate-800 shadow-sm space-y-3 ${className}`}>
+    <div className={`card p-4 space-y-3 ${className}`}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-gray-900 dark:text-white font-bold text-xs">
           <Users size={16} className="text-brand-600" />
@@ -296,7 +296,7 @@ export default function PeopleYouMayKnow({
           return (
             <div key={user.id} className="flex items-center justify-between gap-2.5 group">
               <Link href={`/@${user.username}`} className="flex items-center gap-2.5 min-w-0 flex-1">
-                <div className="w-9 h-9 rounded-full bg-brand-100 dark:bg-slate-700 flex items-center justify-center font-bold text-brand-600 dark:text-brand-300 flex-shrink-0 overflow-hidden border border-gray-100 dark:border-slate-700">
+                <div className="w-9 h-9 rounded-full bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center font-bold text-brand-600 dark:text-brand-300 flex-shrink-0 overflow-hidden border border-gray-100 dark:border-white/10">
                   {user.avatarUrl ? (
                     <Image
                       src={user.avatarUrl}

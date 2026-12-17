@@ -173,9 +173,9 @@ export default function SpacesPage(): React.JSX.Element {
       {/* Spaces Grid */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
             <span>Happening Now</span>
-            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
               {spaces.length} Live
             </span>
           </h2>
@@ -187,10 +187,10 @@ export default function SpacesPage(): React.JSX.Element {
             <p className="text-xs">Finding active voice spaces...</p>
           </div>
         ) : spaces.length === 0 ? (
-          <div className="card p-12 text-center space-y-4 border-dashed border-2 border-gray-200">
+          <div className="card p-12 text-center space-y-4 border-dashed border-2 border-gray-200/80 dark:border-white/10">
             <div className="text-5xl">🎙️</div>
-            <h3 className="font-bold text-gray-900 text-lg">No Voice Lounges Live</h3>
-            <p className="text-xs text-gray-500 max-w-sm mx-auto">
+            <h3 className="font-bold text-gray-900 dark:text-white text-lg">No Voice Lounges Live</h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400 max-w-sm mx-auto">
               Be the first to start a conversation! Host an audio stage, invite members, or discuss whatever is on your mind.
             </p>
             <button
@@ -222,35 +222,35 @@ export default function SpacesPage(): React.JSX.Element {
                     </span>
                   </div>
 
-                  <h3 className="text-base font-bold text-gray-900 group-hover:text-purple-600 transition-colors">
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
                     {space.title}
                   </h3>
 
                   {space.pinnedPrompt && (
-                    <div className="bg-purple-50/70 border border-purple-200/60 rounded-xl p-2.5 text-xs text-purple-900 font-medium flex items-start gap-2">
+                    <div className="bg-purple-50/70 dark:bg-purple-500/15 border border-purple-200/60 dark:border-purple-400/20 rounded-xl p-2.5 text-xs text-purple-900 dark:text-purple-200 font-medium flex items-start gap-2">
                       <span className="text-base">💡</span>
                       <p className="line-clamp-2 leading-relaxed">{space.pinnedPrompt}</p>
                     </div>
                   )}
 
                   {space.topic && (
-                    <p className="text-xs text-gray-500 line-clamp-2">
+                    <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2">
                       {space.topic}
                     </p>
                   )}
 
                   {space.isMaskedAllowed && (
-                    <div className="flex items-center gap-1.5 text-[11px] text-purple-600 font-semibold">
+                    <div className="flex items-center gap-1.5 text-[11px] text-purple-600 dark:text-purple-400 font-semibold">
                       <span>🎭</span>
-                      <span>Masked Voices & Voice Modifiers Supported</span>
+                      <span>Masked Voices &amp; Voice Modifiers Supported</span>
                     </div>
                   )}
                 </div>
 
                 {/* Host Info & Join Pill */}
-                <div className="flex items-center justify-between pt-3 border-t border-gray-100">
+                <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-white/[0.06]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-8 h-8 rounded-full bg-brand-100 flex items-center justify-center font-bold text-brand-600 text-xs overflow-hidden flex-shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center font-bold text-brand-600 dark:text-brand-300 text-xs overflow-hidden flex-shrink-0">
                       {space.host?.avatarUrl ? (
                         <Image
                           src={space.host.avatarUrl}
@@ -264,7 +264,7 @@ export default function SpacesPage(): React.JSX.Element {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-gray-800 truncate">
+                      <p className="text-xs font-semibold text-gray-800 dark:text-gray-200 truncate">
                         {space.host?.displayName || 'Host'}
                       </p>
                       <p className="text-[10px] text-gray-400">Host</p>
@@ -276,7 +276,7 @@ export default function SpacesPage(): React.JSX.Element {
                       e.stopPropagation()
                       joinSpace(space.id)
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-purple-50 group-hover:bg-purple-600 text-purple-700 group-hover:text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs"
+                    className="px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-500/15 group-hover:bg-purple-600 text-purple-700 dark:text-purple-300 group-hover:text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm"
                   >
                     <Play size={12} fill="currentColor" />
                     <span>Drop In</span>
@@ -291,9 +291,9 @@ export default function SpacesPage(): React.JSX.Element {
       {/* Create Space Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-              <h3 className="font-bold text-gray-900 text-base flex items-center gap-2">
+          <div className="card rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-3">
+              <h3 className="font-bold text-gray-900 dark:text-white text-base flex items-center gap-2">
                 <Radio size={18} className="text-rose-500" />
                 <span>Start a Live Voice Space</span>
               </h3>

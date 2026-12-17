@@ -79,7 +79,12 @@ export default function ProfileDashboardPage(): React.JSX.Element {
             supabase.from('saved_posts').select('user_id').match({ user_id: userId, post_id: p.id }).maybeSingle(),
           ])
 
-          const { content: cleanContent, imageUrls } = extractPostMediaAndCleanContent(p.content, p.image_urls)
+          const { content: cleanContent, imageUrls, audioUrl, videoUrl } = extractPostMediaAndCleanContent(
+            p.content,
+            p.image_urls,
+            null,
+            p.video_url
+          )
           return {
             id: p.id,
             authorId: p.author_id,
@@ -91,6 +96,9 @@ export default function ProfileDashboardPage(): React.JSX.Element {
             },
             content: cleanContent,
             imageUrls,
+            audioUrl: audioUrl || null,
+            videoUrl: videoUrl || p.video_url || null,
+            videoMeta: p.video_meta || null,
             hashtags: [],
             likeCount: likeCount ?? 0,
             commentCount: commentCount ?? 0,
@@ -262,10 +270,10 @@ export default function ProfileDashboardPage(): React.JSX.Element {
     <div className="space-y-6 max-w-2xl mx-auto">
       {/* Top Header with Settings Gear Icon */}
       <div className="flex items-center justify-between px-1">
-        <h1 className="text-xl font-bold text-gray-900">Profile</h1>
+        <h1 className="text-xl font-bold text-gray-900 dark:text-white">Profile</h1>
         <Link
           href="/settings"
-          className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-200/60 rounded-full transition-colors group relative"
+          className="p-2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200/60 dark:hover:bg-white/[0.07] rounded-full transition-colors group relative"
           title="Settings"
           aria-label="Settings"
         >
@@ -329,26 +337,27 @@ export default function ProfileDashboardPage(): React.JSX.Element {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-xl font-bold text-gray-900">{profile.display_name}</h1>
-                  {profile.is_private && <Lock size={16} className="text-brand-600" />}
+                  <h1 className="text-xl font-bold text-gray-900 dark:text-white">{profile.display_name}</h1>
+                  {profile.is_private && <Lock size={16} className="text-brand-600 dark:text-brand-400" />}
                   <UserBadgesRow badges={userBadges} size={15} showLabels />
                 </div>
-                <p className="text-sm text-gray-500">@{profile.username}</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">@{profile.username}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowEditModal(true)}
-                className="px-3 py-1.5 rounded-full border border-gray-200 hover:border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 flex items-center gap-1.5 shadow-2xs transition-all shrink-0"
+                className="btn-secondary rounded-full px-3.5 py-1.5 text-xs gap-1.5 shrink-0"
               >
                 <Edit3 size={13} />
                 <span>Edit Profile</span>
               </button>
             </div>
-            {profile.bio && <p className="mt-2 text-sm text-gray-700">{profile.bio}</p>}
+            {profile.bio && <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">{profile.bio}</p>}
 
             <div className="mt-3 flex gap-6 text-sm">
               <div>
-                <span className="font-semibold text-gray-900">{stats.posts}</span> <span className="text-gray-500">posts</span>
+                <span className="font-semibold text-gray-900 dark:text-white">{stats.posts}</span>{' '}
+                <span className="text-gray-500 dark:text-gray-400">posts</span>
               </div>
               <button
                 type="button"
@@ -358,7 +367,8 @@ export default function ProfileDashboardPage(): React.JSX.Element {
                 }}
                 className="hover:opacity-80 transition-opacity focus:outline-none"
               >
-                <span className="font-semibold text-gray-900">{stats.followers}</span> <span className="text-gray-500">followers</span>
+                <span className="font-semibold text-gray-900 dark:text-white">{stats.followers}</span>{' '}
+                <span className="text-gray-500 dark:text-gray-400">followers</span>
               </button>
               <button
                 type="button"
@@ -368,7 +378,8 @@ export default function ProfileDashboardPage(): React.JSX.Element {
                 }}
                 className="hover:opacity-80 transition-opacity focus:outline-none"
               >
-                <span className="font-semibold text-gray-900">{stats.following}</span> <span className="text-gray-500">following</span>
+                <span className="font-semibold text-gray-900 dark:text-white">{stats.following}</span>{' '}
+                <span className="text-gray-500 dark:text-gray-400">following</span>
               </button>
             </div>
           </div>
@@ -376,11 +387,11 @@ export default function ProfileDashboardPage(): React.JSX.Element {
       </div>
 
       {/* Inline Privacy Controls Bar (Privacy as a Product Feature) */}
-      <div className="card p-4 space-y-2.5 border border-gray-200/80">
+      <div className="card p-4 space-y-2.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Shield size={15} className="text-brand-600" />
-            <span className="text-xs font-bold text-gray-900">Your Privacy Controls</span>
+            <Shield size={15} className="text-brand-600 dark:text-brand-400" />
+            <span className="text-xs font-bold text-gray-900 dark:text-white">Your Privacy Controls</span>
           </div>
           <Link href="/settings" className="text-[11px] font-semibold text-brand-600 hover:underline">
             Export or Delete Data &rarr;
