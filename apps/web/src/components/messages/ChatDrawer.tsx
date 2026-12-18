@@ -1836,15 +1836,24 @@ export default function ChatDrawer({
                     minute: '2-digit',
                   })
                   return (
-                    <div key={`call-${log.id}`} className="flex justify-center my-2">
-                      <div className="inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-white/90 dark:bg-[#141028]/90 border border-gray-200/80 dark:border-white/10 shadow-xs backdrop-blur-md">
+                    <div
+                      key={`call-${log.id}`}
+                      className={`flex ${isOutgoing ? 'justify-end' : 'justify-start'} my-1.5`}
+                    >
+                      <div
+                        className={`inline-flex items-center gap-3 px-3.5 py-2.5 rounded-2xl shadow-sm border max-w-[82%] ${
+                          isOutgoing
+                            ? 'bg-brand-600 text-white border-brand-500/40 rounded-br-[4px]'
+                            : 'bg-[#202c33] text-gray-100 border-white/[0.06] rounded-bl-[4px]'
+                        }`}
+                      >
                         <div
                           className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
                             isMissed && !isOutgoing
-                              ? 'bg-rose-500/15 text-rose-500'
+                              ? 'bg-rose-500/15 text-rose-400'
                               : isOutgoing
-                              ? 'bg-emerald-500/15 text-emerald-500'
-                              : 'bg-brand-500/15 text-brand-500'
+                              ? 'bg-white/20 text-white'
+                              : 'bg-brand-500/20 text-brand-300'
                           }`}
                         >
                           {isMissed && !isOutgoing ? (
@@ -1856,14 +1865,14 @@ export default function ChatDrawer({
                           )}
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-gray-900 dark:text-white leading-tight">
+                          <div className="text-xs font-bold leading-tight">
                             {isMissed && !isOutgoing
                               ? `Missed ${isVideoCall ? 'Video' : 'Voice'} Call`
                               : isOutgoing
                               ? `Outgoing ${isVideoCall ? 'Video' : 'Voice'} Call`
                               : `Incoming ${isVideoCall ? 'Video' : 'Voice'} Call`}
                           </div>
-                          <div className="text-[11px] text-gray-500 dark:text-white/60">
+                          <div className={`text-[11px] ${isOutgoing ? 'text-white/75' : 'text-white/60'}`}>
                             {callTime}
                             {log.duration_seconds > 0 ? ` • ${formatCallDuration(log.duration_seconds)}` : ''}
                           </div>
@@ -1872,7 +1881,11 @@ export default function ChatDrawer({
                           <button
                             type="button"
                             onClick={() => handleStartCall(isVideoCall ? 'video' : 'audio')}
-                            className="p-1.5 rounded-full bg-brand-500/10 hover:bg-brand-500/20 text-brand-600 dark:text-brand-300 transition-colors"
+                            className={`p-1.5 rounded-full transition-colors ${
+                              isOutgoing
+                                ? 'bg-white/15 hover:bg-white/25 text-white'
+                                : 'bg-brand-500/15 hover:bg-brand-500/25 text-brand-300'
+                            }`}
                             title="Call back"
                           >
                             {isVideoCall ? <Video size={14} /> : <Phone size={14} />}

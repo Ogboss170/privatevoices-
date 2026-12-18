@@ -1587,7 +1587,12 @@ export function ChatModal({
                       minute: '2-digit',
                     })
                     return (
-                      <View style={{ alignItems: 'center', marginVertical: 6 }}>
+                      <View
+                        style={{
+                          alignItems: isOutgoing ? 'flex-end' : 'flex-start',
+                          marginVertical: 4,
+                        }}
+                      >
                         <TouchableOpacity
                           activeOpacity={0.8}
                           onPress={() => handleStartCall(isVideoCall ? 'video' : 'audio')}
@@ -1596,11 +1601,17 @@ export function ChatModal({
                             alignItems: 'center',
                             gap: 10,
                             paddingHorizontal: 14,
-                            paddingVertical: 9,
-                            borderRadius: 16,
-                            backgroundColor: isDark ? 'rgba(20, 16, 40, 0.92)' : 'rgba(255, 255, 255, 0.94)',
-                            borderWidth: 1,
-                            borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)',
+                            paddingVertical: 10,
+                            borderRadius: 18,
+                            borderBottomRightRadius: isOutgoing ? 4 : 18,
+                            borderBottomLeftRadius: isOutgoing ? 18 : 4,
+                            backgroundColor: isOutgoing
+                              ? colors.brand
+                              : isDark
+                              ? '#1f2c34'
+                              : '#ffffff',
+                            borderWidth: isOutgoing ? 0 : 1,
+                            borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
                           }}
                         >
                           <View
@@ -1614,35 +1625,47 @@ export function ChatModal({
                                 isMissed && !isOutgoing
                                   ? 'rgba(244, 63, 94, 0.15)'
                                   : isOutgoing
-                                  ? 'rgba(16, 185, 129, 0.15)'
+                                  ? 'rgba(255, 255, 255, 0.2)'
                                   : 'rgba(124, 58, 237, 0.15)',
                             }}
                           >
                             {isMissed && !isOutgoing ? (
                               <PhoneMissed size={15} color="#f43f5e" />
                             ) : isOutgoing ? (
-                              <PhoneOutgoing size={15} color="#10b981" />
+                              <PhoneOutgoing size={15} color="#ffffff" />
                             ) : (
                               <PhoneIncoming size={15} color="#7c3aed" />
                             )}
                           </View>
                           <View>
-                            <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.text }}>
+                            <Text
+                              style={{
+                                fontSize: 12,
+                                fontWeight: '700',
+                                color: isOutgoing ? '#ffffff' : themeColors.text,
+                              }}
+                            >
                               {isMissed && !isOutgoing
                                 ? `Missed ${isVideoCall ? 'Video' : 'Voice'} Call`
                                 : isOutgoing
                                 ? `Outgoing ${isVideoCall ? 'Video' : 'Voice'} Call`
                                 : `Incoming ${isVideoCall ? 'Video' : 'Voice'} Call`}
                             </Text>
-                            <Text style={{ fontSize: 11, color: themeColors.textSecondary, marginTop: 1 }}>
+                            <Text
+                              style={{
+                                fontSize: 11,
+                                color: isOutgoing ? 'rgba(255,255,255,0.78)' : themeColors.textSecondary,
+                                marginTop: 1,
+                              }}
+                            >
                               {callTime}
                               {log.duration_seconds > 0 ? ` • ${formatCallDuration(log.duration_seconds)}` : ''}
                             </Text>
                           </View>
                           {isVideoCall ? (
-                            <Video size={15} color="#7c3aed" />
+                            <Video size={15} color={isOutgoing ? '#ffffff' : '#7c3aed'} />
                           ) : (
-                            <Phone size={15} color="#7c3aed" />
+                            <Phone size={15} color={isOutgoing ? '#ffffff' : '#7c3aed'} />
                           )}
                         </TouchableOpacity>
                       </View>
