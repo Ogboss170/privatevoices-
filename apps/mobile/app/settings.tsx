@@ -210,22 +210,30 @@ export default function SettingsScreen() {
 
       if (savedRows && savedRows.length > 0) {
         const savedPostIds = savedRows.map((r) => r.post_id)
-        let { data: rawSavedPosts } = await supabase
-          .from('posts')
-          .select('*, author:profiles!posts_author_id_fkey(id, username, display_name, avatar_url)')
+        const pubSaved = await supabase
+          .from('posts_public')
+          .select('*')
           .in('id', savedPostIds)
 
-        if (!rawSavedPosts) {
+        let rawSavedPosts: any[] | null = pubSaved.data
+        if (pubSaved.error) {
           const fallbackRes = await supabase.from('posts').select('*').in('id', savedPostIds)
-          rawSavedPosts = fallbackRes.data
+          rawSavedPosts = (fallbackRes.data ?? []).map((p: any) =>
+            p.is_masked ? { ...p, author_id: null } : p
+          )
         }
 
         if (rawSavedPosts) {
-          const authorIds = Array.from(new Set(rawSavedPosts.map((p) => p.author_id)))
-          const { data: profList } = await supabase
-            .from('profiles')
-            .select('id, username, display_name, avatar_url')
-            .in('id', authorIds)
+          const authorIds = Array.from(
+            new Set(rawSavedPosts.filter((p) => !p.is_masked && p.author_id).map((p) => p.author_id))
+          )
+          const { data: profList } =
+            authorIds.length > 0
+              ? await supabase
+                  .from('profiles')
+                  .select('id, username, display_name, avatar_url')
+                  .in('id', authorIds)
+              : { data: [] as any[] }
           const profileMap = new Map((profList ?? []).map((p) => [p.id, p]))
 
           const postMap = new Map(rawSavedPosts.map((p) => [p.id, p]))
@@ -249,17 +257,26 @@ export default function SettingsScreen() {
                 // ignore
               }
 
-              const authorObj = p.author || profileMap.get(p.author_id)
+              const authorObj = !p.is_masked && p.author_id ? profileMap.get(p.author_id) : null
               const { content: cleanContent, imageUrls } = extractPostMediaAndCleanContent(p.content, p.image_urls)
               return {
                 id: p.id,
-                authorId: p.author_id,
-                author: {
-                  id: authorObj?.id || p.author_id,
-                  username: authorObj?.username || 'user',
-                  displayName: authorObj?.display_name || 'User',
-                  avatarUrl: authorObj?.avatar_url || null,
-                },
+                authorId: p.is_masked ? null : p.author_id,
+                author: p.is_masked
+                  ? {
+                      id: 'masked',
+                      username: 'masked',
+                      displayName: p.masked_persona || 'Masked Voice',
+                      avatarUrl: null,
+                    }
+                  : {
+                      id: authorObj?.id || p.author_id,
+                      username: authorObj?.username || 'user',
+                      displayName: authorObj?.display_name || 'User',
+                      avatarUrl: authorObj?.avatar_url || null,
+                    },
+                isMasked: !!p.is_masked,
+                maskedPersona: p.masked_persona || null,
                 content: cleanContent,
                 imageUrls,
                 hashtags: [],

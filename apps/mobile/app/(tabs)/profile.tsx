@@ -65,7 +65,7 @@ export default function ProfileScreen() {
     const [{ count: followerCount }, { count: followingCount }, { count: postCount }] = await Promise.all([
       supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', userId),
       supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', userId),
-      supabase.from('posts').select('*', { count: 'exact', head: true }).eq('author_id', userId),
+      supabase.from('posts').select('*', { count: 'exact', head: true }).eq('author_id', userId).or('is_masked.is.null,is_masked.eq.false'),
     ])
 
     setProfile(prof)
@@ -93,6 +93,7 @@ export default function ProfileScreen() {
       .from('posts')
       .select('*, author:profiles!posts_author_id_fkey(id, username, display_name, avatar_url)')
       .eq('author_id', userId)
+      .or('is_masked.is.null,is_masked.eq.false')
       .order('created_at', { ascending: false })
 
     if (myPosts) {
@@ -158,18 +159,23 @@ export default function ProfileScreen() {
 
     if (savedRows && savedRows.length > 0) {
       const savedPostIds = savedRows.map((r) => r.post_id)
-      let { data: rawSavedPosts } = await supabase
-        .from('posts')
-        .select('*, author:profiles!posts_author_id_fkey(id, username, display_name, avatar_url)')
+      const pubSaved = await supabase
+        .from('posts_public')
+        .select('*')
         .in('id', savedPostIds)
 
-      if (!rawSavedPosts) {
+      let rawSavedPosts: any[] | null = pubSaved.data
+      if (pubSaved.error) {
         const fallbackRes = await supabase.from('posts').select('*').in('id', savedPostIds)
-        rawSavedPosts = fallbackRes.data
+        rawSavedPosts = (fallbackRes.data ?? []).map((p: any) =>
+          p.is_masked ? { ...p, author_id: null } : p
+        )
       }
 
       if (rawSavedPosts) {
-        const authorIds = Array.from(new Set(rawSavedPosts.map((p) => p.author_id).filter(Boolean)))
+        const authorIds = Array.from(
+          new Set(rawSavedPosts.filter((p) => !p.is_masked && p.author_id).map((p) => p.author_id))
+        )
         const orderedSaved = savedPostIds
           .map((id) => rawSavedPosts.find((p: any) => p.id === id))
           .filter(Boolean) as any[]
@@ -198,7 +204,7 @@ export default function ProfileScreen() {
         const sMyLikeSet = new Set((sMyLikesRes.data ?? []).map((r: any) => r.post_id))
 
         const formattedSaved: Post[] = orderedSaved.map((p) => {
-          const authorObj = p.author || profileMap.get(p.author_id)
+          const authorObj = !p.is_masked && p.author_id ? profileMap.get(p.author_id) : null
           const { content: cleanContent, imageUrls, audioUrl, videoUrl } = extractPostMediaAndCleanContent(
             p.content,
             p.image_urls,
@@ -207,13 +213,22 @@ export default function ProfileScreen() {
           )
           return {
             id: p.id,
-            authorId: p.author_id,
-            author: {
-              id: authorObj?.id || p.author_id,
-              username: authorObj?.username || 'user',
-              displayName: authorObj?.display_name || 'User',
-              avatarUrl: authorObj?.avatar_url || null,
-            },
+            authorId: p.is_masked ? null : p.author_id,
+            author: p.is_masked
+              ? {
+                  id: 'masked',
+                  username: 'masked',
+                  displayName: p.masked_persona || 'Masked Voice',
+                  avatarUrl: null,
+                }
+              : {
+                  id: authorObj?.id || p.author_id,
+                  username: authorObj?.username || 'user',
+                  displayName: authorObj?.display_name || 'User',
+                  avatarUrl: authorObj?.avatar_url || null,
+                },
+            isMasked: !!p.is_masked,
+            maskedPersona: p.masked_persona || null,
             content: cleanContent,
             imageUrls,
             audioUrl: audioUrl || null,

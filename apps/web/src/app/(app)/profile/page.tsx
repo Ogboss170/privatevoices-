@@ -48,7 +48,7 @@ export default function ProfileDashboardPage(): React.JSX.Element {
         supabase.from('privacy_settings').select('*').eq('user_id', userId).single(),
         supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', userId),
         supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', userId),
-        supabase.from('posts').select('*', { count: 'exact', head: true }).eq('author_id', userId),
+        supabase.from('posts').select('*', { count: 'exact', head: true }).eq('author_id', userId).or('is_masked.is.null,is_masked.eq.false'),
         supabase.from('user_badges').select('badge_id').eq('user_id', userId).is('revoked_at', null),
       ])
     if (badgeRows) {
@@ -63,11 +63,12 @@ export default function ProfileDashboardPage(): React.JSX.Element {
       posts: postCount ?? 0,
     })
 
-    // Fetch user posts
+    // Fetch user's public posts (never expose masked posts on public profile)
     const { data: myPosts } = await supabase
       .from('posts')
       .select('*, author:profiles!posts_author_id_fkey(id, username, display_name, avatar_url)')
       .eq('author_id', userId)
+      .or('is_masked.is.null,is_masked.eq.false')
       .order('created_at', { ascending: false })
 
     if (myPosts) {
@@ -133,12 +134,32 @@ export default function ProfileDashboardPage(): React.JSX.Element {
 
     if (savedRows && savedRows.length > 0) {
       const savedIds = savedRows.map((r) => r.post_id)
-      const { data: rawSavedPosts } = await supabase
-        .from('posts')
-        .select('*, author:profiles!posts_author_id_fkey(id, username, display_name, avatar_url)')
+      const pubSaved = await supabase
+        .from('posts_public')
+        .select('*')
         .in('id', savedIds)
 
+      let rawSavedPosts: any[] | null = pubSaved.data
+      if (pubSaved.error) {
+        const fallbackSaved = await supabase.from('posts').select('*').in('id', savedIds)
+        rawSavedPosts = (fallbackSaved.data ?? []).map((p: any) =>
+          p.is_masked ? { ...p, author_id: null } : p
+        )
+      }
+
       if (rawSavedPosts) {
+        const unmaskedAuthorIds = Array.from(
+          new Set(rawSavedPosts.filter((p) => !p.is_masked && p.author_id).map((p) => p.author_id))
+        )
+        const { data: savedAuthors } =
+          unmaskedAuthorIds.length > 0
+            ? await supabase
+                .from('profiles')
+                .select('id, username, display_name, avatar_url')
+                .in('id', unmaskedAuthorIds)
+            : { data: [] as any[] }
+        const savedAuthorMap = new Map((savedAuthors ?? []).map((a: any) => [a.id, a]))
+
         const postMap = new Map(rawSavedPosts.map((p) => [p.id, p]))
         const orderedSaved = savedIds.map((id) => postMap.get(id)).filter(Boolean) as any[]
         const orderedIds = orderedSaved.map((p) => p.id)
@@ -165,15 +186,25 @@ export default function ProfileDashboardPage(): React.JSX.Element {
             null,
             p.video_url
           )
+          const authorObj = !p.is_masked && p.author_id ? savedAuthorMap.get(p.author_id) : null
           return {
             id: p.id,
-            authorId: p.author_id,
-            author: {
-              id: p.author?.id || p.author_id,
-              username: p.author?.username || 'user',
-              displayName: p.author?.display_name || p.author?.username || 'User',
-              avatarUrl: p.author?.avatar_url,
-            },
+            authorId: p.is_masked ? null : p.author_id,
+            author: p.is_masked
+              ? {
+                  id: 'masked',
+                  username: 'masked',
+                  displayName: p.masked_persona || 'Masked Voice',
+                  avatarUrl: undefined,
+                }
+              : {
+                  id: authorObj?.id || p.author_id,
+                  username: authorObj?.username || 'user',
+                  displayName: authorObj?.display_name || authorObj?.username || 'User',
+                  avatarUrl: authorObj?.avatar_url,
+                },
+            isMasked: !!p.is_masked,
+            maskedPersona: p.masked_persona || null,
             content: cleanContent,
             imageUrls,
             audioUrl: audioUrl || null,

@@ -80,12 +80,32 @@ export default function SavedHubPage(): React.JSX.Element {
 
       if (savedPostRows && savedPostRows.length > 0) {
         const savedIds = savedPostRows.map((r) => r.post_id)
-        const { data: rawSavedPosts } = await supabase
-          .from('posts')
-          .select('*, author:profiles!posts_author_id_fkey(id, username, display_name, avatar_url)')
+        const pubSaved = await supabase
+          .from('posts_public')
+          .select('*')
           .in('id', savedIds)
 
+        let rawSavedPosts: any[] | null = pubSaved.data
+        if (pubSaved.error) {
+          const fallbackSaved = await supabase.from('posts').select('*').in('id', savedIds)
+          rawSavedPosts = (fallbackSaved.data ?? []).map((p: any) =>
+            p.is_masked ? { ...p, author_id: null } : p
+          )
+        }
+
         if (rawSavedPosts) {
+          const authorIds = Array.from(
+            new Set(rawSavedPosts.filter((p) => !p.is_masked && p.author_id).map((p) => p.author_id))
+          )
+          const { data: authorProfiles } =
+            authorIds.length > 0
+              ? await supabase
+                  .from('profiles')
+                  .select('id, username, display_name, avatar_url')
+                  .in('id', authorIds)
+              : { data: [] as any[] }
+          const authorMap = new Map((authorProfiles ?? []).map((a: any) => [a.id, a]))
+
           const postMap = new Map(rawSavedPosts.map((p) => [p.id, p]))
           const orderedSaved = savedIds.map((id) => postMap.get(id)).filter(Boolean) as any[]
 
@@ -96,16 +116,24 @@ export default function SavedHubPage(): React.JSX.Element {
                 supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', p.id),
                 supabase.from('likes').select('user_id').match({ user_id: currentUserId, post_id: p.id }).maybeSingle(),
               ])
+              const authorObj = !p.is_masked && p.author_id ? authorMap.get(p.author_id) : null
 
               return {
                 id: p.id,
-                authorId: p.author_id,
-                author: {
-                  id: p.author?.id || p.author_id,
-                  username: p.author?.username || 'user',
-                  displayName: p.author?.display_name || 'Anonymous',
-                  avatarUrl: p.author?.avatar_url || null,
-                },
+                authorId: p.is_masked ? null : p.author_id,
+                author: p.is_masked
+                  ? {
+                      id: 'masked',
+                      username: 'masked',
+                      displayName: p.masked_persona || 'Masked Voice',
+                      avatarUrl: undefined,
+                    }
+                  : {
+                      id: authorObj?.id || p.author_id,
+                      username: authorObj?.username || 'user',
+                      displayName: authorObj?.display_name || 'User',
+                      avatarUrl: authorObj?.avatar_url || undefined,
+                    },
                 content: p.content,
                 mediaUrl: p.media_url,
                 mediaType: p.media_type,
