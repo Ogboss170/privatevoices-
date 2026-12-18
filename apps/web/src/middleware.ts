@@ -48,6 +48,7 @@ export async function middleware(request: NextRequest) {
     '/',
     '/feed',
     '/explore',
+    '/reels',
     '/privacy',
     '/terms',
     '/delete-account',

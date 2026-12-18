@@ -192,8 +192,12 @@ export default function AppShell({
     }
   }, [pathname])
 
-  const isCreatePage = pathname === '/create' || pathname.startsWith('/create/')
-  if (isCreatePage) {
+  const isFullScreenRoute =
+    pathname === '/create' ||
+    pathname.startsWith('/create/') ||
+    pathname === '/reels' ||
+    pathname.startsWith('/reels/')
+  if (isFullScreenRoute) {
     return (
       <div className="min-h-screen bg-[#f8f8fb] dark:bg-[#09090f] text-gray-900 dark:text-gray-100 transition-colors">
         {children}

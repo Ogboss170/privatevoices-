@@ -1,11 +1,9 @@
 import React, { useState } from 'react'
 import { View, Text, TouchableOpacity, StyleSheet, Pressable } from 'react-native'
+import { useRouter } from 'expo-router'
 import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av'
 import { Volume2, VolumeX } from 'lucide-react-native'
 import type { Post } from '@private-voices/shared'
-import { supabase } from '../lib/supabase'
-import { MobileReelsModal } from './MobileReelsModal'
-import { fetchReelsQueue } from '../lib/reelsQueue'
 
 interface MobileInlineVideoProps {
   post: Post
@@ -23,68 +21,47 @@ function formatCountdown(ms: number): string {
 
 export function MobileInlineVideo({
   post,
-  currentUserId,
-  onPostUpdate,
 }: MobileInlineVideoProps) {
+  const router = useRouter()
   const [muted, setMuted] = useState(true)
   const [remainingMs, setRemainingMs] = useState(0)
-  const [reelsOpen, setReelsOpen] = useState(false)
-  const [queue, setQueue] = useState<Post[]>([post])
 
   const onPlaybackStatusUpdate = (status: AVPlaybackStatus) => {
     if (!status.isLoaded || !status.durationMillis) return
     setRemainingMs(Math.max(0, status.durationMillis - (status.positionMillis || 0)))
   }
 
-  const openReels = async () => {
-    setQueue([post])
-    setReelsOpen(true)
-    try {
-      const extra = await fetchReelsQueue(supabase, post.id, currentUserId)
-      if (extra.length > 0) setQueue([post, ...extra])
-    } catch {
-      // keep single post queue
-    }
+  const openReels = () => {
+    router.push({ pathname: '/reels', params: { v: post.id } } as any)
   }
 
   return (
-    <>
-      <Pressable style={styles.wrap} onPress={openReels}>
-        <Video
-          source={{ uri: post.videoUrl || '' }}
-          style={styles.video}
-          resizeMode={ResizeMode.CONTAIN}
-          shouldPlay={!reelsOpen}
-          isLooping
-          isMuted={muted}
-          onPlaybackStatusUpdate={onPlaybackStatusUpdate}
-        />
-
-        {remainingMs > 0 && (
-          <View style={styles.durationPill}>
-            <Text style={styles.durationText}>{formatCountdown(remainingMs)}</Text>
-          </View>
-        )}
-
-        <TouchableOpacity
-          style={styles.muteBtn}
-          onPress={() => setMuted((m) => !m)}
-          hitSlop={8}
-          accessibilityLabel={muted ? 'Unmute video' : 'Mute video'}
-        >
-          {muted ? <VolumeX size={15} color="#fff" /> : <Volume2 size={15} color="#fff" />}
-        </TouchableOpacity>
-      </Pressable>
-
-      <MobileReelsModal
-        visible={reelsOpen}
-        posts={queue}
-        initialPostId={post.id}
-        currentUserId={currentUserId}
-        onClose={() => setReelsOpen(false)}
-        onPostUpdate={onPostUpdate}
+    <Pressable style={styles.wrap} onPress={openReels}>
+      <Video
+        source={{ uri: post.videoUrl || '' }}
+        style={styles.video}
+        resizeMode={ResizeMode.CONTAIN}
+        shouldPlay={true}
+        isLooping
+        isMuted={muted}
+        onPlaybackStatusUpdate={onPlaybackStatusUpdate}
       />
-    </>
+
+      {remainingMs > 0 && (
+        <View style={styles.durationPill}>
+          <Text style={styles.durationText}>{formatCountdown(remainingMs)}</Text>
+        </View>
+      )}
+
+      <TouchableOpacity
+        style={styles.muteBtn}
+        onPress={() => setMuted((m) => !m)}
+        hitSlop={8}
+        accessibilityLabel={muted ? 'Unmute video' : 'Mute video'}
+      >
+        {muted ? <VolumeX size={15} color="#fff" /> : <Volume2 size={15} color="#fff" />}
+      </TouchableOpacity>
+    </Pressable>
   )
 }
 

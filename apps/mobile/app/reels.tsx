@@ -1,0 +1,203 @@
+import React, { useEffect, useState } from 'react'
+import { View, Text, ActivityIndicator, TouchableOpacity, StyleSheet } from 'react-native'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { ArrowLeft } from 'lucide-react-native'
+import type { Post } from '@private-voices/shared'
+import { supabase } from '../lib/supabase'
+import { fetchReelsQueue } from '../lib/reelsQueue'
+import { MobileReelsModal } from '../components/MobileReelsModal'
+
+export default function MobileReelsScreen() {
+  const router = useRouter()
+  const params = useLocalSearchParams<{ v?: string }>()
+  const targetId = typeof params.v === 'string' ? params.v : ''
+
+  const [queue, setQueue] = useState<Post[]>([])
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+
+    async function loadReels() {
+      setLoading(true)
+      try {
+        const { data: userData } = await supabase.auth.getUser()
+        const uid = userData?.user?.id ?? null
+        if (active) setCurrentUserId(uid)
+
+        let firstPost: Post | null = null
+        if (targetId) {
+          const cols =
+            'id, author_id, content, video_url, image_urls, is_masked, masked_persona, created_at, updated_at'
+          let row: any = null
+          const pubRes = await supabase
+            .from('posts_public')
+            .select(cols)
+            .eq('id', targetId)
+            .maybeSingle()
+
+          if (!pubRes.error && pubRes.data) {
+            row = pubRes.data
+          } else {
+            const baseRes = await supabase
+              .from('posts')
+              .select(cols)
+              .eq('id', targetId)
+              .maybeSingle()
+            if (baseRes.data) {
+              row = baseRes.data.is_masked ? { ...baseRes.data, author_id: null } : baseRes.data
+            }
+          }
+
+          if (row?.video_url) {
+            let author: any = null
+            if (row.author_id && !row.is_masked) {
+              const { data: prof } = await supabase
+                .from('profiles')
+                .select('id, username, display_name, avatar_url, is_private')
+                .eq('id', row.author_id)
+                .maybeSingle()
+              author = prof
+            }
+
+            const [{ count: likeCount }, { count: commentCount }, myLikeRes] = await Promise.all([
+              supabase.from('likes').select('*', { count: 'exact', head: true }).eq('post_id', row.id),
+              supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', row.id),
+              uid
+                ? supabase
+                    .from('likes')
+                    .select('post_id')
+                    .match({ post_id: row.id, user_id: uid })
+                    .maybeSingle()
+                : Promise.resolve({ data: null }),
+            ])
+
+            firstPost = {
+              id: row.id,
+              authorId: row.author_id ?? '',
+              author: {
+                id: author?.id ?? '',
+                username: author?.username ?? 'user',
+                displayName: author?.display_name || author?.username || 'User',
+                avatarUrl: author?.avatar_url ?? null,
+                bio: null,
+                isPrivate: !!author?.is_private,
+                followerCount: 0,
+                followingCount: 0,
+                postCount: 0,
+              },
+              content: row.content || '',
+              imageUrls: row.image_urls || [],
+              videoUrl: row.video_url,
+              hashtags: [],
+              likeCount: likeCount ?? 0,
+              commentCount: commentCount ?? 0,
+              repostCount: 0,
+              viewCount: 0,
+              isLikedByMe: !!myLikeRes.data,
+              isSavedByMe: false,
+              isRepostedByMe: false,
+              isMasked: !!row.is_masked,
+              maskedPersona: row.masked_persona || null,
+              createdAt: row.created_at,
+              updatedAt: row.updated_at ?? row.created_at,
+            } as Post
+          }
+        }
+
+        const extra = await fetchReelsQueue(
+          supabase,
+          targetId || '00000000-0000-0000-0000-000000000000',
+          uid
+        )
+        if (!active) return
+        setQueue(firstPost ? [firstPost, ...extra] : extra)
+      } catch {
+        if (active) setQueue([])
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    loadReels()
+    return () => {
+      active = false
+    }
+  }, [targetId])
+
+  const handleClose = () => {
+    if (router.canGoBack()) {
+      router.back()
+    } else {
+      router.replace('/(tabs)')
+    }
+  }
+
+  if (loading) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color="#a78bfa" />
+        <Text style={styles.loadingText}>Loading Reels...</Text>
+      </View>
+    )
+  }
+
+  if (queue.length === 0) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.emptyTitle}>Video not available</Text>
+        <TouchableOpacity style={styles.backBtn} onPress={handleClose}>
+          <ArrowLeft size={16} color="#fff" />
+          <Text style={styles.backText}>Back to Feed</Text>
+        </TouchableOpacity>
+      </View>
+    )
+  }
+
+  return (
+    <MobileReelsModal
+      visible={true}
+      posts={queue}
+      initialPostId={queue[0].id}
+      currentUserId={currentUserId}
+      onClose={handleClose}
+      onPostUpdate={(postId, patch) => {
+        setQueue((prev) => prev.map((p) => (p.id === postId ? { ...p, ...patch } : p)))
+      }}
+    />
+  )
+}
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    backgroundColor: '#000',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  loadingText: {
+    color: 'rgba(255,255,255,0.65)',
+    fontSize: 13,
+  },
+  emptyTitle: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  backText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+})
