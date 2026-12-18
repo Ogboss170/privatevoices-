@@ -10,8 +10,7 @@ import {
 } from 'react-native'
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Home, Compass, Sparkles, MessageSquare, User } from 'lucide-react-native'
-import { BlurView } from 'expo-blur'
+import { Home, Compass, MessageSquare, User } from 'lucide-react-native'
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -22,6 +21,7 @@ import Animated, {
 import { useTheme } from '../context/ThemeContext'
 import { colors } from '../constants/colors'
 import { useFytroChatActive } from '../lib/fytroUiStore'
+import { supabase } from '../lib/supabase'
 
 // ─── Brand colours ──────────────────────────────────────────────────────────
 const ACCENT        = '#7c3aed'
@@ -165,7 +165,65 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
   const insets = useSafeAreaInsets()
   const { colors: themeColors, isDark, t } = useTheme()
   const [keyboardVisible, setKeyboardVisible] = useState(false)
+  const [unreadInboxCount, setUnreadInboxCount] = useState(0)
   const fytroChatActive = useFytroChatActive()
+
+  useEffect(() => {
+    let mounted = true
+
+    async function fetchUnreadInbox() {
+      try {
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!user || !mounted) {
+          if (mounted) setUnreadInboxCount(0)
+          return
+        }
+
+        const { count: whisperCount } = await supabase
+          .from('whispers')
+          .select('*', { count: 'exact', head: true })
+          .eq('recipient_id', user.id)
+          .eq('is_read', false)
+
+        const { data: userConvs } = await supabase
+          .from('conversations')
+          .select('id')
+          .or(`user_a_id.eq.${user.id},user_b_id.eq.${user.id}`)
+
+        let dmCount = 0
+        if (userConvs && userConvs.length > 0) {
+          const convIds = userConvs.map((c: { id: string }) => c.id)
+          const { count: unreadDmCount } = await supabase
+            .from('messages')
+            .select('*', { count: 'exact', head: true })
+            .in('conversation_id', convIds)
+            .eq('is_read', false)
+            .neq('sender_id', user.id)
+
+          dmCount = unreadDmCount || 0
+        }
+
+        if (mounted) {
+          setUnreadInboxCount((whisperCount || 0) + dmCount)
+        }
+      } catch {
+        // Non-blocking
+      }
+    }
+
+    fetchUnreadInbox()
+
+    const channel = supabase
+      .channel('mobile-tabbar:unread')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, fetchUnreadInbox)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'whispers' }, fetchUnreadInbox)
+      .subscribe()
+
+    return () => {
+      mounted = false
+      supabase.removeChannel(channel)
+    }
+  }, [state.index])
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'
@@ -218,7 +276,8 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
       <View style={styles.tabsRow}>
         {orderedRoutes.map((route) => {
           const isFocused = state.routes[state.index].key === route.key
-          const hasBadge = false
+          const hasBadge =
+            route.name === 'inbox' && activeRouteName !== 'inbox' && unreadInboxCount > 0
           return (
             <AnimatedTabItem
               key={route.key}
