@@ -302,6 +302,10 @@ export default function HomeScreen() {
         data={loading ? [] : filteredPosts}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={renderFeedHeader}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={9}
+        removeClippedSubviews={true}
         renderItem={({ item }) => (
           <View style={styles.postCardWrapper}>
             <MobilePostCard

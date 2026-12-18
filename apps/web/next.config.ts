@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   experimental: {
     workerThreads: false,
     cpus: 1,
+    optimizePackageImports: ['lucide-react', '@private-voices/shared'],
   },
   images: {
     unoptimized: true,

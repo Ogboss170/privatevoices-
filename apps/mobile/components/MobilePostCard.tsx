@@ -65,7 +65,7 @@ interface MobilePostCardProps {
 
 const mobileAuthorBadgeCache = new Map<string, { badges: string[]; ts: number }>()
 
-export function MobilePostCard({ post, currentUserId, communityRole, onDelete, onPressAuthor, onPressMention, onPressHashtag, onToggleSave, onTogglePin }: MobilePostCardProps) {
+export const MobilePostCard = React.memo(function MobilePostCard({ post, currentUserId, communityRole, onDelete, onPressAuthor, onPressMention, onPressHashtag, onToggleSave, onTogglePin }: MobilePostCardProps) {
   const router = useRouter()
   const { colors: themeColors, isDark, language } = useTheme()
   const [translatedText, setTranslatedText] = useState<string | null>(null)
@@ -1497,7 +1497,7 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
       />
     </View>
   )
-}
+})
 
 const styles = StyleSheet.create({
   card: {

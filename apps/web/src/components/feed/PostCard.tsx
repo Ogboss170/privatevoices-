@@ -29,8 +29,9 @@ interface PostCardProps {
 }
 
 const authorBadgeCache = new Map<string, { badges: string[]; ts: number }>()
+const authorBadgeInflight = new Map<string, Promise<string[]>>()
 
-export default function PostCard({ post, currentUserId, communityRole, onDelete, onToggleSave, onTogglePin }: PostCardProps): React.JSX.Element {
+function PostCard({ post, currentUserId, communityRole, onDelete, onToggleSave, onTogglePin }: PostCardProps): React.JSX.Element {
   const supabase = createSupabaseBrowserClient()
   const cardRef = useRef<HTMLDivElement>(null)
   const [authorBadges, setAuthorBadges] = useState<string[]>([])
@@ -85,24 +86,36 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
   }
 
   useEffect(() => {
+    let active = true
     async function loadAuthorBadges() {
-      if (!post.authorId) return
+      if (!post.authorId || post.isMasked) return
       try {
         const cached = authorBadgeCache.get(post.authorId)
-        if (cached && Date.now() - cached.ts < 60000) {
-          setAuthorBadges(cached.badges)
+        if (cached && Date.now() - cached.ts < 300000) {
+          if (active) setAuthorBadges(cached.badges)
         } else {
-          const { data } = await supabase
-            .from('user_badges')
-            .select('badge_id')
-            .eq('user_id', post.authorId)
-            .is('revoked_at', null)
-
-          if (data) {
-            const ids = data.map((b) => b.badge_id)
-            authorBadgeCache.set(post.authorId, { badges: ids, ts: Date.now() })
-            setAuthorBadges(ids)
+          let promise = authorBadgeInflight.get(post.authorId)
+          if (!promise) {
+            const authorId = post.authorId
+            promise = Promise.resolve(
+              supabase
+                .from('user_badges')
+                .select('badge_id')
+                .eq('user_id', authorId)
+                .is('revoked_at', null)
+            ).then(({ data }) => {
+              const ids = (data || []).map((b: any) => b.badge_id)
+              authorBadgeCache.set(authorId, { badges: ids, ts: Date.now() })
+              authorBadgeInflight.delete(authorId)
+              return ids
+            }).catch(() => {
+              authorBadgeInflight.delete(authorId)
+              return []
+            })
+            authorBadgeInflight.set(authorId, promise)
           }
+          const ids = await promise
+          if (active && ids.length > 0) setAuthorBadges(ids)
         }
 
         if (post.communityId) {
@@ -111,7 +124,7 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
             .select('role')
             .match({ community_id: post.communityId, user_id: post.authorId })
             .maybeSingle()
-          if (memberData?.role) {
+          if (active && memberData?.role) {
             setAuthorCommunityRole(memberData.role)
           }
         }
@@ -120,7 +133,10 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
       }
     }
     loadAuthorBadges()
-  }, [supabase, post.authorId, post.communityId])
+    return () => {
+      active = false
+    }
+  }, [supabase, post.authorId, post.communityId, post.isMasked])
 
   useEffect(() => {
     async function checkCommunityModStatus() {
@@ -1757,3 +1773,5 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
     </article>
   )
 }
+
+export default React.memo(PostCard)
