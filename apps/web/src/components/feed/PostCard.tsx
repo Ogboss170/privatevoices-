@@ -1774,4 +1774,8 @@ function PostCard({ post, currentUserId, communityRole, onDelete, onToggleSave, 
   )
 }
 
-export default React.memo(PostCard)
+const MemoizedPostCard = React.memo(PostCard) as unknown as (props: PostCardProps) => any
+
+export default function PostCardWrapper(props: PostCardProps) {
+  return <MemoizedPostCard {...props} />
+}
