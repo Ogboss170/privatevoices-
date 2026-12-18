@@ -117,9 +117,13 @@ interface UserBadgesRowProps {
 export function UserBadgesRow({ badges, size = 15, showLabels = false }: UserBadgesRowProps) {
   if (!badges || badges.length === 0) return null
 
+  const allowed = showLabels ? new Set(['verified', 'early_supporter']) : new Set(['verified'])
+  const visibleBadges = badges.filter((b) => allowed.has(b))
+  if (visibleBadges.length === 0) return null
+
   return (
     <View style={styles.row}>
-      {badges.map((b) => (
+      {visibleBadges.map((b) => (
         <PlatformBadge key={b} badgeId={b} size={size} showLabel={showLabels} />
       ))}
     </View>

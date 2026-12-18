@@ -48,7 +48,7 @@ export default async function PublicWhisperPage({ params }: PageProps) {
   const supabase = await createSupabaseServerClient()
   const { data: recipient } = await supabase
     .from('profiles')
-    .select('id, username, display_name, avatar_url, bio')
+    .select('id, username, display_name, avatar_url, bio, is_verified')
     .ilike('username', cleanUsername)
     .maybeSingle()
 

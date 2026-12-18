@@ -175,9 +175,13 @@ export function UserBadgesRow({
 }: UserBadgesRowProps) {
   if (!badges || badges.length === 0) return null
 
+  const allowed = showLabels ? new Set(['verified', 'early_supporter']) : new Set(['verified'])
+  const visibleBadges = badges.filter((b) => allowed.has(b))
+  if (visibleBadges.length === 0) return null
+
   return (
     <div className={`inline-flex items-center gap-1.5 flex-wrap ${className}`}>
-      {badges.map((b) => (
+      {visibleBadges.map((b) => (
         <PlatformBadge key={b} badgeId={b} size={size} showLabel={showLabels} />
       ))}
     </div>

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { ModerationService } from '@/lib/moderation/moderation.service'
+import { PlatformBadge } from '@/components/common/PlatformBadge'
 
 interface RecipientProfile {
   id: string
@@ -11,6 +12,7 @@ interface RecipientProfile {
   display_name: string
   avatar_url?: string | null
   bio?: string | null
+  is_verified?: boolean | null
 }
 
 interface Props {
@@ -308,7 +310,10 @@ export default function PublicWhisperForm({
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold text-white truncate">{recipient.display_name}</h1>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <h1 className="text-xl font-bold text-white truncate">{recipient.display_name}</h1>
+            {recipient.is_verified && <PlatformBadge badgeId="verified" size={18} />}
+          </div>
           <p className="text-xs text-purple-300 font-medium">@{recipient.username}</p>
           {recipient.bio && (
             <p className="text-xs text-gray-300 line-clamp-1 mt-0.5">{recipient.bio}</p>
