@@ -20,7 +20,7 @@ import Animated, {
 
 import { useTheme } from '../context/ThemeContext'
 import { colors } from '../constants/colors'
-import { useFytroChatActive } from '../lib/fytroUiStore'
+import { useFytroChatActive, useScrollChromeHidden, setScrollChromeHidden } from '../lib/fytroUiStore'
 import { supabase } from '../lib/supabase'
 
 // ─── Brand colours ──────────────────────────────────────────────────────────
@@ -167,6 +167,11 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
   const [keyboardVisible, setKeyboardVisible] = useState(false)
   const [unreadInboxCount, setUnreadInboxCount] = useState(0)
   const fytroChatActive = useFytroChatActive()
+  const scrollChromeHidden = useScrollChromeHidden()
+
+  useEffect(() => {
+    setScrollChromeHidden(false)
+  }, [state.index])
 
   useEffect(() => {
     let mounted = true
@@ -237,12 +242,13 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
   }, [])
 
   // Never render during the create tab, while keyboard is open,
-  // or once a Fytro conversation has started (X / Grok style)
+  // when scrolled down on Home/Explore, or once a Fytro conversation has started
   const activeRouteName = state.routes[state.index]?.name
   if (
     activeRouteName === 'create' ||
     keyboardVisible ||
-    (activeRouteName === 'fytro' && fytroChatActive)
+    (activeRouteName === 'fytro' && fytroChatActive) ||
+    (scrollChromeHidden && (activeRouteName === 'index' || activeRouteName === 'explore'))
   ) return null
 
   const handlePress = (route: (typeof state.routes)[0]) => {

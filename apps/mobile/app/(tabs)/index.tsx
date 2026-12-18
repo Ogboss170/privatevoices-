@@ -22,6 +22,7 @@ import { PublicProfileModal } from '../../components/PublicProfileModal'
 import type { Post } from '@private-voices/shared'
 import { extractPostMediaAndCleanContent } from '@private-voices/shared'
 import { useTheme } from '../../context/ThemeContext'
+import { handleScrollChromeDirection } from '../../lib/fytroUiStore'
 
 type HomeFeedTab = 'for-you' | 'following' | 'masked'
 
@@ -41,6 +42,7 @@ export default function HomeScreen() {
   const [selectedProfileTarget, setSelectedProfileTarget] = useState<{ userId?: string; username?: string } | null>(null)
   const fetchSeqRef = useRef(0)
   const lastFetchedAtRef = useRef<number>(0)
+  const lastScrollYRef = useRef(0)
 
   const fetchPosts = useCallback(async (isInitial = false) => {
     const seq = ++fetchSeqRef.current
@@ -302,6 +304,8 @@ export default function HomeScreen() {
         data={loading ? [] : filteredPosts}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={renderFeedHeader}
+        onScroll={(e) => handleScrollChromeDirection(e.nativeEvent.contentOffset.y, lastScrollYRef)}
+        scrollEventThrottle={16}
         initialNumToRender={6}
         maxToRenderPerBatch={6}
         windowSize={9}

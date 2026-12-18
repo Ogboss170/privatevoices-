@@ -31,6 +31,7 @@ import { MobilePostCard } from '../../components/MobilePostCard'
 import type { Post } from '@private-voices/shared'
 import { extractPostMediaAndCleanContent } from '@private-voices/shared'
 import { useTheme } from '../../context/ThemeContext'
+import { handleScrollChromeDirection } from '../../lib/fytroUiStore'
 
 type SearchTab = 'all' | 'voices' | 'people'
 
@@ -337,9 +338,12 @@ export default function ExploreScreen() {
 
   const isSearching = searchTerm.trim().length > 0
   const normalizedSearch = searchTerm.trim().toLowerCase()
+  const lastScrollYRef = React.useRef(0)
 
   return (
     <ScrollView
+      onScroll={(e) => handleScrollChromeDirection(e.nativeEvent.contentOffset.y, lastScrollYRef)}
+      scrollEventThrottle={16}
       style={[styles.container, { backgroundColor: themeColors.background }]}
       contentContainerStyle={[
         styles.scrollContent,

@@ -40,7 +40,43 @@ export default function AppShell({
   const [guestModalContext, setGuestModalContext] = useState({ title: '', desc: '' })
   const [fytroChatActive, setFytroChatActive] = useState(false)
   const [inboxChatActive, setInboxChatActive] = useState(false)
+  const [scrollChromeHidden, setScrollChromeHidden] = useState(false)
   const [guestBannerDismissed, setGuestBannerDismissed] = useState(false)
+
+  useEffect(() => {
+    setScrollChromeHidden(false)
+    const isScrollChromeRoute = pathname === '/feed' || pathname === '/explore'
+    if (!isScrollChromeRoute) {
+      window.dispatchEvent(new CustomEvent('pv:scroll-chrome', { detail: { hidden: false } }))
+      return
+    }
+
+    let lastY = window.scrollY || 0
+    let currentHidden = false
+    const onScroll = () => {
+      const y = window.scrollY || 0
+      let nextHidden = currentHidden
+      if (y <= 24) {
+        nextHidden = false
+      } else if (y - lastY > 14) {
+        nextHidden = true
+      } else if (lastY - y > 10) {
+        nextHidden = false
+      }
+      lastY = y
+      if (nextHidden !== currentHidden) {
+        currentHidden = nextHidden
+        setScrollChromeHidden(nextHidden)
+        window.dispatchEvent(new CustomEvent('pv:scroll-chrome', { detail: { hidden: nextHidden } }))
+      }
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.dispatchEvent(new CustomEvent('pv:scroll-chrome', { detail: { hidden: false } }))
+    }
+  }, [pathname])
 
   useEffect(() => {
     try {
@@ -422,7 +458,9 @@ export default function AppShell({
       {!hideMobileDock && (
         <nav
           aria-label="Mobile Navigation"
-          className={`md:hidden fixed bottom-0 inset-x-0 z-30 border-t backdrop-blur-xl pb-[env(safe-area-inset-bottom)] transition-colors ${
+          className={`md:hidden fixed bottom-0 inset-x-0 z-30 border-t backdrop-blur-xl pb-[env(safe-area-inset-bottom)] transition-all duration-200 ${
+            scrollChromeHidden ? 'translate-y-full opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'
+          } ${
             isImmersiveSanctuary
               ? 'bg-[#0b0818]/95 border-white/10'
               : 'bg-white/95 dark:bg-[#0d0d15]/95 border-gray-200/80 dark:border-white/10'

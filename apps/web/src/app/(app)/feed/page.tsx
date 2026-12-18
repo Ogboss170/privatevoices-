@@ -27,7 +27,16 @@ export default function FeedPage() {
   const [currentUserId, setCurrentUserId] = useState<string | undefined>()
   const [visibleCount, setVisibleCount] = useState(25)
   const [unreadNotifications, setUnreadNotifications] = useState(0)
+  const [scrollChromeHidden, setScrollChromeHidden] = useState(false)
   const fetchSeqRef = useRef(0)
+
+  useEffect(() => {
+    const onScrollChrome = (e: Event) => {
+      setScrollChromeHidden(!!(e as CustomEvent).detail?.hidden)
+    }
+    window.addEventListener('pv:scroll-chrome', onScrollChrome)
+    return () => window.removeEventListener('pv:scroll-chrome', onScrollChrome)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -317,8 +326,12 @@ export default function FeedPage() {
 
   return (
     <div className="space-y-3 max-w-xl mx-auto pb-12">
-      {/* ── 1. Top Header (scrolls naturally with feed like Instagram) ── */}
-      <header className="relative z-20 rounded-2xl bg-white/85 dark:bg-[#111119]/85 backdrop-blur-xl border border-gray-200/70 dark:border-white/[0.08] shadow-[0_4px_20px_-8px_rgba(15,23,42,0.06)] transition-colors">
+      {/* ── 1. Top Header (hides on scroll down, returns on scroll up) ── */}
+      <header
+        className={`sticky top-2 z-30 rounded-2xl bg-white/85 dark:bg-[#111119]/85 backdrop-blur-xl border border-gray-200/70 dark:border-white/[0.08] shadow-[0_4px_20px_-8px_rgba(15,23,42,0.06)] transition-all duration-200 ${
+          scrollChromeHidden ? '-translate-y-full opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'
+        }`}
+      >
         <div className="relative flex items-center justify-between px-3 py-2.5 sm:px-4 sm:py-3 min-h-[52px]">
           {/* Left: Create (+) icon button */}
           <div className="flex items-center z-10">

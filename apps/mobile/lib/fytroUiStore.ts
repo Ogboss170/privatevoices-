@@ -28,3 +28,40 @@ export function useFytroChatActive(): boolean {
     () => false
   )
 }
+
+// ─── Scroll-triggered Top/Bottom Chrome Visibility (Home & Explore) ───────────
+let scrollChromeHidden = false
+const scrollListeners = new Set<() => void>()
+
+export function setScrollChromeHidden(next: boolean) {
+  if (scrollChromeHidden === next) return
+  scrollChromeHidden = next
+  scrollListeners.forEach((l) => l())
+}
+
+function subscribeScroll(listener: () => void) {
+  scrollListeners.add(listener)
+  return () => {
+    scrollListeners.delete(listener)
+  }
+}
+
+export function useScrollChromeHidden(): boolean {
+  return useSyncExternalStore(
+    subscribeScroll,
+    () => scrollChromeHidden,
+    () => false
+  )
+}
+
+export function handleScrollChromeDirection(y: number, lastYRef: { current: number }) {
+  const prevY = lastYRef.current
+  lastYRef.current = y
+  if (y <= 24) {
+    setScrollChromeHidden(false)
+  } else if (y - prevY > 14) {
+    setScrollChromeHidden(true)
+  } else if (prevY - y > 10) {
+    setScrollChromeHidden(false)
+  }
+}

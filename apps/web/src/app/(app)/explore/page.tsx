@@ -352,11 +352,24 @@ function ExploreContent(): React.JSX.Element {
 
   const isSearching = searchTerm.trim().length > 0
   const normalizedSearch = searchTerm.trim().toLowerCase()
+  const [scrollChromeHidden, setScrollChromeHidden] = useState(false)
+
+  useEffect(() => {
+    const onScrollChrome = (e: Event) => {
+      setScrollChromeHidden(!!(e as CustomEvent).detail?.hidden)
+    }
+    window.addEventListener('pv:scroll-chrome', onScrollChrome)
+    return () => window.removeEventListener('pv:scroll-chrome', onScrollChrome)
+  }, [])
 
   return (
     <div className="space-y-6 max-w-2xl mx-auto pb-16">
-      {/* ── Search Bar ── */}
-      <div className="relative group">
+      {/* ── Search Bar (hides on scroll down, returns on scroll up) ── */}
+      <div
+        className={`sticky top-2 z-20 relative group transition-all duration-200 ${
+          scrollChromeHidden ? '-translate-y-full opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'
+        }`}
+      >
         <Search
           size={18}
           className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand-500 transition-colors"
