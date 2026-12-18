@@ -27,6 +27,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { ModerationService } from '@/lib/moderation/moderation.service'
 import { compressImage } from '@/lib/media/imageCompression'
 import { probeVideoDurationSeconds } from '@/lib/media/videoDuration'
+import { trimVideoFileClientSide } from '@/lib/media/videoTrim'
 import { LocationPickerModal } from '@/components/common/LocationPickerModal'
 import QuickVideoEditModal from '@/components/feed/QuickVideoEditModal'
 import { validateVideoDuration, type LocationPlace, type VideoEditMeta } from '@private-voices/shared'
@@ -325,14 +326,44 @@ function CreatePostContent(): React.JSX.Element {
     setUploadProgress(95)
 
     let uploadedVideoUrl: string | null = null
+    let effectiveVideoMeta = videoMeta
     if (videoFile) {
-      setUploadProgress(25)
-      const ext = videoFile.name.split('.').pop() || 'mp4'
+      setUploadProgress(15)
+      let fileToUpload = videoFile
+      if (
+        effectiveVideoMeta &&
+        typeof effectiveVideoMeta.trimStart === 'number' &&
+        typeof effectiveVideoMeta.trimEnd === 'number'
+      ) {
+        const trimResult = await trimVideoFileClientSide(
+          videoFile,
+          effectiveVideoMeta.trimStart,
+          effectiveVideoMeta.trimEnd,
+          {
+            muted: effectiveVideoMeta.muted,
+            onProgress: (pct) => setUploadProgress(15 + Math.round(pct * 0.35)),
+          }
+        )
+        if (trimResult.trimmed) {
+          fileToUpload = trimResult.file
+          const cutLen = Number(
+            (effectiveVideoMeta.trimEnd - effectiveVideoMeta.trimStart).toFixed(2)
+          )
+          effectiveVideoMeta = {
+            ...effectiveVideoMeta,
+            trimStart: 0,
+            trimEnd: cutLen,
+          }
+        }
+      }
+
+      setUploadProgress(55)
+      const ext = fileToUpload.name.split('.').pop() || 'mp4'
       const vName = `${userRes.user.id}/video_${Date.now()}.${ext}`
       const { error: vErr } = await supabase.storage
         .from('post-media')
-        .upload(vName, videoFile, {
-          contentType: videoFile.type || 'video/mp4',
+        .upload(vName, fileToUpload, {
+          contentType: fileToUpload.type || 'video/mp4',
           upsert: true,
         })
       if (!vErr) {
@@ -382,7 +413,7 @@ function CreatePostContent(): React.JSX.Element {
       const valRes = await fetch('/api/video/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ videoUrl: uploadedVideoUrl, videoMeta }),
+        body: JSON.stringify({ videoUrl: uploadedVideoUrl, videoMeta: effectiveVideoMeta }),
       }).catch(() => null)
 
       if (valRes && !valRes.ok) {
@@ -393,7 +424,7 @@ function CreatePostContent(): React.JSX.Element {
       }
 
       insertPayload.video_url = uploadedVideoUrl
-      if (videoMeta) insertPayload.video_meta = videoMeta
+      if (effectiveVideoMeta) insertPayload.video_meta = effectiveVideoMeta
     }
 
     if (isMasked) {
