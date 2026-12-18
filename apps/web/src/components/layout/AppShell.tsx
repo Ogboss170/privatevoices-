@@ -16,6 +16,7 @@ import {
   Sparkles,
   LogIn,
   UserPlus,
+  X,
 } from 'lucide-react'
 import RightSidebar from '@/components/layout/RightSidebar'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
@@ -39,6 +40,26 @@ export default function AppShell({
   const [guestModalContext, setGuestModalContext] = useState({ title: '', desc: '' })
   const [fytroChatActive, setFytroChatActive] = useState(false)
   const [inboxChatActive, setInboxChatActive] = useState(false)
+  const [guestBannerDismissed, setGuestBannerDismissed] = useState(false)
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('pv_guest_banner_dismissed') === '1') {
+        setGuestBannerDismissed(true)
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [])
+
+  const dismissGuestBanner = () => {
+    setGuestBannerDismissed(true)
+    try {
+      sessionStorage.setItem('pv_guest_banner_dismissed', '1')
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   useEffect(() => {
     const onFytroActive = (e: Event) => setFytroChatActive(!!(e as CustomEvent).detail?.active)
@@ -321,6 +342,33 @@ export default function AppShell({
                 : 'max-w-2xl w-full mx-auto px-3.5 sm:px-5 py-3 md:py-5 pb-24 md:pb-8'
             }
           >
+            {/* Mobile Web: inline dismissible guest CTA so it never floats over feed posts */}
+            {!currentUser && !guestBannerDismissed && !isImmersiveSanctuary && (
+              <div className="md:hidden mb-3 rounded-2xl bg-gray-950/95 dark:bg-[#161426] text-white py-3 px-4 shadow-md border border-white/10 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold truncate">Join Private Voices</p>
+                  <p className="text-[11px] text-white/70 truncate">
+                    Think with Fytro AI, speak with your Mask.
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Link
+                    href="/register"
+                    className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-brand-600 hover:bg-brand-500 text-white transition-all"
+                  >
+                    Sign up
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={dismissGuestBanner}
+                    aria-label="Dismiss banner"
+                    className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              </div>
+            )}
             {children}
           </main>
         </div>
@@ -329,10 +377,10 @@ export default function AppShell({
         {pathname !== '/fytro' && <RightSidebar />}
       </div>
 
-      {/* ── Guest Sticky Floating Banner ── */}
-      {!currentUser && (
-        <div className="fixed bottom-20 md:bottom-4 inset-x-4 max-w-3xl mx-auto rounded-2xl bg-gray-950/90 dark:bg-[#161426]/95 backdrop-blur-xl text-white py-3.5 px-5 shadow-2xl z-30 flex flex-col sm:flex-row items-center justify-between gap-3 border border-white/10">
-          <div className="text-center sm:text-left">
+      {/* ── Guest Sticky Floating Banner (Desktop only; mobile renders inline above) ── */}
+      {!currentUser && !guestBannerDismissed && (
+        <div className="hidden md:flex fixed bottom-4 inset-x-4 max-w-3xl mx-auto rounded-2xl bg-gray-950/90 dark:bg-[#161426]/95 backdrop-blur-xl text-white py-3.5 px-5 shadow-2xl z-30 items-center justify-between gap-3 border border-white/10">
+          <div className="text-left">
             <p className="text-sm font-bold">Join Private Voices</p>
             <p className="text-xs text-white/70">
               Think privately with Fytro AI, speak freely with your Mask, or connect openly.
@@ -351,6 +399,14 @@ export default function AppShell({
             >
               Sign up
             </Link>
+            <button
+              type="button"
+              onClick={dismissGuestBanner}
+              aria-label="Dismiss banner"
+              className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+            >
+              <X size={16} />
+            </button>
           </div>
         </div>
       )}
