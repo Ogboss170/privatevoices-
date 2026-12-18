@@ -22,7 +22,7 @@ import {
   VOICE_FILTERS,
   applyVoiceFilterToStream,
 } from '@/lib/audio/voiceModifiers'
-import type { DMCallType, DMCallStatus } from '@private-voices/shared'
+import { needsTranslation, type DMCallType, type DMCallStatus } from '@private-voices/shared'
 
 interface ChatDrawerProps {
   conversationId: string
@@ -2083,23 +2083,27 @@ export default function ChatDrawer({
                       {showText && (
                         <div className="p-3 space-y-1">
                           <div>{msgTranslations[msg.id] || msg.content}</div>
-                          <button
-                            type="button"
-                            onClick={() => handleTranslateMessage(msg.id, msg.content)}
-                            disabled={translatingMsgId === msg.id}
-                            className={`inline-flex items-center gap-1 text-[10px] font-semibold opacity-75 hover:opacity-100 ${
-                              isMe ? 'text-white/90' : 'text-brand-600 dark:text-brand-400'
-                            }`}
-                          >
-                            <Languages size={10} />
-                            <span>
-                              {translatingMsgId === msg.id
-                                ? 'Translating...'
-                                : msgTranslations[msg.id]
-                                ? 'Original'
-                                : 'Translate'}
-                            </span>
-                          </button>
+                          {((!isMe && needsTranslation(msg.content)) ||
+                            !!msgTranslations[msg.id] ||
+                            translatingMsgId === msg.id) && (
+                            <button
+                              type="button"
+                              onClick={() => handleTranslateMessage(msg.id, msg.content)}
+                              disabled={translatingMsgId === msg.id}
+                              className={`inline-flex items-center gap-1 text-[10px] font-semibold opacity-75 hover:opacity-100 ${
+                                isMe ? 'text-white/90' : 'text-brand-600 dark:text-brand-400'
+                              }`}
+                            >
+                              <Languages size={10} />
+                              <span>
+                                {translatingMsgId === msg.id
+                                  ? 'Translating...'
+                                  : msgTranslations[msg.id]
+                                  ? 'Original'
+                                  : 'Translate'}
+                              </span>
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>

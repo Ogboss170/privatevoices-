@@ -16,7 +16,7 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { API_BASE_URL } from '../lib/apiConfig'
-import { formatCallDuration } from '@private-voices/shared'
+import { formatCallDuration, needsTranslation } from '@private-voices/shared'
 import {
   X,
   Send,
@@ -1717,20 +1717,24 @@ export function ChatModal({
                               >
                                 {msgTranslations[item.id] || item.content}
                               </Text>
-                              <TouchableOpacity
-                                onPress={() => handleTranslateMessage(item.id, item.content)}
-                                disabled={translatingMsgId === item.id}
-                                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}
-                              >
-                                <Languages size={11} color={isMe ? 'rgba(255,255,255,0.8)' : '#8b5cf6'} />
-                                <Text style={{ fontSize: 10, fontWeight: '600', color: isMe ? 'rgba(255,255,255,0.8)' : '#8b5cf6' }}>
-                                  {translatingMsgId === item.id
-                                    ? 'Translating...'
-                                    : msgTranslations[item.id]
-                                    ? 'Original'
-                                    : 'Translate'}
-                                </Text>
-                              </TouchableOpacity>
+                              {((!isMe && needsTranslation(item.content)) ||
+                                !!msgTranslations[item.id] ||
+                                translatingMsgId === item.id) && (
+                                <TouchableOpacity
+                                  onPress={() => handleTranslateMessage(item.id, item.content)}
+                                  disabled={translatingMsgId === item.id}
+                                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}
+                                >
+                                  <Languages size={11} color={isMe ? 'rgba(255,255,255,0.8)' : '#8b5cf6'} />
+                                  <Text style={{ fontSize: 10, fontWeight: '600', color: isMe ? 'rgba(255,255,255,0.8)' : '#8b5cf6' }}>
+                                    {translatingMsgId === item.id
+                                      ? 'Translating...'
+                                      : msgTranslations[item.id]
+                                      ? 'Original'
+                                      : 'Translate'}
+                                  </Text>
+                                </TouchableOpacity>
+                              )}
                             </View>
                           )}
                         </View>
