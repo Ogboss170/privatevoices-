@@ -153,17 +153,17 @@ export function HomeHeader({ currentUserId }: HomeHeaderProps) {
             </TouchableOpacity>
           </RNAnimated.View>
 
-          {/* Right: Unified Menu Button */}
+          {/* Right: Direct Notification Bell */}
           <View style={styles.headerRightSlot}>
             <TouchableOpacity
               style={styles.menuTriggerBtn}
-              onPress={openMenu}
+              onPress={() => router.push('/notifications' as any)}
               activeOpacity={0.7}
               accessible
               accessibilityRole="button"
-              accessibilityLabel={unreadCount > 0 ? `Menu, ${unreadCount} unread notifications` : 'Menu'}
+              accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
             >
-              <Menu color={themeColors.textPrimary} size={22} strokeWidth={2.2} />
+              <Bell color={themeColors.textPrimary} size={21} strokeWidth={2.2} />
               {unreadCount > 0 && (
                 <RNAnimated.View style={[styles.badge, { transform: [{ scale: bellScale }] }]}>
                   <Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
@@ -173,61 +173,6 @@ export function HomeHeader({ currentUserId }: HomeHeaderProps) {
           </View>
         </View>
       </View>
-
-      {/* Unified Header Menu Modal Dropdown */}
-      <Modal
-        visible={menuOpen}
-        transparent
-        animationType="none"
-        onRequestClose={() => closeMenu()}
-      >
-        <TouchableWithoutFeedback onPress={() => closeMenu()}>
-          <View style={styles.modalBackdrop}>
-            <TouchableWithoutFeedback>
-              <RNAnimated.View
-                style={[
-                  styles.dropdownMenu,
-                  {
-                    top: insets.top + 48,
-                    backgroundColor: themeColors.surface,
-                    borderColor: themeColors.surfaceBorder,
-                    opacity: menuOpacity,
-                    transform: [{ scale: menuScale }],
-                    ...Platform.select({
-                      ios: {
-                        shadowColor: '#000',
-                        shadowOffset: { width: 0, height: 8 },
-                        shadowOpacity: isDark ? 0.45 : 0.15,
-                        shadowRadius: 18,
-                      },
-                      android: {
-                        elevation: 10,
-                      },
-                    }),
-                  },
-                ]}
-              >
-                {/* 1. Notifications (bell icon) */}
-                <TouchableOpacity
-                  style={[styles.menuItem, { borderBottomColor: themeColors.surfaceBorder }]}
-                  onPress={() => handleSelectOption('/notifications')}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.menuIconCircle, { backgroundColor: isDark ? 'rgba(124, 58, 237, 0.2)' : '#ede9fe' }]}>
-                    <Bell size={18} color={ACCENT} strokeWidth={2.2} />
-                  </View>
-                  <Text style={[styles.menuItemText, { color: themeColors.textPrimary }]}>Notifications</Text>
-                  {unreadCount > 0 && (
-                    <View style={styles.itemBadge}>
-                      <Text style={styles.itemBadgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              </RNAnimated.View>
-            </TouchableWithoutFeedback>
-          </View>
-        </TouchableWithoutFeedback>
-      </Modal>
 
       {/* Creation Modal sheet */}
       <CreateModal visible={createVisible} onClose={() => setCreateVisible(false)} />

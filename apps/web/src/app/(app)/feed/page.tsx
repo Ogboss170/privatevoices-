@@ -27,23 +27,7 @@ export default function FeedPage() {
   const [currentUserId, setCurrentUserId] = useState<string | undefined>()
   const [visibleCount, setVisibleCount] = useState(25)
   const [unreadNotifications, setUnreadNotifications] = useState(0)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
   const fetchSeqRef = useRef(0)
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setMenuOpen(false)
-      }
-    }
-    if (menuOpen) {
-      document.addEventListener('mousedown', handleClickOutside)
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-    }
-  }, [menuOpen])
 
   useEffect(() => {
     let active = true
@@ -358,49 +342,25 @@ export default function FeedPage() {
             </Link>
           </div>
 
-          {/* Right: Unified top-right menu button */}
-          <div className="relative z-10" ref={menuRef}>
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={menuOpen}
-              title="Menu"
+          {/* Right: Direct Notification Bell */}
+          <div className="relative z-10">
+            <Link
+              href="/notifications"
+              aria-label={
+                unreadNotifications > 0
+                  ? `Notifications (${unreadNotifications} unread)`
+                  : 'Notifications'
+              }
+              title="Notifications"
               className="p-2 rounded-full text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 active:scale-95 transition-all relative flex items-center justify-center"
             >
-              <Menu size={22} strokeWidth={2.2} />
+              <Bell size={21} strokeWidth={2.2} />
               {unreadNotifications > 0 && (
-                <span className="absolute top-1.5 right-1.5 min-w-[9px] h-[9px] px-0.5 bg-brand-600 rounded-full ring-2 ring-white dark:ring-slate-900 animate-pulse" />
+                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center text-[10px] font-bold text-white bg-brand-600 rounded-full ring-2 ring-white dark:ring-slate-900">
+                  {unreadNotifications > 99 ? '99+' : unreadNotifications}
+                </span>
               )}
-            </button>
-
-            {/* Dropdown menu */}
-            {menuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 mt-2 w-56 rounded-2xl bg-white/95 dark:bg-[#151520]/95 backdrop-blur-xl border border-gray-200/80 dark:border-white/10 shadow-2xl py-2 z-50 animate-in fade-in zoom-in-95 duration-150 origin-top-right focus:outline-none"
-              >
-                {/* 1. Notifications (bell icon) */}
-                <Link
-                  href="/notifications"
-                  role="menuitem"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center justify-between px-3.5 py-2.5 mx-1.5 rounded-xl text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-slate-800/70 transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
-                      <Bell size={17} strokeWidth={2.2} />
-                    </div>
-                    <span>Notifications</span>
-                  </div>
-                  {unreadNotifications > 0 && (
-                    <span className="px-2 py-0.5 text-[10px] font-bold text-white bg-brand-600 rounded-full">
-                      {unreadNotifications > 99 ? '99+' : unreadNotifications}
-                    </span>
-                  )}
-                </Link>
-              </div>
-            )}
+            </Link>
           </div>
         </div>
 
