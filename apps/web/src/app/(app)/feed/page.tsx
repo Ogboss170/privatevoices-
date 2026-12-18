@@ -4,36 +4,23 @@ import React, { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { Bell, Sparkles, SlidersHorizontal, Plus, Users, Menu, X, Radio } from 'lucide-react'
 import PostCard from '@/components/feed/PostCard'
-import StoriesTray from '@/components/stories/StoriesTray'
 import PeopleYouMayKnow from '@/components/social/PeopleYouMayKnow'
-import DailyThoughtStarter from '@/components/feed/DailyThoughtStarter'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import type { Post, FeedMode } from '@private-voices/shared'
 import { extractPostMediaAndCleanContent } from '@private-voices/shared'
 import { FeedAlgorithmEngine } from '@/lib/feed/feed.engine'
 
-const TABS = [
+type HomeFeedTab = 'for-you' | 'following' | 'masked'
+
+const TABS: { id: HomeFeedTab; label: string }[] = [
   { id: 'for-you', label: 'For You' },
   { id: 'following', label: 'Following' },
-  { id: 'trending', label: 'Trending' },
-  { id: 'latest', label: 'Latest' },
-]
-
-export type ThoughtDiscoveryFilter = 'all' | 'reflections' | 'advice' | 'masked' | 'voice_only' | 'nearby'
-
-const THOUGHT_FILTERS: { id: ThoughtDiscoveryFilter; label: string; icon: string }[] = [
-  { id: 'all', label: 'All Thoughts', icon: '✨' },
-  { id: 'reflections', label: 'Reflections', icon: '💭' },
-  { id: 'advice', label: 'Questions & Advice', icon: '💡' },
-  { id: 'masked', label: 'Masked Musings', icon: '🎭' },
-  { id: 'voice_only', label: 'Voice Whispers', icon: '🎙️' },
-  { id: 'nearby', label: 'Tagged Places', icon: '📍' },
+  { id: 'masked', label: 'Masked' },
 ]
 
 export default function FeedPage() {
   const supabase = createSupabaseBrowserClient()
-  const [activeTab, setActiveTab] = useState<FeedMode>('for-you')
-  const [activeMoodFilter, setActiveMoodFilter] = useState<ThoughtDiscoveryFilter>('all')
+  const [activeTab, setActiveTab] = useState<HomeFeedTab>('for-you')
   const [posts, setPosts] = useState<Post[]>([])
   const [loading, setLoading] = useState(true)
   const [currentUserId, setCurrentUserId] = useState<string | undefined>()
@@ -159,6 +146,10 @@ export default function FeedPage() {
         rawPosts = rawPosts.filter((p: any) => p.author_id && followingSet.has(p.author_id))
       }
 
+      if (activeTab === 'masked' && rawPosts) {
+        rawPosts = rawPosts.filter((p: any) => !!p.is_masked)
+      }
+
       const userBlocks = (blocksRes.data || []).map((b: any) => b.blocked_id)
       const userMutes = (mutesRes.data || []).map((m: any) => m.muted_id)
       const userInteractions = intersRes.data || []
@@ -168,7 +159,7 @@ export default function FeedPage() {
       const engineResult = FeedAlgorithmEngine.processAndRankFeed({
         rawPosts: rawPosts || [],
         userId: uid || '',
-        mode: activeTab,
+        mode: (activeTab === 'masked' ? 'for-you' : activeTab) as FeedMode,
         userBlocks,
         userMutes,
         hiddenPostIds: [],
@@ -337,35 +328,7 @@ export default function FeedPage() {
   }
 
   // Filter posts based on the selected Thought Discovery Filter
-  const filteredPosts = posts.filter((post) => {
-    if (activeMoodFilter === 'all') return true
-    if (activeMoodFilter === 'reflections') {
-      return (
-        !post.isMasked &&
-        !post.audioUrl &&
-        post.content &&
-        !post.content.includes('?') &&
-        post.content.length > 35
-      )
-    }
-    if (activeMoodFilter === 'advice') {
-      return (
-        post.content &&
-        (post.content.includes('?') ||
-          /advice|help|opinion|thoughts\?|recommend/i.test(post.content))
-      )
-    }
-    if (activeMoodFilter === 'masked') {
-      return !!post.isMasked
-    }
-    if (activeMoodFilter === 'voice_only') {
-      return !!post.audioUrl
-    }
-    if (activeMoodFilter === 'nearby') {
-      return !!post.locationName
-    }
-    return true
-  })
+  const filteredPosts = posts
 
   return (
     <div className="space-y-3 max-w-xl mx-auto pb-12">
@@ -453,7 +416,7 @@ export default function FeedPage() {
           </div>
         </div>
 
-        {/* ── 2. X-Style 'For You' / 'Following' Sub-Header Tabs ── */}
+        {/* ── 2. X-Style 'For You' / 'Following' / 'Masked' Sub-Header Tabs ── */}
         <div className="flex border-t border-gray-100 dark:border-slate-800/80 overflow-x-auto scrollbar-none">
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id
@@ -461,7 +424,7 @@ export default function FeedPage() {
               <button
                 key={tab.id}
                 onClick={() => {
-                  setActiveTab(tab.id as FeedMode)
+                  setActiveTab(tab.id)
                   setVisibleCount(25)
                 }}
                 className={`flex-1 py-3 px-3 text-sm font-semibold transition-colors relative whitespace-nowrap cursor-pointer text-center select-none ${
@@ -480,35 +443,7 @@ export default function FeedPage() {
         </div>
       </header>
 
-      {/* ── 3. Stories Tray ── */}
-      <div className="card py-2.5 px-2.5">
-        <StoriesTray />
-      </div>
-
-      {/* ── 4. Daily Thought Starter (Sparking Authentic Perspectives) ── */}
-      <DailyThoughtStarter />
-
-      {/* ── 5. Thought Discovery & Mindset Filters ── */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 pt-1 scrollbar-none px-1">
-        {THOUGHT_FILTERS.map((filter) => {
-          const isSelected = activeMoodFilter === filter.id
-          return (
-            <button
-              key={filter.id}
-              onClick={() => {
-                setActiveMoodFilter(filter.id)
-                setVisibleCount(25)
-              }}
-              className={isSelected ? 'pill-chip-active' : 'pill-chip'}
-            >
-              <span>{filter.icon}</span>
-              <span>{filter.label}</span>
-            </button>
-          )
-        })}
-      </div>
-
-      {/* 4. Feed Content */}
+      {/* 3. Feed Content — Post #1 appears immediately */}
       {loading ? (
         <div className="space-y-3.5">
           {[0, 1, 2].map((i) => (
@@ -531,22 +466,22 @@ export default function FeedPage() {
         <div className="space-y-4">
           <div className="card p-12 text-center bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 rounded-2xl">
             <div className="text-4xl mb-3">
-              {THOUGHT_FILTERS.find((f) => f.id === activeMoodFilter)?.icon || '✨'}
+              {activeTab === 'masked' ? '🎭' : '✨'}
             </div>
             <h2 className="font-bold text-gray-900 dark:text-white mb-1 text-sm">
-              No matching {THOUGHT_FILTERS.find((f) => f.id === activeMoodFilter)?.label || 'posts'}
+              {activeTab === 'masked' ? 'No masked voices yet' : 'No posts yet'}
             </h2>
             <p className="text-xs text-gray-500 dark:text-gray-400 max-w-xs mx-auto">
-              {activeMoodFilter === 'all'
-                ? 'Follow more people to fill your feed or discover interesting voices below.'
-                : 'Try choosing another mindset filter above or post the first thought in this category.'}
+              {activeTab === 'masked'
+                ? 'Be the first to share an anonymous Masked Voice or switch back to For You.'
+                : 'Follow more people to fill your feed or discover interesting voices below.'}
             </p>
-            {activeMoodFilter !== 'all' && (
+            {activeTab !== 'for-you' && (
               <button
-                onClick={() => setActiveMoodFilter('all')}
+                onClick={() => setActiveTab('for-you')}
                 className="mt-3 inline-flex items-center px-3 py-1.5 rounded-xl bg-brand-50 dark:bg-slate-800 text-brand-600 dark:text-brand-400 font-semibold text-xs hover:bg-brand-100 transition-colors"
               >
-                Clear Filter
+                Back to For You
               </button>
             )}
           </div>

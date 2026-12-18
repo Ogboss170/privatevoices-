@@ -23,28 +23,17 @@ import type { Post } from '@private-voices/shared'
 import { extractPostMediaAndCleanContent } from '@private-voices/shared'
 import { useTheme } from '../../context/ThemeContext'
 
-const TABS = [
+type HomeFeedTab = 'for-you' | 'following' | 'masked'
+
+const TABS: { id: HomeFeedTab; label: string }[] = [
   { id: 'for-you', label: 'For You' },
   { id: 'following', label: 'Following' },
-  { id: 'trending', label: 'Trending' },
-  { id: 'latest', label: 'Latest' },
-]
-
-export type ThoughtDiscoveryFilter = 'all' | 'reflections' | 'advice' | 'masked' | 'voice_only' | 'nearby'
-
-const THOUGHT_FILTERS: { id: ThoughtDiscoveryFilter; label: string; icon: string }[] = [
-  { id: 'all', label: 'All Thoughts', icon: '✨' },
-  { id: 'reflections', label: 'Reflections', icon: '💭' },
-  { id: 'advice', label: 'Advice & Questions', icon: '💡' },
-  { id: 'masked', label: 'Masked Musings', icon: '🎭' },
-  { id: 'voice_only', label: 'Voice Whispers', icon: '🎙️' },
-  { id: 'nearby', label: 'Tagged Places', icon: '📍' },
+  { id: 'masked', label: 'Masked' },
 ]
 
 export default function HomeScreen() {
   const { colors: themeColors } = useTheme()
-  const [activeTab, setActiveTab] = useState('for-you')
-  const [activeMoodFilter, setActiveMoodFilter] = useState<ThoughtDiscoveryFilter>('all')
+  const [activeTab, setActiveTab] = useState<HomeFeedTab>('for-you')
   const [posts, setPosts] = useState<Post[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -116,6 +105,10 @@ export default function HomeScreen() {
         const followingSet = new Set((followsRes.data ?? []).map((f: any) => f.following_id))
         followingSet.add(uid)
         data = data.filter((p: any) => p.author_id && followingSet.has(p.author_id))
+      }
+
+      if (activeTab === 'masked' && data) {
+        data = data.filter((p: any) => !!p.is_masked)
       }
 
       if (data && data.length > 0) {
@@ -275,14 +268,8 @@ export default function HomeScreen() {
       {/* ＋ Create   PRIVATE VOICES   🔔 — Scrollable with feed */}
       <HomeHeader currentUserId={currentUserId} />
 
-      {/* 24-Hour Stories Tray */}
-      <StoriesTray />
-
-      {/* Daily Thought Starter reflection banner */}
-      <MobileThoughtStarter />
-
-      {/* Tab filter bar */}
-      <View style={[styles.tabRow, { backgroundColor: themeColors.surface, borderBottomColor: themeColors.surfaceBorder, marginBottom: 12 }]}>
+      {/* Streamlined 3-tab bar: For You | Following | Masked */}
+      <View style={[styles.tabRow, { backgroundColor: themeColors.surface, borderBottomColor: themeColors.surfaceBorder, marginBottom: 8 }]}>
         {TABS.map((tab) => (
           <TouchableOpacity
             key={tab.id}
@@ -301,74 +288,10 @@ export default function HomeScreen() {
           </TouchableOpacity>
         ))}
       </View>
-
-      {/* Thought Discovery & Mindset Filters */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 10, gap: 8 }}
-      >
-        {THOUGHT_FILTERS.map((filter) => {
-          const isSelected = activeMoodFilter === filter.id
-          return (
-            <TouchableOpacity
-              key={filter.id}
-              onPress={() => setActiveMoodFilter(filter.id)}
-              style={[
-                styles.moodChip,
-                {
-                  backgroundColor: isSelected ? colors.brand : themeColors.surface,
-                  borderColor: isSelected ? colors.brand : themeColors.surfaceBorder,
-                },
-              ]}
-            >
-              <Text style={{ fontSize: 13 }}>{filter.icon}</Text>
-              <Text
-                style={[
-                  styles.moodChipText,
-                  { color: isSelected ? '#ffffff' : themeColors.textPrimary },
-                ]}
-              >
-                {filter.label}
-              </Text>
-            </TouchableOpacity>
-          )
-        })}
-      </ScrollView>
     </View>
   )
 
-  const filteredPosts = posts.filter((post) => {
-    if (activeMoodFilter === 'all') return true
-    if (activeMoodFilter === 'reflections') {
-      return (
-        !post.isMasked &&
-        post.content &&
-        !post.content.includes('?') &&
-        post.content.length > 35
-      )
-    }
-    if (activeMoodFilter === 'advice') {
-      return (
-        post.content &&
-        (post.content.includes('?') ||
-          /advice|help|opinion|thoughts\?|recommend/i.test(post.content))
-      )
-    }
-    if (activeMoodFilter === 'masked') {
-      return !!post.isMasked
-    }
-    if (activeMoodFilter === 'voice_only') {
-      return (
-        post.content?.includes('🎙️') ||
-        post.content?.includes('Voice Whisper')
-      )
-    }
-    if (activeMoodFilter === 'nearby') {
-      return !!post.locationName
-    }
-    return true
-  })
+  const filteredPosts = posts
 
   return (
     <View style={[styles.container, { backgroundColor: themeColors.background }]}>
