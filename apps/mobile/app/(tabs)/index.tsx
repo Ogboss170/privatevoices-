@@ -288,6 +288,9 @@ export default function HomeScreen() {
           </TouchableOpacity>
         ))}
       </View>
+
+      {/* Daily Thought Starter */}
+      <MobileThoughtStarter />
     </View>
   )
 

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Bell, Sparkles, SlidersHorizontal, Plus, Users, Menu, X, Radio } from 'lucide-react'
 import PostCard from '@/components/feed/PostCard'
 import PeopleYouMayKnow from '@/components/social/PeopleYouMayKnow'
+import DailyThoughtStarter from '@/components/feed/DailyThoughtStarter'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import type { Post, FeedMode } from '@private-voices/shared'
 import { extractPostMediaAndCleanContent } from '@private-voices/shared'
@@ -442,6 +443,9 @@ export default function FeedPage() {
           })}
         </div>
       </header>
+
+      {/* ── Daily Thought Starter ── */}
+      <DailyThoughtStarter />
 
       {/* 3. Feed Content — Post #1 appears immediately */}
       {loading ? (
