@@ -1,5 +1,5 @@
+'use client'
 import { toast } from '@/components/common/ToastProvider'
-﻿'use client'
 
 import React, { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'

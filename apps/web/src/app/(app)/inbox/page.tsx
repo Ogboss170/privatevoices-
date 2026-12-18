@@ -1,5 +1,5 @@
+'use client'
 import { toast } from '@/components/common/ToastProvider'
-﻿'use client'
 
 import React, { useState, useEffect, useCallback, Suspense } from 'react'
 import Image from 'next/image'
