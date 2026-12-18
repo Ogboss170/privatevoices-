@@ -3,9 +3,6 @@ import { withSentryConfig } from '@sentry/nextjs/config'
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@private-voices/shared'],
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   eslint: {
     ignoreDuringBuilds: true,
   },

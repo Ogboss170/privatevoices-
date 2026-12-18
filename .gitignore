@@ -43,3 +43,6 @@ Thumbs.db
 # Playwright
 test-results/
 playwright-report/
+
+.vercel
+.env*

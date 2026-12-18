@@ -957,6 +957,17 @@ export function getScopedMaskPersona(userId: string, scopeKey: string): string {
   return `${adj} ${animal} #${tag}`;
 }
 
+// ─── Call Helpers ─────────────────────────────────────────────────────────────
+/**
+ * Formats an elapsed call duration in whole seconds as `MM:SS`.
+ */
+export function formatCallDuration(seconds: number): string {
+  const safeSeconds = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(safeSeconds / 60).toString().padStart(2, '0');
+  const secs = (safeSeconds % 60).toString().padStart(2, '0');
+  return `${mins}:${secs}`;
+}
+
 // ─── Fytro AI Assistant ───────────────────────────────────────────────────────
 export * from './fytro/systemPrompt';
 export * from './fytro/ecosystem';

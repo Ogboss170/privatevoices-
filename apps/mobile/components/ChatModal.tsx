@@ -16,6 +16,7 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { API_BASE_URL } from '../lib/apiConfig'
+import { formatCallDuration } from '@private-voices/shared'
 import {
   X,
   Send,
@@ -2020,7 +2021,7 @@ export function ChatModal({
                 <View style={styles.callStatusBadge}>
                   <Text style={styles.callStatusText}>
                     {callStatus === 'connected'
-                      ? `${Math.floor(callDuration / 60).toString().padStart(2, '0')}:${(callDuration % 60).toString().padStart(2, '0')}`
+                      ? formatCallDuration(callDuration)
                       : callStatus === 'incoming_ringing'
                       ? `Incoming ${callType === 'video' ? 'Video' : 'Voice'} Call`
                       : callStatus === 'outgoing_ringing'
