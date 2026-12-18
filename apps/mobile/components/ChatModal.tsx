@@ -359,6 +359,8 @@ export function ChatModal({
           .update({ is_read: true })
           .eq('conversation_id', conversationId)
           .neq('sender_id', currentUserId)
+
+        loadMobileCallLogs()
       } catch (err) {
         console.error('Failed to load messages:', err)
       } finally {
@@ -379,6 +381,20 @@ export function ChatModal({
     channelRef.current = channel
 
     channel
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'dm_call_logs',
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const newLog = payload.new as any
+          if (!newLog?.id) return
+          setCallLogs((prev) => (prev.some((l) => l.id === newLog.id) ? prev : [newLog, ...prev]))
+        }
+      )
       .on(
         'postgres_changes',
         {
@@ -1515,7 +1531,7 @@ export function ChatModal({
                 <ActivityIndicator size="large" color={colors.brand} />
                 <Text style={styles.loadingText}>Loading conversation...</Text>
               </View>
-            ) : messages.length === 0 ? (
+            ) : messages.length === 0 && callLogs.length === 0 ? (
               <View style={styles.centerBox}>
                 <View style={[ui.emptyCard, { backgroundColor: isDark ? 'rgba(39,39,42,0.85)' : 'rgba(255,255,255,0.88)' }]}>
                   <Text style={[ui.emptyCardTitle, { color: themeColors.text }]}>No messages here yet…</Text>
@@ -1534,16 +1550,106 @@ export function ChatModal({
             ) : (
               <FlatList
                 ref={flatListRef}
-                data={messages.filter((m) => {
-                  if (!searchQuery.trim()) return true
-                  return (m.content || '').toLowerCase().includes(searchQuery.toLowerCase())
-                })}
-                keyExtractor={(item) => item.id}
+                data={[
+                  ...messages
+                    .filter((m) => {
+                      if (!searchQuery.trim()) return true
+                      return (m.content || '').toLowerCase().includes(searchQuery.toLowerCase())
+                    })
+                    .map((m) => ({
+                      kind: 'message' as const,
+                      sortAt: new Date(m.created_at || 0).getTime(),
+                      id: m.id,
+                      data: m,
+                    })),
+                  ...(!searchQuery.trim()
+                    ? callLogs.map((c) => ({
+                        kind: 'call' as const,
+                        sortAt: new Date(c.started_at || c.created_at || 0).getTime(),
+                        id: `call-${c.id}`,
+                        data: c,
+                      }))
+                    : []),
+                ].sort((a, b) => a.sortAt - b.sortAt)}
+                keyExtractor={(entry) => entry.id}
                 contentContainerStyle={styles.listContent}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="interactive"
                 onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
-                renderItem={({ item }) => {
+                renderItem={({ item: entry }) => {
+                  if (entry.kind === 'call') {
+                    const log = entry.data
+                    const isOutgoing = log.caller_id === currentUserId
+                    const isMissed = log.status === 'missed' || log.status === 'declined' || log.status === 'no_answer'
+                    const isVideoCall = log.call_type === 'video'
+                    const callTime = new Date(log.started_at || log.created_at).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                    return (
+                      <View style={{ alignItems: 'center', marginVertical: 6 }}>
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          onPress={() => handleStartCall(isVideoCall ? 'video' : 'audio')}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 10,
+                            paddingHorizontal: 14,
+                            paddingVertical: 9,
+                            borderRadius: 16,
+                            backgroundColor: isDark ? 'rgba(20, 16, 40, 0.92)' : 'rgba(255, 255, 255, 0.94)',
+                            borderWidth: 1,
+                            borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)',
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: 32,
+                              height: 32,
+                              borderRadius: 16,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor:
+                                isMissed && !isOutgoing
+                                  ? 'rgba(244, 63, 94, 0.15)'
+                                  : isOutgoing
+                                  ? 'rgba(16, 185, 129, 0.15)'
+                                  : 'rgba(124, 58, 237, 0.15)',
+                            }}
+                          >
+                            {isMissed && !isOutgoing ? (
+                              <PhoneMissed size={15} color="#f43f5e" />
+                            ) : isOutgoing ? (
+                              <PhoneOutgoing size={15} color="#10b981" />
+                            ) : (
+                              <PhoneIncoming size={15} color="#7c3aed" />
+                            )}
+                          </View>
+                          <View>
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.text }}>
+                              {isMissed && !isOutgoing
+                                ? `Missed ${isVideoCall ? 'Video' : 'Voice'} Call`
+                                : isOutgoing
+                                ? `Outgoing ${isVideoCall ? 'Video' : 'Voice'} Call`
+                                : `Incoming ${isVideoCall ? 'Video' : 'Voice'} Call`}
+                            </Text>
+                            <Text style={{ fontSize: 11, color: themeColors.textSecondary, marginTop: 1 }}>
+                              {callTime}
+                              {log.duration_seconds > 0 ? ` • ${formatCallDuration(log.duration_seconds)}` : ''}
+                            </Text>
+                          </View>
+                          {isVideoCall ? (
+                            <Video size={15} color="#7c3aed" />
+                          ) : (
+                            <Phone size={15} color="#7c3aed" />
+                          )}
+                        </TouchableOpacity>
+                      </View>
+                    )
+                  }
+
+                  const item = entry.data
                   const isMe = item.sender_id === currentUserId
                   const isTemp = String(item.id).startsWith('temp-')
                   const hasImage = !!item.image_url

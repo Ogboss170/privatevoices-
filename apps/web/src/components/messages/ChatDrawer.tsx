@@ -22,7 +22,7 @@ import {
   VOICE_FILTERS,
   applyVoiceFilterToStream,
 } from '@/lib/audio/voiceModifiers'
-import { needsTranslation, type DMCallType, type DMCallStatus } from '@private-voices/shared'
+import { formatCallDuration, needsTranslation, type DMCallType, type DMCallStatus } from '@private-voices/shared'
 
 interface ChatDrawerProps {
   conversationId: string
@@ -310,6 +310,7 @@ export default function ChatDrawer({
     }
 
     loadMessages()
+    loadCallLogs()
     requestNotificationPermission().catch(() => {})
 
     // Setup Realtime Channel with Broadcast & Presence
@@ -323,6 +324,20 @@ export default function ChatDrawer({
     channelRef.current = channel
 
     channel
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'dm_call_logs',
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const newLog = payload.new as any
+          if (!newLog?.id) return
+          setCallLogs((prev) => (prev.some((l) => l.id === newLog.id) ? prev : [newLog, ...prev]))
+        }
+      )
       .on(
         'postgres_changes',
         {
@@ -1773,7 +1788,7 @@ export default function ChatDrawer({
               <Loader2 className="animate-spin text-brand-600" size={24} />
               <p className="text-xs">Loading messages…</p>
             </div>
-          ) : messages.length === 0 ? (
+          ) : messages.length === 0 && callLogs.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full">
               <div className="w-60 rounded-3xl bg-white/80 backdrop-blur-md border border-white shadow-lg px-5 py-5 text-center space-y-3">
                 <h4 className="font-bold text-sm text-gray-900">No messages here yet…</h4>
@@ -1794,12 +1809,85 @@ export default function ChatDrawer({
               </div>
             </div>
           ) : (
-            messages
-              .filter((m) => {
-                if (!searchQuery.trim()) return true
-                return (m.content || '').toLowerCase().includes(searchQuery.toLowerCase())
-              })
-              .map((msg) => {
+            [
+              ...messages
+                .filter((m) => {
+                  if (!searchQuery.trim()) return true
+                  return (m.content || '').toLowerCase().includes(searchQuery.toLowerCase())
+                })
+                .map((m) => ({
+                  kind: 'message' as const,
+                  sortAt: new Date(m.created_at || 0).getTime(),
+                  data: m,
+                })),
+              ...(!searchQuery.trim()
+                ? callLogs.map((c) => ({
+                    kind: 'call' as const,
+                    sortAt: new Date(c.started_at || c.created_at || 0).getTime(),
+                    data: c,
+                  }))
+                : []),
+            ]
+              .sort((a, b) => a.sortAt - b.sortAt)
+              .map((timelineItem) => {
+                if (timelineItem.kind === 'call') {
+                  const log = timelineItem.data
+                  const isOutgoing = log.caller_id === currentUserId
+                  const isMissed = log.status === 'missed' || log.status === 'declined' || log.status === 'no_answer'
+                  const isVideoCall = log.call_type === 'video'
+                  const callTime = new Date(log.started_at || log.created_at).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })
+                  return (
+                    <div key={`call-${log.id}`} className="flex justify-center my-2">
+                      <div className="inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-white/90 dark:bg-[#141028]/90 border border-gray-200/80 dark:border-white/10 shadow-xs backdrop-blur-md">
+                        <div
+                          className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                            isMissed && !isOutgoing
+                              ? 'bg-rose-500/15 text-rose-500'
+                              : isOutgoing
+                              ? 'bg-emerald-500/15 text-emerald-500'
+                              : 'bg-brand-500/15 text-brand-500'
+                          }`}
+                        >
+                          {isMissed && !isOutgoing ? (
+                            <PhoneMissed size={15} />
+                          ) : isOutgoing ? (
+                            <PhoneOutgoing size={15} />
+                          ) : (
+                            <PhoneIncoming size={15} />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-gray-900 dark:text-white leading-tight">
+                            {isMissed && !isOutgoing
+                              ? `Missed ${isVideoCall ? 'Video' : 'Voice'} Call`
+                              : isOutgoing
+                              ? `Outgoing ${isVideoCall ? 'Video' : 'Voice'} Call`
+                              : `Incoming ${isVideoCall ? 'Video' : 'Voice'} Call`}
+                          </div>
+                          <div className="text-[11px] text-gray-500 dark:text-white/60">
+                            {callTime}
+                            {log.duration_seconds > 0 ? ` • ${formatCallDuration(log.duration_seconds)}` : ''}
+                          </div>
+                        </div>
+                        {!isGroup && (
+                          <button
+                            type="button"
+                            onClick={() => handleStartCall(isVideoCall ? 'video' : 'audio')}
+                            className="p-1.5 rounded-full bg-brand-500/10 hover:bg-brand-500/20 text-brand-600 dark:text-brand-300 transition-colors"
+                            title="Call back"
+                          >
+                            {isVideoCall ? <Video size={14} /> : <Phone size={14} />}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                }
+
+                const msg = timelineItem.data
               const isMe = msg.sender_id === currentUserId
               const isTemp = msg.id.startsWith?.('temp-')
               const hasImage = !!msg.image_url
