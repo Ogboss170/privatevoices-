@@ -160,7 +160,7 @@ export default function NotificationsPage(): React.JSX.Element {
         router.push('/inbox')
         break
       case 'community':
-        router.push('/communities')
+        router.push('/explore')
         break
       case 'security':
         router.push('/settings')

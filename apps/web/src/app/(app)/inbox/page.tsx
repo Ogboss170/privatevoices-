@@ -597,6 +597,18 @@ function InboxContent(): React.JSX.Element {
           }
         }
       )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'dm_call_logs' },
+        (payload) => {
+          if (
+            payload.new?.caller_id === currentUserId ||
+            payload.new?.receiver_id === currentUserId
+          ) {
+            fetchInboxData()
+          }
+        }
+      )
       .subscribe()
 
     return () => {

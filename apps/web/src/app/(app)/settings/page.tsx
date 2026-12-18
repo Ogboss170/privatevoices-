@@ -992,20 +992,6 @@ export default function SettingsPage(): React.JSX.Element {
           </div>
 
           <Link
-            href="/communities"
-            className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg cursor-pointer transition-colors"
-          >
-            <div className="flex items-center space-x-3">
-              <Users size={18} className="text-gray-500" />
-              <div>
-                <span className="font-semibold text-gray-800 block">Communities</span>
-                <span className="text-xs text-gray-400">Discover, join, create, and manage communities</span>
-              </div>
-            </div>
-            <ChevronRight size={16} className="text-gray-400" />
-          </Link>
-
-          <Link
             href="/invite"
             className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg cursor-pointer transition-colors"
           >

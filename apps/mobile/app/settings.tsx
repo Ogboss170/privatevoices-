@@ -981,21 +981,6 @@ export default function SettingsScreen() {
         <TouchableOpacity
           style={styles.rowItem}
           activeOpacity={0.7}
-          onPress={() => router.push('/communities' as any)}
-        >
-          <View style={styles.rowLeft}>
-            <Users size={18} color={colors.gray600} />
-            <View>
-              <Text style={styles.rowLabel}>Communities</Text>
-              <Text style={styles.rowSubLabel}>Explore and join groups</Text>
-            </View>
-          </View>
-          <ChevronRight size={18} color={colors.gray400} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.rowItem}
-          activeOpacity={0.7}
           onPress={() => router.push('/invite' as any)}
         >
           <View style={styles.rowLeft}>

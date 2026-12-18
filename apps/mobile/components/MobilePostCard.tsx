@@ -64,6 +64,7 @@ interface MobilePostCardProps {
 }
 
 const mobileAuthorBadgeCache = new Map<string, { badges: string[]; ts: number }>()
+const mobileAuthorBadgeInflight = new Map<string, Promise<string[]>>()
 
 export const MobilePostCard = React.memo(function MobilePostCard({ post, currentUserId, communityRole, onDelete, onPressAuthor, onPressMention, onPressHashtag, onToggleSave, onTogglePin }: MobilePostCardProps) {
   const router = useRouter()
@@ -121,31 +122,48 @@ export const MobilePostCard = React.memo(function MobilePostCard({ post, current
   }
 
   useEffect(() => {
+    let active = true
     async function loadAuthorBadges() {
-      if (!post.authorId) return
+      if (!post.authorId || post.isMasked) return
       const cached = mobileAuthorBadgeCache.get(post.authorId)
-      if (cached && Date.now() - cached.ts < 60000) {
-        setAuthorBadges(cached.badges)
+      if (cached && Date.now() - cached.ts < 300000) {
+        if (active) setAuthorBadges(cached.badges)
         return
       }
       try {
-        const { data } = await supabase
-          .from('user_badges')
-          .select('badge_id')
-          .eq('user_id', post.authorId)
-          .is('revoked_at', null)
-
-        if (data) {
-          const ids = data.map((b) => b.badge_id)
-          mobileAuthorBadgeCache.set(post.authorId, { badges: ids, ts: Date.now() })
-          setAuthorBadges(ids)
+        let promise = mobileAuthorBadgeInflight.get(post.authorId)
+        if (!promise) {
+          const authorId = post.authorId
+          promise = Promise.resolve(
+            supabase
+              .from('user_badges')
+              .select('badge_id')
+              .eq('user_id', authorId)
+              .is('revoked_at', null)
+          )
+            .then(({ data }) => {
+              const ids = (data || []).map((b: any) => b.badge_id)
+              mobileAuthorBadgeCache.set(authorId, { badges: ids, ts: Date.now() })
+              mobileAuthorBadgeInflight.delete(authorId)
+              return ids
+            })
+            .catch(() => {
+              mobileAuthorBadgeInflight.delete(authorId)
+              return []
+            })
+          mobileAuthorBadgeInflight.set(authorId, promise)
         }
+        const ids = await promise
+        if (active && ids.length > 0) setAuthorBadges(ids)
       } catch {
         // Safe fallback
       }
     }
     loadAuthorBadges()
-  }, [post.authorId])
+    return () => {
+      active = false
+    }
+  }, [post.authorId, post.isMasked])
 
   useEffect(() => {
     async function loadAuthorCommunityRole() {
