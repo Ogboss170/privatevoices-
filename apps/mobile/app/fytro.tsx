@@ -43,12 +43,10 @@ import {
   FileText,
   Square,
   Sparkles,
-  FolderKanban,
 } from 'lucide-react-native'
 import { FytroService, FytroMobileSession } from '../lib/fytroService'
 import { supabase } from '../lib/supabase'
 import { setFytroChatActive } from '../lib/fytroUiStore'
-import { MobileFytroWorkspaceModal } from '../components/MobileFytroWorkspaceModal'
 import type {
   FytroMode,
   FytroMemory,
@@ -150,7 +148,6 @@ export default function FytroScreen() {
   const [isIncognito, setIsIncognito] = useState(false)
   const [speed, setSpeed] = useState<FytroSpeed>('fast')
   const [intelligenceMode, setIntelligenceMode] = useState<FytroIntelligenceMode>('quick')
-  const [showWorkspace, setShowWorkspace] = useState(false)
   const [activeProject, setActiveProject] = useState<{ id: string; title: string } | null>(null)
   const [thinking, setThinking] = useState(false)
   const [selectedImage, setSelectedImage] = useState<string | null>(null)
@@ -623,9 +620,6 @@ export default function FytroScreen() {
         </TouchableOpacity>
 
         <View style={styles.topRight}>
-          <TouchableOpacity style={styles.topIcon} onPress={() => setShowWorkspace(true)} accessibilityLabel="Workspace">
-            <FolderKanban size={20} color={TEXT} />
-          </TouchableOpacity>
           <TouchableOpacity style={styles.topIcon} onPress={() => setShowSessionsModal(true)} accessibilityLabel="History">
             <History size={22} color={TEXT} />
           </TouchableOpacity>
@@ -720,19 +714,8 @@ export default function FytroScreen() {
 
         {/* Composer */}
         <View style={[styles.composerWrap, { paddingBottom: composerBottomPad }]}>
-          {(selectedImage || selectedFile || imageGenMode || activeProject) && (
+          {(selectedImage || selectedFile || imageGenMode) && (
             <View style={styles.attachmentsRow}>
-              {activeProject && (
-                <View style={styles.filePreview}>
-                  <FolderKanban size={15} color={VIOLET} />
-                  <Text style={styles.filePreviewName} numberOfLines={1}>
-                    {activeProject.title}
-                  </Text>
-                  <TouchableOpacity onPress={() => setActiveProject(null)} hitSlop={8}>
-                    <X size={14} color={MUTED} />
-                  </TouchableOpacity>
-                </View>
-              )}
               {imageGenMode && (
                 <View style={styles.filePreview}>
                   <Sparkles size={15} color={VIOLET} />
@@ -1020,12 +1003,6 @@ export default function FytroScreen() {
           </TouchableOpacity>
         )}
       </Sheet>
-      <MobileFytroWorkspaceModal
-        visible={showWorkspace}
-        activeProjectId={activeProject?.id || null}
-        onSelectProject={(p) => setActiveProject(p ? { id: p.id, title: p.title } : null)}
-        onClose={() => setShowWorkspace(false)}
-      />
     </SafeAreaView>
   )
 }

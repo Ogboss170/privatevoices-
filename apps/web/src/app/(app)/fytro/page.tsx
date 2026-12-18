@@ -41,10 +41,8 @@ import {
   SquarePen,
   FileText,
   Download,
-  FolderKanban,
 } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
-import FytroWorkspaceModal from '@/components/fytro/FytroWorkspaceModal'
 import type {
   FytroMode,
   FytroMemory,
@@ -162,9 +160,7 @@ export default function FytroPage(): React.JSX.Element {
   const recognitionRef = useRef<any>(null)
   const [speed, setSpeed] = useState<FytroSpeed>('fast')
   const [intelligenceMode, setIntelligenceMode] = useState<FytroIntelligenceMode>('quick')
-  const [showWorkspace, setShowWorkspace] = useState(false)
   const [activeProject, setActiveProject] = useState<{ id: string; title: string } | null>(null)
-  const [unreadActivity, setUnreadActivity] = useState(0)
   const [isIncognito, setIsIncognito] = useState(false)
   const [fytroMemoryEnabled, setFytroMemoryEnabled] = useState(true)
   const [showModeMenu, setShowModeMenu] = useState(false)
@@ -954,17 +950,6 @@ export default function FytroPage(): React.JSX.Element {
             <span>Isolated Memory</span>
           </button>
           <button
-            onClick={() => setShowWorkspace(true)}
-            className="p-2 rounded-full hover:bg-white/10 relative"
-            title="Projects, Background Tasks & Skills"
-            aria-label="Fytro Workspace"
-          >
-            <FolderKanban size={20} />
-            {unreadActivity > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-violet-400" />
-            )}
-          </button>
-          <button
             onClick={() => setShowHistoryDrawer(true)}
             className="p-2 rounded-full hover:bg-white/10"
             title="History"
@@ -1245,17 +1230,8 @@ export default function FytroPage(): React.JSX.Element {
       {/* Composer */}
       <div className="relative z-20 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="max-w-2xl mx-auto">
-          {(selectedImage || selectedFile || imageGenMode || activeProject) && (
+          {(selectedImage || selectedFile || imageGenMode) && (
             <div className="mb-2 ml-2 flex flex-wrap items-center gap-2">
-              {activeProject && (
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-violet-950/60 border border-violet-500/50 text-xs">
-                  <FolderKanban size={14} className="text-violet-300 shrink-0" />
-                  <span className="text-white/90 truncate max-w-[180px]">{activeProject.title}</span>
-                  <button type="button" onClick={() => setActiveProject(null)} className="text-white/60 hover:text-white">
-                    <X size={13} />
-                  </button>
-                </div>
-              )}
               {imageGenMode && (
                 <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#141028] border border-violet-500/60 text-xs">
                   <Sparkles size={15} className="text-violet-400 shrink-0" />
@@ -1430,13 +1406,6 @@ export default function FytroPage(): React.JSX.Element {
           </form>
         </div>
       </div>
-      <FytroWorkspaceModal
-        isOpen={showWorkspace}
-        activeProjectId={activeProject?.id || null}
-        onSelectProject={(p) => setActiveProject(p ? { id: p.id, title: p.title } : null)}
-        onClose={() => setShowWorkspace(false)}
-        onActivityCountChange={setUnreadActivity}
-      />
     </div>
   )
 }
