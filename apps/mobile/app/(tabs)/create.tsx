@@ -33,6 +33,7 @@ import { Video, ResizeMode } from 'expo-av'
 import { MobileQuickVideoEditModal } from '../../components/MobileQuickVideoEditModal'
 import { validateVideoDuration, type VideoEditMeta } from '@private-voices/shared'
 import { supabase } from '../../lib/supabase'
+import { API_BASE_URL } from '../../lib/apiConfig'
 import { colors } from '../../constants/colors'
 import { useTheme } from '../../context/ThemeContext'
 
@@ -307,6 +308,26 @@ export default function CreateScreen() {
     }
 
     if (uploadedVideoUrl) {
+      const { data: sessionData } = await supabase.auth.getSession()
+      const token = sessionData?.session?.access_token
+      if (token && API_BASE_URL) {
+        const valRes = await fetch(`${API_BASE_URL}/api/video/validate`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ videoUrl: uploadedVideoUrl, videoMeta }),
+        }).catch(() => null)
+
+        if (valRes && !valRes.ok) {
+          const valData = await valRes.json().catch(() => ({}))
+          Alert.alert('Video Too Long', valData.error || 'Videos can be at most 60 seconds long.')
+          setLoading(false)
+          return
+        }
+      }
+
       insertPayload.video_url = uploadedVideoUrl
       if (videoMeta) insertPayload.video_meta = videoMeta
     }
