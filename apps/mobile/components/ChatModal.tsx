@@ -1524,7 +1524,7 @@ export function ChatModal({
           )}
 
           {/* Messages */}
-          <View style={[styles.messagesContainer, { backgroundColor: isDark ? '#120d1f' : '#f5f0ff' }]}>
+          <View style={[styles.messagesContainer, { backgroundColor: isDark ? '#0b141a' : '#efeae2' }]}>
             <ChatDoodles isDark={isDark} />
             {loading ? (
               <View style={styles.centerBox}>
@@ -1687,7 +1687,13 @@ export function ChatModal({
                                 : styles.bubbleMe
                               : item.is_disappearing
                               ? styles.bubbleThemDisappearing
-                              : [styles.bubbleThem, { backgroundColor: COSMOS_BUBBLE, borderColor: COSMOS_BORDER }],
+                              : [
+                                  styles.bubbleThem,
+                                  {
+                                    backgroundColor: isDark ? '#1f2c34' : '#ffffff',
+                                    borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+                                  },
+                                ],
                             isTemp && styles.bubblePending,
                             hasImage && styles.bubbleWithImage,
                             hasAudio && styles.bubbleWithAudio,

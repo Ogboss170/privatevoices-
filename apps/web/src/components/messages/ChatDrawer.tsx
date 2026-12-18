@@ -1391,18 +1391,14 @@ export default function ChatDrawer({
       )}
 
       <div
-        className={`fixed z-50 bg-[#05030f] text-white shadow-2xl flex flex-col transition-all duration-200 ${
+        className={`fixed z-50 bg-[#0b141a] text-white shadow-2xl flex flex-col transition-all duration-200 ${
           isFullScreen
             ? 'inset-0 w-full h-full'
             : 'inset-y-0 right-0 w-full max-w-lg border-l border-white/10'
         }`}
       >
-        {/* Ambient cosmos glows */}
-        <div className="pointer-events-none absolute -top-24 -right-32 w-[340px] h-[340px] rounded-full bg-violet-700/20 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-10 -left-36 w-[340px] h-[340px] rounded-full bg-indigo-700/15 blur-3xl" />
-
         {/* Header */}
-        <div className="px-2.5 py-2.5 flex items-center justify-between gap-2 bg-[#05030f]/80 backdrop-blur-md sticky top-0 z-10">
+        <div className="px-3 py-2.5 flex items-center justify-between gap-2 bg-[#111b21]/95 border-b border-white/[0.08] backdrop-blur-md sticky top-0 z-10">
           <button
             onClick={onClose}
             className="w-10 h-10 flex-shrink-0 rounded-full bg-[#141028]/90 border border-white/10 shadow-sm flex items-center justify-center text-white hover:bg-white/10 transition-colors"
@@ -2003,14 +1999,14 @@ export default function ChatDrawer({
                     )}
 
                     <div
-                      className={`max-w-[84%] rounded-2xl text-xs leading-relaxed overflow-hidden transition-all ${
+                      className={`max-w-[82%] rounded-2xl text-[13.5px] leading-relaxed overflow-hidden transition-all ${
                         isMe
                           ? msg.is_disappearing
-                            ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-br-xs shadow-md border border-orange-400/40'
-                            : 'bg-brand-600 text-white rounded-br-xs shadow-xs'
+                            ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-br-[4px] shadow-sm border border-orange-400/40'
+                            : 'bg-brand-600 text-white rounded-br-[4px] shadow-sm'
                           : msg.is_disappearing
-                          ? 'bg-amber-950/60 text-amber-100 border border-amber-500/40 rounded-bl-xs shadow-xs'
-                          : 'bg-white/[0.08] text-white border border-white/10 rounded-bl-xs shadow-xs'
+                          ? 'bg-amber-950/60 text-amber-100 border border-amber-500/40 rounded-bl-[4px] shadow-sm'
+                          : 'bg-[#202c33] text-gray-100 border border-white/[0.06] rounded-bl-[4px] shadow-sm'
                       } ${isTemp ? 'opacity-70' : ''}`}
                     >
                       {/* Pinned Message Badge Indicator */}
@@ -2033,8 +2029,8 @@ export default function ChatDrawer({
                         <div
                           className={`mx-2.5 mt-2 px-2.5 py-1.5 rounded-lg border-l-2 text-[11px] line-clamp-2 ${
                             isMe
-                              ? 'bg-white/15 border-white/80 text-white/90'
-                              : 'bg-gray-100/90 border-brand-500 text-gray-700'
+                              ? 'bg-black/20 border-white/75 text-white/90'
+                              : 'bg-black/25 border-brand-400 text-gray-200'
                           }`}
                         >
                           <span className="font-bold block text-[10px] opacity-80">
@@ -2287,12 +2283,12 @@ export default function ChatDrawer({
           {/* Typing Bubble */}
           {isPartnerTyping && (
             <div className="flex flex-col items-start animate-in fade-in duration-200">
-              <div className="bg-white border border-gray-200/80 rounded-2xl rounded-bl-xs px-4 py-3 flex items-center gap-1.5 shadow-xs">
-                <span className="w-2 h-2 bg-brand-500 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                <span className="w-2 h-2 bg-brand-500 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                <span className="w-2 h-2 bg-brand-500 rounded-full animate-bounce" />
+              <div className="bg-[#202c33] border border-white/[0.06] rounded-2xl rounded-bl-[4px] px-4 py-3 flex items-center gap-1.5 shadow-sm">
+                <span className="w-2 h-2 bg-brand-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
+                <span className="w-2 h-2 bg-brand-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
+                <span className="w-2 h-2 bg-brand-400 rounded-full animate-bounce" />
               </div>
-              <span className="text-[10px] text-brand-600 font-medium mt-1 px-1">
+              <span className="text-[10px] text-white/55 font-medium mt-1 px-1">
                 {partner.displayName} is typing...
               </span>
             </div>
@@ -2303,20 +2299,20 @@ export default function ChatDrawer({
 
         {/* Replying-To Banner */}
         {replyingTo && (
-          <div className="px-4 py-2 border-t border-gray-100 bg-brand-50/60 flex items-center justify-between animate-in slide-in-from-bottom-2 duration-150">
+          <div className="px-4 py-2 border-t border-white/10 bg-[#111b21] flex items-center justify-between animate-in slide-in-from-bottom-2 duration-150">
             <div className="flex items-center gap-2 overflow-hidden">
-              <ReplyIcon size={14} className="text-brand-600 flex-shrink-0" />
+              <ReplyIcon size={14} className="text-brand-400 flex-shrink-0" />
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-brand-900 truncate">
+                <p className="text-[11px] font-bold text-white truncate">
                   Replying to {replyingTo.senderName}
                 </p>
-                <p className="text-[11px] text-gray-600 truncate">{replyingTo.content}</p>
+                <p className="text-[11px] text-white/60 truncate">{replyingTo.content}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setReplyingTo(null)}
-              className="p-1 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-200"
+              className="p-1 rounded-full text-white/50 hover:text-white hover:bg-white/10"
             >
               <X size={15} />
             </button>
@@ -2367,10 +2363,10 @@ export default function ChatDrawer({
 
         {/* Input Bar or Voice Recording Bar */}
         {isRecording ? (
-          <div className="p-3 border-t border-gray-100 bg-white flex items-center justify-between animate-in fade-in duration-150">
+          <div className="p-3 border-t border-white/10 bg-[#111b21] flex items-center justify-between animate-in fade-in duration-150">
             <div className="flex items-center gap-2.5">
               <span className="w-3 h-3 rounded-full bg-red-500 animate-ping" />
-              <span className="text-xs font-bold text-red-600">
+              <span className="text-xs font-bold text-red-400">
                 Recording: {formatAudioDuration(recordingSeconds)}
               </span>
             </div>
@@ -2379,7 +2375,7 @@ export default function ChatDrawer({
               <button
                 type="button"
                 onClick={cancelRecording}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-1 transition-colors"
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-red-400 hover:bg-red-500/10 flex items-center gap-1 transition-colors"
               >
                 <Trash2 size={14} />
                 <span>Cancel</span>
