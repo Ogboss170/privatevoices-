@@ -58,8 +58,9 @@ export async function middleware(request: NextRequest) {
     '/sitemap.xml',
   ]
   const isPublicRoute = publicRoutes.includes(pathname)
-  // Profile routes (/@username), Whisper dropbox routes (/u/username), post detail routes (/post/...), and public invite/join landing pages
-  const isProfileRoute = pathname.startsWith('/@') || pathname.startsWith('/u/')
+  // Profile routes (/@username), Whisper dropbox routes (/w/username, /u/username), post detail routes (/post/...), and public invite/join landing pages
+  const isProfileRoute =
+    pathname.startsWith('/@') || pathname.startsWith('/w/') || pathname.startsWith('/u/')
   const isPostRoute = pathname.startsWith('/post/')
   const isPublicInviteRoute = pathname.startsWith('/invite/') || pathname.startsWith('/join/')
   const isApiRoute = pathname.startsWith('/api/')
