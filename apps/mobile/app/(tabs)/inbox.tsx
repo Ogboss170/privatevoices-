@@ -23,14 +23,20 @@ import {
   Lock,
   Users,
   Check,
+  Phone,
+  Video,
+  PhoneIncoming,
+  PhoneOutgoing,
+  PhoneMissed,
 } from 'lucide-react-native'
+import { formatCallDuration } from '@private-voices/shared'
 import { Image } from 'expo-image'
 import { supabase } from '../../lib/supabase'
 import { colors } from '../../constants/colors'
 import { ChatModal } from '../../components/ChatModal'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-type FilterTab = 'all' | 'unread' | 'whispers' | 'groups'
+type FilterTab = 'all' | 'calls' | 'unread' | 'whispers' | 'groups'
 
 const BG = '#05030f'
 const TEXT = '#ffffff'
@@ -102,6 +108,7 @@ export default function InboxScreen() {
   const insets = useSafeAreaInsets()
   const [filter, setFilter] = useState<FilterTab>('all')
   const [whispers, setWhispers] = useState<any[]>([])
+  const [callLogs, setCallLogs] = useState<any[]>([])
   const [replyingWhisperId, setReplyingWhisperId] = useState<string | null>(null)
   const [whisperReplyText, setWhisperReplyText] = useState('')
   const [sendingWhisperReply, setSendingWhisperReply] = useState(false)
@@ -211,6 +218,44 @@ export default function InboxScreen() {
         setUnreadCounts(counts)
       } else {
         setUnreadCounts({})
+      }
+
+      try {
+        const { data: logsData } = await supabase
+          .from('dm_call_logs')
+          .select('*')
+          .or(`caller_id.eq.${currentUserId},receiver_id.eq.${currentUserId}`)
+          .order('created_at', { ascending: false })
+          .limit(40)
+
+        if (logsData && logsData.length > 0) {
+          const partnerIds = Array.from(
+            new Set(
+              logsData
+                .map((l: any) => (l.caller_id === currentUserId ? l.receiver_id : l.caller_id))
+                .filter(Boolean)
+            )
+          )
+          const { data: partnerProfiles } =
+            partnerIds.length > 0
+              ? await supabase
+                  .from('profiles')
+                  .select('id, username, display_name, avatar_url')
+                  .in('id', partnerIds)
+              : { data: [] as any[] }
+
+          const profMap = new Map((partnerProfiles || []).map((p: any) => [p.id, p]))
+          setCallLogs(
+            logsData.map((l: any) => {
+              const pid = l.caller_id === currentUserId ? l.receiver_id : l.caller_id
+              return { ...l, partnerProfile: profMap.get(pid) || null }
+            })
+          )
+        } else {
+          setCallLogs([])
+        }
+      } catch {
+        setCallLogs([])
       }
     } catch (err) {
       console.error('Error fetching inbox data:', err)
@@ -538,6 +583,7 @@ export default function InboxScreen() {
 
   const chips: Array<{ id: FilterTab; label: string }> = [
     { id: 'all', label: 'All' },
+    { id: 'calls', label: 'Calls' },
     { id: 'unread', label: 'Unread' },
     { id: 'whispers', label: 'Whispers' },
     { id: 'groups', label: 'Groups' },
@@ -603,6 +649,99 @@ export default function InboxScreen() {
         <View style={styles.centered}>
           <ActivityIndicator color={VIOLET_LIGHT} size="large" />
         </View>
+      ) : filter === 'calls' ? (
+        callLogs.length === 0 ? (
+          <View style={styles.emptyBox}>
+            <Phone size={28} color={VIOLET_LIGHT} style={{ marginBottom: 8 }} />
+            <Text style={styles.emptyTitle}>No recent calls</Text>
+            <Text style={styles.emptySub}>
+              Voice and video calls from your chats will appear here.
+            </Text>
+          </View>
+        ) : (
+          <FlatList
+            data={callLogs.filter((log) => {
+              const q = inboxSearchQuery.trim().toLowerCase()
+              if (!q) return true
+              const name = (log.partnerProfile?.display_name || log.partnerProfile?.username || '').toLowerCase()
+              return name.includes(q)
+            })}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 100 }}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => {
+                  setRefreshing(true)
+                  fetchInboxData()
+                }}
+                tintColor={VIOLET_LIGHT}
+              />
+            }
+            renderItem={({ item }) => {
+              const isOutgoing = item.caller_id === currentUserId
+              const isMissed = item.status === 'missed' || item.status === 'declined' || item.status === 'no_answer'
+              const partnerProf = item.partnerProfile
+              const title = partnerProf?.display_name || partnerProf?.username || 'User'
+              const avatarUrl = partnerProf?.avatar_url
+              const openCallChat = () => {
+                if (!item.conversation_id) return
+                setSelectedConversation({
+                  id: item.conversation_id,
+                  partner: {
+                    id: partnerProf?.id || (isOutgoing ? item.receiver_id : item.caller_id),
+                    username: partnerProf?.username || 'user',
+                    displayName: title,
+                    avatarUrl,
+                  },
+                })
+                setChatModalVisible(true)
+              }
+              return (
+                <TouchableOpacity style={styles.convRow} onPress={openCallChat} activeOpacity={0.75}>
+                  <View style={styles.avatarWrap}>
+                    {avatarUrl ? (
+                      <Image source={{ uri: avatarUrl }} style={styles.avatarImg} />
+                    ) : (
+                      <View style={styles.avatarFallback}>
+                        <Text style={styles.avatarLetter}>{title[0]?.toUpperCase()}</Text>
+                      </View>
+                    )}
+                  </View>
+                  <View style={styles.convBody}>
+                    <View style={styles.convTop}>
+                      <Text style={[styles.convTitle, isMissed && !isOutgoing && { color: '#fb7185' }]} numberOfLines={1}>
+                        {title}
+                      </Text>
+                      <Text style={styles.timeText}>{formatCompactTime(item.created_at)}</Text>
+                    </View>
+                    <View style={styles.convBottom}>
+                      <View style={styles.previewRow}>
+                        {isMissed && !isOutgoing ? (
+                          <PhoneMissed size={13} color="#fb7185" />
+                        ) : isOutgoing ? (
+                          <PhoneOutgoing size={13} color="#34d399" />
+                        ) : (
+                          <PhoneIncoming size={13} color={VIOLET_LIGHT} />
+                        )}
+                        <Text style={styles.convPreview} numberOfLines={1}>
+                          {isMissed && !isOutgoing ? 'Missed' : isOutgoing ? 'Outgoing' : 'Incoming'}{' '}
+                          {item.call_type === 'video' ? 'video' : 'voice'} call
+                          {item.duration_seconds > 0 ? ` • ${formatCallDuration(item.duration_seconds)}` : ''}
+                        </Text>
+                      </View>
+                      {item.call_type === 'video' ? (
+                        <Video size={16} color={VIOLET_LIGHT} />
+                      ) : (
+                        <Phone size={16} color={VIOLET_LIGHT} />
+                      )}
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              )
+            }}
+          />
+        )
       ) : filter === 'whispers' ? (
         filteredWhispers.length === 0 ? (
           <View style={styles.emptyBox}>

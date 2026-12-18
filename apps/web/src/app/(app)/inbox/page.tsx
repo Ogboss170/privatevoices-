@@ -4,11 +4,12 @@ import { toast } from '@/components/common/ToastProvider'
 import React, { useState, useEffect, useCallback, Suspense } from 'react'
 import Image from 'next/image'
 import { useSearchParams } from 'next/navigation'
-import { Trash2, Share2, Shield, Check, Copy, Loader2, UserPlus, Search, X, Users, SquarePen, Lock } from 'lucide-react'
+import { Trash2, Share2, Shield, Check, Copy, Loader2, UserPlus, Search, X, Users, SquarePen, Lock, Phone, Video, PhoneIncoming, PhoneOutgoing, PhoneMissed } from 'lucide-react'
+import { formatCallDuration } from '@private-voices/shared'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import ChatDrawer from '@/components/messages/ChatDrawer'
 
-type FilterTab = 'all' | 'unread' | 'whispers' | 'groups'
+type FilterTab = 'all' | 'calls' | 'unread' | 'whispers' | 'groups'
 
 function formatCompactTime(isoString?: string) {
   if (!isoString) return ''
@@ -38,6 +39,7 @@ function InboxContent(): React.JSX.Element {
   const [filter, setFilter] = useState<FilterTab>('all')
   const [showComposeMenu, setShowComposeMenu] = useState(false)
   const [whispers, setWhispers] = useState<any[]>([])
+  const [callLogs, setCallLogs] = useState<any[]>([])
   const [replyingWhisperId, setReplyingWhisperId] = useState<string | null>(null)
   const [whisperReplyText, setWhisperReplyText] = useState('')
   const [sendingWhisperReply, setSendingWhisperReply] = useState(false)
@@ -474,6 +476,45 @@ function InboxContent(): React.JSX.Element {
           setUnreadCounts(counts)
         }
 
+        // Fetch recent DM call logs (WhatsApp-style Calls inside DM)
+        try {
+          const { data: logsData } = await supabase
+            .from('dm_call_logs')
+            .select('*')
+            .or(`caller_id.eq.${currentUserId},receiver_id.eq.${currentUserId}`)
+            .order('created_at', { ascending: false })
+            .limit(40)
+
+          if (logsData && logsData.length > 0) {
+            const partnerIds = Array.from(
+              new Set(
+                logsData
+                  .map((l: any) => (l.caller_id === currentUserId ? l.receiver_id : l.caller_id))
+                  .filter(Boolean)
+              )
+            )
+            const { data: partnerProfiles } =
+              partnerIds.length > 0
+                ? await supabase
+                    .from('profiles')
+                    .select('id, username, display_name, avatar_url')
+                    .in('id', partnerIds)
+                : { data: [] as any[] }
+
+            const profMap = new Map((partnerProfiles || []).map((p: any) => [p.id, p]))
+            setCallLogs(
+              logsData.map((l: any) => {
+                const pid = l.caller_id === currentUserId ? l.receiver_id : l.caller_id
+                return { ...l, partnerProfile: profMap.get(pid) || null }
+              })
+            )
+          } else {
+            setCallLogs([])
+          }
+        } catch {
+          setCallLogs([])
+        }
+
         // If URL has ?c=conversation_id, open it immediately
         if (queryConversationId && !activeConversation) {
           const matched = convs.find((c: any) => c.id === queryConversationId)
@@ -702,6 +743,7 @@ function InboxContent(): React.JSX.Element {
 
   const filterChips: Array<{ id: FilterTab; label: string }> = [
     { id: 'all', label: 'All' },
+    { id: 'calls', label: 'Calls' },
     { id: 'unread', label: 'Unread' },
     { id: 'whispers', label: 'Whispers' },
     { id: 'groups', label: 'Groups' },
@@ -795,6 +837,95 @@ function InboxContent(): React.JSX.Element {
             <Loader2 size={24} className="animate-spin text-violet-400 mx-auto mb-2" />
             <p className="text-sm">Loading messages...</p>
           </div>
+        ) : filter === 'calls' ? (
+          callLogs.length === 0 ? (
+            <div className="rounded-3xl bg-white/[0.04] border border-white/10 p-10 text-center">
+              <Phone size={28} className="text-violet-400 mx-auto mb-2 opacity-80" />
+              <p className="font-bold text-white">No recent calls</p>
+              <p className="text-xs text-white/55 mt-1">
+                Voice and video calls from your chats will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-white/[0.06]">
+              {callLogs
+                .filter((log) => {
+                  if (!q) return true
+                  const name = (log.partnerProfile?.display_name || log.partnerProfile?.username || '').toLowerCase()
+                  return name.includes(q)
+                })
+                .map((log) => {
+                  const isOutgoing = log.caller_id === currentUserId
+                  const isMissed = log.status === 'missed' || log.status === 'declined' || log.status === 'no_answer'
+                  const partnerProf = log.partnerProfile
+                  const title = partnerProf?.display_name || partnerProf?.username || 'User'
+                  const avatarUrl = partnerProf?.avatar_url
+                  const openCallChat = () => {
+                    if (!log.conversation_id) return
+                    setActiveConversation({
+                      id: log.conversation_id,
+                      isGroup: false,
+                      partner: {
+                        id: partnerProf?.id || (isOutgoing ? log.receiver_id : log.caller_id),
+                        username: partnerProf?.username || 'user',
+                        displayName: title,
+                        avatarUrl,
+                      },
+                    })
+                  }
+                  return (
+                    <div
+                      key={log.id}
+                      onClick={openCallChat}
+                      className="flex items-center gap-3.5 py-3 px-2 rounded-2xl hover:bg-white/[0.04] transition-colors cursor-pointer"
+                    >
+                      <div className="w-12 h-12 rounded-full overflow-hidden bg-gradient-to-tr from-violet-600 to-indigo-500 flex items-center justify-center text-white font-bold shrink-0">
+                        {avatarUrl ? (
+                          <Image src={avatarUrl} alt={title} width={48} height={48} className="w-full h-full object-cover" />
+                        ) : (
+                          title[0]?.toUpperCase()
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`font-bold text-[15px] truncate ${isMissed && !isOutgoing ? 'text-rose-400' : 'text-white'}`}>
+                            {title}
+                          </span>
+                          <span className="text-xs text-white/50 shrink-0">
+                            {formatCompactTime(log.created_at)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-white/60 mt-0.5">
+                          {isMissed && !isOutgoing ? (
+                            <PhoneMissed size={13} className="text-rose-400 shrink-0" />
+                          ) : isOutgoing ? (
+                            <PhoneOutgoing size={13} className="text-emerald-400 shrink-0" />
+                          ) : (
+                            <PhoneIncoming size={13} className="text-violet-400 shrink-0" />
+                          )}
+                          <span className="truncate">
+                            {isMissed && !isOutgoing ? 'Missed' : isOutgoing ? 'Outgoing' : 'Incoming'}{' '}
+                            {log.call_type === 'video' ? 'video' : 'voice'} call
+                            {log.duration_seconds > 0 ? ` • ${formatCallDuration(log.duration_seconds)}` : ''}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          openCallChat()
+                        }}
+                        className="p-2.5 rounded-full bg-white/[0.06] hover:bg-violet-600/30 text-violet-300 transition-colors shrink-0"
+                        title="Open chat & call"
+                      >
+                        {log.call_type === 'video' ? <Video size={17} /> : <Phone size={17} />}
+                      </button>
+                    </div>
+                  )
+                })}
+            </div>
+          )
         ) : filter === 'whispers' ? (
           <div className="space-y-3 pt-1">
             {/* Anonymous Inbox Pause Control */}
