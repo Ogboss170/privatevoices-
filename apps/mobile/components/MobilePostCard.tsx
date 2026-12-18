@@ -38,6 +38,7 @@ import {
 import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { supabase } from '../lib/supabase'
+import { API_BASE_URL } from '../lib/apiConfig'
 import { colors } from '../constants/colors'
 import type { Post } from '@private-voices/shared'
 import { getOptimizedImageUrl, needsTranslation, getScopedMaskPersona } from '@private-voices/shared'
@@ -79,7 +80,7 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
     }
     setTranslating(true)
     try {
-      const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://private-voices-web.vercel.app'
+      const apiUrl = API_BASE_URL
       const res = await fetch(`${apiUrl}/api/translate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -741,7 +742,7 @@ export function MobilePostCard({ post, currentUserId, communityRole, onDelete, o
           .getSession()
           .then(async ({ data: sessionData }) => {
             const token = sessionData.session?.access_token
-            const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://private-voices-web.vercel.app'
+            const apiUrl = API_BASE_URL
             const res = await fetch(`${apiUrl}/api/fytro/thread-reply`, {
               method: 'POST',
               headers: {

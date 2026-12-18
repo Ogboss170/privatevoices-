@@ -16,6 +16,7 @@ import {
   Animated,
 } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { API_BASE_URL } from '../lib/apiConfig'
 import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av'
 import { Image } from 'expo-image'
 import {
@@ -428,7 +429,7 @@ function ReelSlide({
                     }
                     setTranslating(true)
                     try {
-                      const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://private-voices-web.vercel.app'
+                      const apiUrl = API_BASE_URL
                       const res = await fetch(`${apiUrl}/api/translate`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },

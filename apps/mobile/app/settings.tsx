@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { API_BASE_URL } from '../lib/apiConfig'
 import {
   View,
   Text,
@@ -407,7 +408,7 @@ export default function SettingsScreen() {
     }
   }
 
-  const webBaseUrl = process.env.EXPO_PUBLIC_API_URL || 'https://private-voices-web.vercel.app'
+  const webBaseUrl = API_BASE_URL
 
   async function handleDownloadData() {
     if (!userId || exportingData) return

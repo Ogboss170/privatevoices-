@@ -15,6 +15,7 @@ import {
   type AppStateStatus,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { API_BASE_URL } from '../lib/apiConfig'
 import {
   X,
   Send,
@@ -117,7 +118,7 @@ export function ChatModal({
     }
     setTranslatingMsgId(msgId)
     try {
-      const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://private-voices-web.vercel.app'
+      const apiUrl = API_BASE_URL
       const res = await fetch(`${apiUrl}/api/translate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

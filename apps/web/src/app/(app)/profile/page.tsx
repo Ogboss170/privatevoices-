@@ -70,15 +70,94 @@ export default function ProfileDashboardPage(): React.JSX.Element {
       .order('created_at', { ascending: false })
 
     if (myPosts) {
-      const formatted: Post[] = await Promise.all(
-        myPosts.map(async (p) => {
-          const [{ count: likeCount }, { count: commentCount }, { data: myLike }, { data: mySave }] = await Promise.all([
-            supabase.from('likes').select('*', { count: 'exact', head: true }).eq('post_id', p.id),
-            supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', p.id),
-            supabase.from('likes').select('user_id').match({ user_id: userId, post_id: p.id }).maybeSingle(),
-            supabase.from('saved_posts').select('user_id').match({ user_id: userId, post_id: p.id }).maybeSingle(),
-          ])
+      const postIds = myPosts.map((p: any) => p.id)
+      const [likesRes, commentsRes, myLikesRes, mySavesRes] =
+        postIds.length > 0
+          ? await Promise.all([
+              supabase.from('likes').select('post_id').in('post_id', postIds),
+              supabase.from('comments').select('post_id').in('post_id', postIds),
+              supabase.from('likes').select('post_id').eq('user_id', userId).in('post_id', postIds),
+              supabase.from('saved_posts').select('post_id').eq('user_id', userId).in('post_id', postIds),
+            ])
+          : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }]
 
+      const likeCountMap = new Map<string, number>()
+      for (const r of likesRes.data ?? []) likeCountMap.set(r.post_id, (likeCountMap.get(r.post_id) ?? 0) + 1)
+      const commentCountMap = new Map<string, number>()
+      for (const r of commentsRes.data ?? []) commentCountMap.set(r.post_id, (commentCountMap.get(r.post_id) ?? 0) + 1)
+      const myLikedSet = new Set((myLikesRes.data ?? []).map((r: any) => r.post_id))
+      const mySavedSet = new Set((mySavesRes.data ?? []).map((r: any) => r.post_id))
+
+      const formatted: Post[] = myPosts.map((p: any) => {
+        const { content: cleanContent, imageUrls, audioUrl, videoUrl } = extractPostMediaAndCleanContent(
+          p.content,
+          p.image_urls,
+          null,
+          p.video_url
+        )
+        return {
+          id: p.id,
+          authorId: p.author_id,
+          author: {
+            id: p.author?.id || p.author_id,
+            username: p.author?.username || 'user',
+            displayName: p.author?.display_name || p.author?.username || 'User',
+            avatarUrl: p.author?.avatar_url,
+          },
+          content: cleanContent,
+          imageUrls,
+          audioUrl: audioUrl || null,
+          videoUrl: videoUrl || p.video_url || null,
+          videoMeta: p.video_meta || null,
+          hashtags: [],
+          likeCount: likeCountMap.get(p.id) ?? 0,
+          commentCount: commentCountMap.get(p.id) ?? 0,
+          repostCount: 0,
+          isLikedByMe: myLikedSet.has(p.id),
+          isSavedByMe: mySavedSet.has(p.id),
+          isRepostedByMe: false,
+          createdAt: p.created_at,
+          updatedAt: p.updated_at,
+        }
+      })
+      setPosts(formatted)
+    }
+
+    // Fetch user saved posts
+    const { data: savedRows } = await supabase
+      .from('saved_posts')
+      .select('post_id, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+
+    if (savedRows && savedRows.length > 0) {
+      const savedIds = savedRows.map((r) => r.post_id)
+      const { data: rawSavedPosts } = await supabase
+        .from('posts')
+        .select('*, author:profiles!posts_author_id_fkey(id, username, display_name, avatar_url)')
+        .in('id', savedIds)
+
+      if (rawSavedPosts) {
+        const postMap = new Map(rawSavedPosts.map((p) => [p.id, p]))
+        const orderedSaved = savedIds.map((id) => postMap.get(id)).filter(Boolean) as any[]
+        const orderedIds = orderedSaved.map((p) => p.id)
+
+        const [sLikesRes, sCommentsRes, sMyLikesRes] =
+          orderedIds.length > 0
+            ? await Promise.all([
+                supabase.from('likes').select('post_id').in('post_id', orderedIds),
+                supabase.from('comments').select('post_id').in('post_id', orderedIds),
+                supabase.from('likes').select('post_id').eq('user_id', userId).in('post_id', orderedIds),
+              ])
+            : [{ data: [] }, { data: [] }, { data: [] }]
+
+        const sLikeMap = new Map<string, number>()
+        for (const r of sLikesRes.data ?? []) sLikeMap.set(r.post_id, (sLikeMap.get(r.post_id) ?? 0) + 1)
+        const sCommentMap = new Map<string, number>()
+        for (const r of sCommentsRes.data ?? []) sCommentMap.set(r.post_id, (sCommentMap.get(r.post_id) ?? 0) + 1)
+        const sMyLikeSet = new Set((sMyLikesRes.data ?? []).map((r: any) => r.post_id))
+
+        const formattedSaved: Post[] = orderedSaved.map((p) => {
           const { content: cleanContent, imageUrls, audioUrl, videoUrl } = extractPostMediaAndCleanContent(
             p.content,
             p.image_urls,
@@ -100,70 +179,16 @@ export default function ProfileDashboardPage(): React.JSX.Element {
             videoUrl: videoUrl || p.video_url || null,
             videoMeta: p.video_meta || null,
             hashtags: [],
-            likeCount: likeCount ?? 0,
-            commentCount: commentCount ?? 0,
+            likeCount: sLikeMap.get(p.id) ?? 0,
+            commentCount: sCommentMap.get(p.id) ?? 0,
             repostCount: 0,
-            isLikedByMe: !!myLike,
-            isSavedByMe: !!mySave,
+            isLikedByMe: sMyLikeSet.has(p.id),
+            isSavedByMe: true,
             isRepostedByMe: false,
             createdAt: p.created_at,
             updatedAt: p.updated_at,
           }
         })
-      )
-      setPosts(formatted)
-    }
-
-    // Fetch user saved posts
-    const { data: savedRows } = await supabase
-      .from('saved_posts')
-      .select('post_id, created_at')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-
-    if (savedRows && savedRows.length > 0) {
-      const savedIds = savedRows.map((r) => r.post_id)
-      const { data: rawSavedPosts } = await supabase
-        .from('posts')
-        .select('*, author:profiles!posts_author_id_fkey(id, username, display_name, avatar_url)')
-        .in('id', savedIds)
-
-      if (rawSavedPosts) {
-        const postMap = new Map(rawSavedPosts.map((p) => [p.id, p]))
-        const orderedSaved = savedIds.map((id) => postMap.get(id)).filter(Boolean) as any[]
-
-        const formattedSaved: Post[] = await Promise.all(
-          orderedSaved.map(async (p) => {
-            const [{ count: likeCount }, { count: commentCount }, { data: myLike }] = await Promise.all([
-              supabase.from('likes').select('*', { count: 'exact', head: true }).eq('post_id', p.id),
-              supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', p.id),
-              supabase.from('likes').select('user_id').match({ user_id: userId, post_id: p.id }).maybeSingle(),
-            ])
-
-            const { content: cleanContent, imageUrls } = extractPostMediaAndCleanContent(p.content, p.image_urls)
-            return {
-              id: p.id,
-              authorId: p.author_id,
-              author: {
-                id: p.author?.id || p.author_id,
-                username: p.author?.username || 'user',
-                displayName: p.author?.display_name || p.author?.username || 'User',
-                avatarUrl: p.author?.avatar_url,
-              },
-              content: cleanContent,
-              imageUrls,
-              hashtags: [],
-              likeCount: likeCount ?? 0,
-              commentCount: commentCount ?? 0,
-              repostCount: 0,
-              isLikedByMe: !!myLike,
-              isSavedByMe: true,
-              isRepostedByMe: false,
-              createdAt: p.created_at,
-              updatedAt: p.updated_at,
-            }
-          })
-        )
         setSavedPosts(formattedSaved)
       }
     } else {

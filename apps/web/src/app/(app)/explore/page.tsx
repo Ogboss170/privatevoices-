@@ -140,87 +140,75 @@ function ExploreContent(): React.JSX.Element {
     })
   }, [supabase])
 
-  // Helper to format posts into Post interface
+  // Helper to format posts into Post interface with batched queries (no N+1)
   const formatPosts = useCallback(
     async (postsData: any[]): Promise<Post[]> => {
       if (!postsData || postsData.length === 0) return []
 
-      const authorIds = Array.from(new Set(postsData.map((p) => p.author_id)))
-      const { data: profList } = await supabase
-        .from('profiles')
-        .select('id, username, display_name, avatar_url')
-        .in('id', authorIds)
+      const postIds = postsData.map((p) => p.id)
+      const authorIds = Array.from(new Set(postsData.map((p) => p.author_id).filter(Boolean)))
 
-      const profileMap = new Map((profList ?? []).map((prof) => [prof.id, prof]))
+      const [profRes, likesRes, commentsRes, savedRes] = await Promise.all([
+        authorIds.length > 0
+          ? supabase.from('profiles').select('id, username, display_name, avatar_url').in('id', authorIds)
+          : Promise.resolve({ data: [] as any[] }),
+        supabase.from('likes').select('post_id, user_id').in('post_id', postIds),
+        supabase.from('comments').select('post_id').in('post_id', postIds),
+        currentUserId
+          ? supabase.from('saved_posts').select('post_id').eq('user_id', currentUserId).in('post_id', postIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ])
 
-      return Promise.all(
-        postsData.map(async (p) => {
-          let likeCount = 0
-          let commentCount = 0
-          let isLikedByMe = false
-          let isSavedByMe = false
+      const profileMap = new Map((profRes.data ?? []).map((prof: any) => [prof.id, prof]))
+      const likeCountMap = new Map<string, number>()
+      const likedByMeSet = new Set<string>()
+      for (const row of likesRes.data ?? []) {
+        likeCountMap.set(row.post_id, (likeCountMap.get(row.post_id) ?? 0) + 1)
+        if (currentUserId && row.user_id === currentUserId) likedByMeSet.add(row.post_id)
+      }
+      const commentCountMap = new Map<string, number>()
+      for (const row of commentsRes.data ?? []) {
+        commentCountMap.set(row.post_id, (commentCountMap.get(row.post_id) ?? 0) + 1)
+      }
+      const savedByMeSet = new Set<string>((savedRes.data ?? []).map((row: any) => row.post_id))
 
-          try {
-            const [{ count: lCount }, { count: cCount }] = await Promise.all([
-              supabase.from('likes').select('*', { count: 'exact', head: true }).eq('post_id', p.id),
-              supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', p.id),
-            ])
-            likeCount = lCount ?? 0
-            commentCount = cCount ?? 0
-          } catch {
-            // ignore
-          }
+      return postsData.map((p) => {
+        const authorData = p.is_masked ? null : p.author || profileMap.get(p.author_id)
+        const { content: cleanContent, imageUrls, audioUrl, videoUrl } = extractPostMediaAndCleanContent(
+          p.content,
+          p.image_urls,
+          null,
+          p.video_url
+        )
 
-          if (currentUserId) {
-            try {
-              const [{ data: like }, { data: save }] = await Promise.all([
-                supabase.from('likes').select('user_id').match({ user_id: currentUserId, post_id: p.id }).maybeSingle(),
-                supabase.from('saved_posts').select('user_id').match({ user_id: currentUserId, post_id: p.id }).maybeSingle(),
-              ])
-              isLikedByMe = !!like
-              isSavedByMe = !!save
-            } catch {
-              // ignore
-            }
-          }
-
-          const authorData = p.author || profileMap.get(p.author_id)
-          const { content: cleanContent, imageUrls, audioUrl, videoUrl } = extractPostMediaAndCleanContent(
-            p.content,
-            p.image_urls,
-            null,
-            p.video_url
-          )
-
-          return {
-            id: p.id,
-            authorId: p.is_masked ? '' : p.author_id,
-            author: {
-              id: p.is_masked ? '' : authorData?.id || p.author_id,
-              username: p.is_masked ? 'masked' : authorData?.username || 'user',
-              displayName: p.is_masked ? p.masked_persona || 'Masked Voice' : authorData?.display_name || 'User',
-              avatarUrl: p.is_masked ? null : authorData?.avatar_url || null,
-            },
-            content: cleanContent,
-            imageUrls,
-            audioUrl: audioUrl || null,
-            videoUrl: videoUrl || p.video_url || null,
-            videoMeta: p.video_meta || null,
-            communityId: p.community_id || null,
-            isMasked: Boolean(p.is_masked),
-            maskedPersona: p.masked_persona || null,
-            hashtags: [],
-            likeCount,
-            commentCount,
-            repostCount: 0,
-            isLikedByMe,
-            isSavedByMe,
-            isRepostedByMe: false,
-            createdAt: p.created_at,
-            updatedAt: p.updated_at,
-          }
-        })
-      )
+        return {
+          id: p.id,
+          authorId: p.is_masked ? '' : p.author_id,
+          author: {
+            id: p.is_masked ? '' : authorData?.id || p.author_id,
+            username: p.is_masked ? 'masked' : authorData?.username || 'user',
+            displayName: p.is_masked ? p.masked_persona || 'Masked Voice' : authorData?.display_name || 'User',
+            avatarUrl: p.is_masked ? null : authorData?.avatar_url || null,
+          },
+          content: cleanContent,
+          imageUrls,
+          audioUrl: audioUrl || null,
+          videoUrl: videoUrl || p.video_url || null,
+          videoMeta: p.video_meta || null,
+          communityId: p.community_id || null,
+          isMasked: Boolean(p.is_masked),
+          maskedPersona: p.masked_persona || null,
+          hashtags: [],
+          likeCount: likeCountMap.get(p.id) ?? 0,
+          commentCount: commentCountMap.get(p.id) ?? 0,
+          repostCount: 0,
+          isLikedByMe: likedByMeSet.has(p.id),
+          isSavedByMe: savedByMeSet.has(p.id),
+          isRepostedByMe: false,
+          createdAt: p.created_at,
+          updatedAt: p.updated_at,
+        }
+      })
     },
     [supabase, currentUserId]
   )
@@ -237,12 +225,18 @@ function ExploreContent(): React.JSX.Element {
         setTrendingHashtags(tagData ?? [])
 
         if (!cleanTerm) {
-          // Default / Explore Mode: fetch recommended & top items
-          const [{ data: profs }, { data: topPosts }, { data: spacesData }] = await Promise.all([
+          // Default / Explore Mode: fetch recommended & top items via posts_public
+          const [{ data: profs }, postsPubRes, { data: spacesData }] = await Promise.all([
             supabase.from('profiles').select('*').limit(6),
-            supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(30),
+            supabase.from('posts_public').select('*').order('created_at', { ascending: false }).limit(30),
             supabase.from('spaces').select('id, title, topic, speaker_count, listener_count').eq('status', 'live').order('created_at', { ascending: false }).limit(4),
           ])
+
+          let topPosts = postsPubRes.data
+          if (postsPubRes.error || !topPosts) {
+            const fallback = await supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(30)
+            topPosts = (fallback.data ?? []).map((p: any) => (p.is_masked ? { ...p, author_id: null } : p))
+          }
 
           setProfiles(profs ?? [])
           setCommunities([])
@@ -269,19 +263,24 @@ function ExploreContent(): React.JSX.Element {
           // Communities parked for launch — keep state empty
           setCommunities([])
 
-          // Fetch Voices (Posts)
+          // Fetch Voices (Posts) via posts_public
           if (tab === 'all' || tab === 'voices') {
-            let postsQuery = supabase.from('posts').select('*')
-            if (isHashtagSearch) {
-              // Search either exact #tag or content containing the tag
-              postsQuery = postsQuery.or(`content.ilike.%#${keyword}%,content.ilike.%${keyword}%`)
-            } else {
-              postsQuery = postsQuery.ilike('content', `%${keyword}%`)
+            const buildSearchQuery = (table: 'posts_public' | 'posts') => {
+              let q = supabase.from(table).select('*')
+              if (isHashtagSearch) {
+                q = q.or(`content.ilike.%#${keyword}%,content.ilike.%${keyword}%`)
+              } else {
+                q = q.ilike('content', `%${keyword}%`)
+              }
+              return q.order('created_at', { ascending: false }).limit(tab === 'voices' ? 25 : 5)
             }
 
-            const { data: matchedPosts } = await postsQuery
-              .order('created_at', { ascending: false })
-              .limit(tab === 'voices' ? 25 : 5)
+            const pubRes = await buildSearchQuery('posts_public')
+            let matchedPosts = pubRes.data
+            if (pubRes.error || !matchedPosts) {
+              const fbRes = await buildSearchQuery('posts')
+              matchedPosts = (fbRes.data ?? []).map((p: any) => (p.is_masked ? { ...p, author_id: null } : p))
+            }
 
             const formatted = await formatPosts(matchedPosts ?? [])
             setVoices(formatted)

@@ -121,11 +121,11 @@ export default function FeedPage() {
       const { data: { session } } = await supabase.auth.getSession()
       const uid = session?.user?.id
 
-      // 2. Fetch candidate posts (bounded) + user safety/context signals in parallel
+      // 2. Fetch candidate posts via posts_public (never exposes author_id on masked rows)
       const buildPostsQuery = () =>
         supabase
-          .from('posts')
-          .select('*, author:profiles(id, username, display_name, avatar_url), community:communities(id, name, slug, avatar_url, privacy)')
+          .from('posts_public')
+          .select('*')
           .order('created_at', { ascending: false })
           .limit(40)
 
@@ -144,19 +144,19 @@ export default function FeedPage() {
 
       let rawPosts = postsRes.data
       if (postsRes.error || !rawPosts) {
-        console.warn('Feed query join notice, using fallback select:', postsRes.error?.message)
+        console.warn('posts_public view fallback to posts:', postsRes.error?.message)
         const fallbackRes = await supabase
           .from('posts')
           .select('*')
           .order('created_at', { ascending: false })
           .limit(40)
-        rawPosts = fallbackRes.data
+        rawPosts = (fallbackRes.data ?? []).map((p: any) => (p.is_masked ? { ...p, author_id: null } : p))
       }
 
       if (activeTab === 'following' && uid && rawPosts) {
         const followingSet = new Set((followsRes.data ?? []).map((f: any) => f.following_id))
         followingSet.add(uid)
-        rawPosts = rawPosts.filter((p: any) => followingSet.has(p.author_id))
+        rawPosts = rawPosts.filter((p: any) => p.author_id && followingSet.has(p.author_id))
       }
 
       const userBlocks = (blocksRes.data || []).map((b: any) => b.blocked_id)
@@ -183,7 +183,7 @@ export default function FeedPage() {
       if (data && data.length > 0) {
         const postIds = data.map((p) => p.id)
         const missingAuthorIds = Array.from(
-          new Set(data.filter((p) => !p.author).map((p) => p.author_id))
+          new Set(data.filter((p) => !p.author && p.author_id).map((p) => p.author_id))
         )
 
         // 4. Batch fetch all engagement counts, user state, missing profiles & view counts in ONE parallel burst

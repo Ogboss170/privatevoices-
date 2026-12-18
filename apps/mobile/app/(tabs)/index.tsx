@@ -84,11 +84,11 @@ export default function HomeScreen() {
       const uid = session?.user?.id
       setCurrentUserId(uid)
 
-      // 2. Bounded posts query + follows (if needed) in parallel
+      // 2. Bounded posts query via posts_public + follows (if needed) in parallel
       const buildPostsQuery = () =>
         supabase
-          .from('posts')
-          .select('*, author:profiles(id, username, display_name, avatar_url), community:communities(id, name, slug, avatar_url, privacy)')
+          .from('posts_public')
+          .select('*')
           .order('created_at', { ascending: false })
           .limit(25)
 
@@ -103,25 +103,25 @@ export default function HomeScreen() {
 
       let data = postsRes.data
       if (postsRes.error || !data) {
-        console.warn('Mobile feed query notice, using fallback select:', postsRes.error?.message)
+        console.warn('Mobile posts_public fallback to posts:', postsRes.error?.message)
         const fallbackRes = await supabase
           .from('posts')
           .select('*')
           .order('created_at', { ascending: false })
           .limit(25)
-        data = fallbackRes.data
+        data = (fallbackRes.data ?? []).map((p: any) => (p.is_masked ? { ...p, author_id: null } : p))
       }
 
       if (activeTab === 'following' && uid && data) {
         const followingSet = new Set((followsRes.data ?? []).map((f: any) => f.following_id))
         followingSet.add(uid)
-        data = data.filter((p: any) => followingSet.has(p.author_id))
+        data = data.filter((p: any) => p.author_id && followingSet.has(p.author_id))
       }
 
       if (data && data.length > 0) {
         const postIds = data.map((p: any) => p.id)
         const missingAuthorIds = Array.from(
-          new Set(data.filter((p: any) => !p.author).map((p: any) => p.author_id))
+          new Set(data.filter((p: any) => !p.author && p.author_id).map((p: any) => p.author_id))
         )
 
         // 3. Batch fetch engagement counts, user interaction state, missing profiles & views in parallel

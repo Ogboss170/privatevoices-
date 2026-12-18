@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { WebView } from 'react-native-webview'
 import type { DMCallType } from '@private-voices/shared'
+import { API_BASE_URL } from '../lib/apiConfig'
 
 const WebViewComponent = WebView as unknown as React.ComponentType<any>
 
@@ -31,8 +32,7 @@ export function MobileWebRTCBridge({
   const webViewRef = useRef<any>(null)
   const bridgeReadyRef = useRef(false)
   const queuedSignalsRef = useRef<any[]>([])
-  const baseUrl = process.env.EXPO_PUBLIC_API_URL || 'https://www.privatevoices.com'
-  const bridgeUrl = `${baseUrl}/call-bridge?type=${callType}&incoming=${isIncoming ? '1' : '0'}`
+  const bridgeUrl = `${API_BASE_URL}/call-bridge?type=${callType}&incoming=${isIncoming ? '1' : '0'}`
 
   const sendToBridge = (payload: any) => {
     const serialized = JSON.stringify(JSON.stringify(payload))
