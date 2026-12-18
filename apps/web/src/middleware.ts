@@ -38,11 +38,28 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  // Public routes that don't require authentication - allows visitors to browse feed and explore freely
-  const publicRoutes = ['/login', '/register', '/forgot-password', '/reset-password', '/auth/callback', '/', '/feed', '/explore']
+  // Public routes that don't require authentication - allows visitors to browse feed, explore, legal/info pages, public Whispers, and previews
+  const publicRoutes = [
+    '/login',
+    '/register',
+    '/forgot-password',
+    '/reset-password',
+    '/auth/callback',
+    '/',
+    '/feed',
+    '/explore',
+    '/privacy',
+    '/terms',
+    '/delete-account',
+    '/feedback',
+    '/fytro',
+    '/spaces',
+    '/robots.txt',
+    '/sitemap.xml',
+  ]
   const isPublicRoute = publicRoutes.includes(pathname)
-  // Profile routes (/@username), post detail routes (/post/...), and public invite/join landing pages
-  const isProfileRoute = pathname.startsWith('/@')
+  // Profile routes (/@username), Whisper dropbox routes (/u/username), post detail routes (/post/...), and public invite/join landing pages
+  const isProfileRoute = pathname.startsWith('/@') || pathname.startsWith('/u/')
   const isPostRoute = pathname.startsWith('/post/')
   const isPublicInviteRoute = pathname.startsWith('/invite/') || pathname.startsWith('/join/')
   const isApiRoute = pathname.startsWith('/api/')
