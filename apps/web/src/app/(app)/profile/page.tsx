@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import Image from 'next/image'
@@ -219,7 +220,7 @@ export default function ProfileDashboardPage(): React.JSX.Element {
     if (!file || !profile) return
 
     if (!file.type.startsWith('image/')) {
-      alert('Please select an image file.')
+      toast('Please select an image file.')
       return
     }
 
@@ -271,7 +272,7 @@ export default function ProfileDashboardPage(): React.JSX.Element {
 
       setProfile((prev: any) => ({ ...prev, avatar_url: newAvatarUrl }))
     } catch (err: any) {
-      alert(err?.message || 'Failed to upload profile photo. Please try again.')
+      toast(err?.message || 'Failed to upload profile photo. Please try again.')
     } finally {
       setUploadingAvatar(false)
       if (avatarInputRef.current) avatarInputRef.current.value = ''
@@ -507,7 +508,7 @@ export default function ProfileDashboardPage(): React.JSX.Element {
               onClick={() => {
                 const url = `${window.location.origin}/w/@${profile.username}`
                 navigator.clipboard.writeText(url)
-                alert('Whisper link copied to clipboard!')
+                toast('Whisper link copied to clipboard!')
               }}
               className="px-3 py-1.5 bg-white text-purple-950 font-bold rounded-lg text-xs hover:bg-purple-100 transition-colors shadow-sm"
             >
@@ -524,7 +525,7 @@ export default function ProfileDashboardPage(): React.JSX.Element {
                   })
                 } else {
                   navigator.clipboard.writeText(url)
-                  alert('Whisper link copied to clipboard!')
+                  toast('Whisper link copied to clipboard!')
                 }
               }}
               className="px-3 py-1.5 bg-purple-500 hover:bg-purple-600 text-white font-bold rounded-lg text-xs transition-colors shadow-sm"

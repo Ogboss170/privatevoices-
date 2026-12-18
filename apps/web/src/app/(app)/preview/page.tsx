@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
@@ -214,13 +215,13 @@ export default function AppPreviewPage(): React.JSX.Element {
       })
       if (error) throw error
       if (data?.error === 'ACCOUNT_RESTRICTED') {
-        alert('Your account is restricted from joining preview programs.')
+        toast('Your account is restricted from joining preview programs.')
       } else {
         await loadData()
       }
     } catch (err: any) {
       console.error('Failed to update membership:', err)
-      alert(err.message || 'Could not update membership status.')
+      toast(err.message || 'Could not update membership status.')
     } finally {
       setProgramActionLoading(false)
     }
@@ -236,13 +237,13 @@ export default function AppPreviewPage(): React.JSX.Element {
       })
       if (error) throw error
       if (data?.error) {
-        alert(`Could not complete task: ${data.error}`)
+        toast(`Could not complete task: ${data.error}`)
       } else {
         await loadData()
       }
     } catch (err: any) {
       console.error('Task completion error:', err)
-      alert(err.message || 'Error recording task progress.')
+      toast(err.message || 'Error recording task progress.')
     } finally {
       setCompletingTaskId(null)
     }
@@ -276,7 +277,7 @@ export default function AppPreviewPage(): React.JSX.Element {
       await loadData()
     } catch (err: any) {
       console.error('Feedback submit error:', err)
-      alert(err.message || 'Failed to submit preview feedback.')
+      toast(err.message || 'Failed to submit preview feedback.')
     } finally {
       setSubmittingFeedback(false)
     }

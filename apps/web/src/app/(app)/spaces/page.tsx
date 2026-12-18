@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect, useCallback } from 'react'
 import Image from 'next/image'
@@ -132,7 +133,7 @@ export default function SpacesPage(): React.JSX.Element {
         fetchSpaces()
       }
     } catch (err: any) {
-      alert(err.message || 'Could not start space')
+      toast(err.message || 'Could not start space')
     } finally {
       setCreating(false)
     }

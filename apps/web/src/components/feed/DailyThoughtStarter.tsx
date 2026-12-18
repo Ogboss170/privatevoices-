@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
@@ -291,7 +292,7 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
   // Handle Like / Resonate toggle
   const handleToggleReaction = async () => {
     if (!currentUserId) {
-      alert('Please log in to like this Thought of the Day.')
+      toast('Please log in to like this Thought of the Day.')
       return
     }
     if (!currentPrompt || currentPrompt.id.startsWith('fallback-')) return
@@ -322,7 +323,7 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
   // Handle Save / Bookmark toggle
   const handleToggleSave = async () => {
     if (!currentUserId) {
-      alert('Please log in to save this Thought of the Day.')
+      toast('Please log in to save this Thought of the Day.')
       return
     }
     if (!currentPrompt || currentPrompt.id.startsWith('fallback-')) return
@@ -353,7 +354,7 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
   // Handle Reshare toggle
   const handleToggleReshare = async () => {
     if (!currentUserId) {
-      alert('Please log in to reshare.')
+      toast('Please log in to reshare.')
       return
     }
     if (!currentPrompt || currentPrompt.id.startsWith('fallback-')) return
@@ -398,7 +399,7 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
     e?.preventDefault()
     if (!newComment.trim() || !currentUserId || !currentPrompt) return
     if (currentPrompt.id.startsWith('fallback-')) {
-      alert('This prompt is in offline preview mode. Start a thought above to share!')
+      toast('This prompt is in offline preview mode. Start a thought above to share!')
       return
     }
 
@@ -452,7 +453,7 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
         setNewComment('')
       }
     } catch (err: any) {
-      alert(err.message || 'Could not post conversation comment')
+      toast(err.message || 'Could not post conversation comment')
     } finally {
       setSubmittingComment(false)
     }

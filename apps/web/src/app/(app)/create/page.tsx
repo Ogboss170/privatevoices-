@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -28,7 +29,7 @@ import { compressImage } from '@/lib/media/imageCompression'
 import { probeVideoDurationSeconds } from '@/lib/media/videoDuration'
 import { LocationPickerModal } from '@/components/common/LocationPickerModal'
 import QuickVideoEditModal from '@/components/feed/QuickVideoEditModal'
-import type { LocationPlace, VideoEditMeta } from '@private-voices/shared'
+import { validateVideoDuration, type LocationPlace, type VideoEditMeta } from '@private-voices/shared'
 
 const SAMPLE_GIFS = [
   'https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExM2Q1Y2E0MmE5OWIyZTZjNmEzZTVjMjIxM2ZhMWRlYTUwNmNlZjJjZCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/l0HlHJGHe3yAMhdQY/giphy.gif',
@@ -173,7 +174,7 @@ function CreatePostContent(): React.JSX.Element {
             URL.revokeObjectURL(nextUrl)
             const msg = 'Videos can be at most 60 seconds long. Please choose a shorter clip.'
             setVideoError(msg)
-            alert(msg)
+            toast(msg)
             return
           }
           if (videoPreview) URL.revokeObjectURL(videoPreview)
@@ -185,7 +186,7 @@ function CreatePostContent(): React.JSX.Element {
           URL.revokeObjectURL(nextUrl)
           const msg = 'Could not read this video. Please try another file.'
           setVideoError(msg)
-          alert(msg)
+          toast(msg)
         })
       return
     }
@@ -242,7 +243,7 @@ function CreatePostContent(): React.JSX.Element {
         const data = await res.json()
         setShieldResult(data)
       } else {
-        alert('Could not complete shield scan. Please try again.')
+        toast('Could not complete shield scan. Please try again.')
       }
     } catch (e) {
       console.error(e)
@@ -264,9 +265,18 @@ function CreatePostContent(): React.JSX.Element {
 
     const { data: userRes } = await supabase.auth.getUser()
     if (!userRes.user) {
-      alert('You must be logged in to create a Voice.')
+      toast('You must be logged in to create a Voice.')
       setLoading(false)
       return
+    }
+
+    if (videoFile) {
+      const durationCheck = validateVideoDuration(videoMeta)
+      if (!durationCheck.valid) {
+        setVideoError(durationCheck.reason || 'Videos can be at most 60 seconds long.')
+        setLoading(false)
+        return
+      }
     }
 
     let finalContent = content.trim()
@@ -348,7 +358,7 @@ function CreatePostContent(): React.JSX.Element {
     })
 
     if (evalResult.action === 'BLOCK') {
-      alert(`Publish Blocked: ${evalResult.reason}`)
+      toast(`Publish Blocked: ${evalResult.reason}`)
       setLoading(false)
       return
     }
@@ -369,6 +379,19 @@ function CreatePostContent(): React.JSX.Element {
     }
 
     if (uploadedVideoUrl) {
+      const valRes = await fetch('/api/video/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ videoUrl: uploadedVideoUrl, videoMeta }),
+      }).catch(() => null)
+
+      if (valRes && !valRes.ok) {
+        const valData = await valRes.json().catch(() => ({}))
+        setVideoError(valData.error || 'Videos can be at most 60 seconds long.')
+        setLoading(false)
+        return
+      }
+
       insertPayload.video_url = uploadedVideoUrl
       if (videoMeta) insertPayload.video_meta = videoMeta
     }
@@ -456,7 +479,7 @@ function CreatePostContent(): React.JSX.Element {
     setLoading(false)
 
     if (error) {
-      alert(`Publish failed: ${error.message}`)
+      toast(`Publish failed: ${error.message}`)
     } else {
       router.push('/feed')
       router.refresh()

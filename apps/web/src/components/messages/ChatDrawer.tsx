@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
@@ -719,7 +720,7 @@ export default function ChatDrawer({
       }, 1000)
     } catch (err) {
       console.error('Failed to get user audio media:', err)
-      alert('Microphone access is required to record voice notes.')
+      toast('Microphone access is required to record voice notes.')
     }
   }
 
@@ -855,7 +856,7 @@ export default function ChatDrawer({
       if (error) {
         console.error('Failed to send audio message:', error)
         setMessages((prev) => prev.filter((m) => m.id !== tempId))
-        alert(`Failed to send voice note: ${error.message}`)
+        toast(`Failed to send voice note: ${error.message}`)
       } else if (newMsg) {
         playDMSound('voice_note_sent')
         setMessages((prev) => prev.map((m) => (m.id === tempId ? newMsg : m)))
@@ -915,7 +916,7 @@ export default function ChatDrawer({
     }
 
     audio.onerror = () => {
-      alert('Could not play audio message.')
+      toast('Could not play audio message.')
       setPlayingAudioId(null)
       setAudioCurrentTime(0)
       currentAudioElementRef.current = null
@@ -984,12 +985,12 @@ export default function ChatDrawer({
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
-      alert('Please select an image file.')
+      toast('Please select an image file.')
       return
     }
 
     if (file.size > 10 * 1024 * 1024) {
-      alert('Image size exceeds 10MB limit.')
+      toast('Image size exceeds 10MB limit.')
       return
     }
 
@@ -1014,12 +1015,12 @@ export default function ChatDrawer({
     if (!file) return
 
     if (!file.type.startsWith('video/')) {
-      alert('Please select a video file.')
+      toast('Please select a video file.')
       return
     }
 
     if (file.size > 50 * 1024 * 1024) {
-      alert('Video size exceeds 50MB limit.')
+      toast('Video size exceeds 50MB limit.')
       return
     }
 
@@ -1326,7 +1327,7 @@ export default function ChatDrawer({
       if (error) {
         console.error('Failed to send message:', error)
         setMessages((prev) => prev.filter((m) => m.id !== tempId))
-        alert(`Failed to send message: ${error.message}`)
+        toast(`Failed to send message: ${error.message}`)
       } else if (newMsg) {
         const decryptedMsg = { ...newMsg, content: messageContent }
         setMessages((prev) => prev.map((m) => (m.id === tempId ? decryptedMsg : m)))

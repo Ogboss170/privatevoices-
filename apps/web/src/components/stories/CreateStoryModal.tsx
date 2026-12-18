@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useRef } from 'react'
 import Image from 'next/image'
@@ -96,7 +97,7 @@ export default function CreateStoryModal({ onClose, onCreated }: CreateStoryModa
         })
       }, 1000)
     } catch (err: any) {
-      alert(`Could not start microphone: ${err.message || err}`)
+      toast(`Could not start microphone: ${err.message || err}`)
     }
   }
 

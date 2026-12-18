@@ -52,5 +52,10 @@ test.describe('Private Voices — Trust, Privacy, Discovery & API Guards', () =>
       data: { userComment: '@fytro summarize' },
     })
     expect(fytroThread.status()).toBe(401)
+
+    const videoValidate = await request.post('/api/video/validate', {
+      data: { videoMeta: { duration: 90 } },
+    })
+    expect(videoValidate.status()).toBe(401)
   })
 })

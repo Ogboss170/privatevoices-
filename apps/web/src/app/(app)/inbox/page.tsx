@@ -1,3 +1,4 @@
+import { toast } from '@/components/common/ToastProvider'
 ﻿'use client'
 
 import React, { useState, useEffect, useCallback, Suspense } from 'react'
@@ -224,7 +225,7 @@ function InboxContent(): React.JSX.Element {
       fetchInboxData()
     } catch (err: any) {
       console.error('Error creating group chat:', err)
-      alert(err.message || 'Could not create group')
+      toast(err.message || 'Could not create group')
     } finally {
       setCreatingGroup(false)
     }
@@ -238,7 +239,7 @@ function InboxContent(): React.JSX.Element {
     }
 
     if (!resolvedUserId) {
-      alert('Please log in to start a chat.')
+      toast('Please log in to start a chat.')
       return
     }
 
@@ -314,12 +315,12 @@ function InboxContent(): React.JSX.Element {
             },
           })
         } else {
-          alert(`Could not start chat: ${error.message}`)
+          toast(`Could not start chat: ${error.message}`)
         }
       }
     } catch (err: any) {
       console.error('Failed to start chat:', err)
-      alert(err.message || 'Could not start chat')
+      toast(err.message || 'Could not start chat')
     }
   }
 
@@ -602,7 +603,7 @@ function InboxContent(): React.JSX.Element {
       details: whisper.content?.slice(0, 300) || null,
       status: 'pending',
     })
-    alert('Thank you. Our moderation team will review this Whisper.')
+    toast('Thank you. Our moderation team will review this Whisper.')
   }
 
   async function handleSilentBlockWhisper(whisper: any) {

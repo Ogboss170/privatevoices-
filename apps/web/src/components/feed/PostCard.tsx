@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
@@ -367,7 +368,7 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
 
   async function handleReportPost() {
     if (!currentUserId) {
-      alert('Please log in to report posts.')
+      toast('Please log in to report posts.')
       return
     }
     const reason = prompt('Please enter the reason for reporting this post (e.g. Spam, Harassment, Inappropriate):')
@@ -381,16 +382,16 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
     })
 
     if (error) {
-      alert(`Report failed: ${error.message}`)
+      toast(`Report failed: ${error.message}`)
     } else {
-      alert('Thank you. The report has been submitted to moderators.')
+      toast('Thank you. The report has been submitted to moderators.')
     }
     setShowMenu(false)
   }
 
   async function handleBlockUser() {
     if (!currentUserId) {
-      alert('Please log in to block users.')
+      toast('Please log in to block users.')
       return
     }
     if (!confirm(`Are you sure you want to block @${post.author.username}?`)) return
@@ -401,9 +402,9 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
     })
 
     if (error) {
-      alert(`Block failed: ${error.message}`)
+      toast(`Block failed: ${error.message}`)
     } else {
-      alert(`@${post.author.username} has been blocked.`)
+      toast(`@${post.author.username} has been blocked.`)
     }
     setShowMenu(false)
   }
@@ -633,12 +634,12 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
       if (error) {
         setComments(previousComments)
         post.commentCount = (post.commentCount || 0) + 1
-        alert(`Failed to delete comment: ${error.message}`)
+        toast(`Failed to delete comment: ${error.message}`)
       }
     } catch (err: any) {
       setComments(previousComments)
       post.commentCount = (post.commentCount || 0) + 1
-      alert(`Error deleting comment: ${err.message}`)
+      toast(`Error deleting comment: ${err.message}`)
     }
   }
 
@@ -702,7 +703,7 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
     }
 
     if (error) {
-      alert(`Could not post comment: ${error.message}`)
+      toast(`Could not post comment: ${error.message}`)
     } else if (newComment) {
       const submittedText = commentText.trim()
       setComments((prev) => [...prev, { ...newComment, likeCount: 0, isLikedByMe: false }])
@@ -802,13 +803,13 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
 
       if (error) {
         setIsPinned(!nextPinned)
-        alert(`Failed to ${nextPinned ? 'pin' : 'unpin'} post: ${error.message}`)
+        toast(`Failed to ${nextPinned ? 'pin' : 'unpin'} post: ${error.message}`)
       } else {
         onTogglePin?.(post.id, nextPinned)
       }
     } catch (err: any) {
       setIsPinned(!nextPinned)
-      alert(`Error updating post pin: ${err.message}`)
+      toast(`Error updating post pin: ${err.message}`)
     } finally {
       setPinBusy(false)
       setShowMenu(false)
@@ -866,7 +867,7 @@ export default function PostCard({ post, currentUserId, communityRole, onDelete,
       setShowCopiedToast(true)
       setTimeout(() => setShowCopiedToast(false), 2400)
     } catch {
-      alert('Post link: ' + postUrl)
+      toast('Post link: ' + postUrl)
     }
   }
 

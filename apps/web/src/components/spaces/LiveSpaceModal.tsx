@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import Image from 'next/image'
@@ -323,7 +324,7 @@ export function LiveSpaceModal({
         { event: 'UPDATE', schema: 'public', table: 'spaces', filter: `id=eq.${spaceId}` },
         (payload) => {
           if (payload.new?.status === 'ended') {
-            alert('This space has ended.')
+            toast('This space has ended.')
             onClose()
           }
         }
@@ -590,7 +591,7 @@ export function LiveSpaceModal({
       setPollOption3('')
       fetchSpaceData()
     } catch (err: any) {
-      alert(err.message || 'Could not start quick poll')
+      toast(err.message || 'Could not start quick poll')
     } finally {
       setCreatingPoll(false)
     }

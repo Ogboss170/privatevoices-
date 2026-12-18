@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
@@ -119,7 +120,7 @@ export default function CommunitiesPage(): React.JSX.Element {
       setShowCreateModal(false)
       fetchCommunities()
     } else if (error) {
-      alert(`Error creating community: ${error.message}`)
+      toast(`Error creating community: ${error.message}`)
     }
     setCreating(false)
   }

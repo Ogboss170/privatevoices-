@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect } from 'react'
 import Image from 'next/image'
@@ -123,7 +124,7 @@ export default function FollowListModal({
 
   async function handleToggleFollow(userId: string) {
     if (!currentUserId) {
-      alert('Please log in to follow users.')
+      toast('Please log in to follow users.')
       return
     }
 

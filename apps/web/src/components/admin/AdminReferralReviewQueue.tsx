@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect } from 'react'
 import { ShieldCheck, Award, AlertTriangle, Check, X, RefreshCw, Eye, Search, Filter } from 'lucide-react'
@@ -96,10 +97,10 @@ export default function AdminReferralReviewQueue(): React.JSX.Element {
         // Re-evaluate inviter's badges
         await supabase.rpc('evaluate_and_award_referral_badges', { p_inviter_id: inviterId })
       } else {
-        alert(`Failed to update referral status: ${error.message}`)
+        toast(`Failed to update referral status: ${error.message}`)
       }
     } catch (err: any) {
-      alert(`Error updating referral: ${err.message}`)
+      toast(`Error updating referral: ${err.message}`)
     } finally {
       setActionBusy(null)
     }

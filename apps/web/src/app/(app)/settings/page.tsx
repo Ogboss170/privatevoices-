@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
@@ -484,7 +485,7 @@ export default function SettingsPage(): React.JSX.Element {
         setBugDescription('')
       }, 2000)
     } else {
-      alert(`Failed to submit report: ${error.message}`)
+      toast(`Failed to submit report: ${error.message}`)
     }
   }
 
@@ -495,7 +496,7 @@ export default function SettingsPage(): React.JSX.Element {
       const res = await fetch('/api/account/export')
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        alert(err.error || 'Failed to export your data.')
+        toast(err.error || 'Failed to export your data.')
         return
       }
       const blob = await res.blob()
@@ -508,7 +509,7 @@ export default function SettingsPage(): React.JSX.Element {
       a.remove()
       URL.revokeObjectURL(url)
     } catch {
-      alert('Unable to export data right now. Please try again.')
+      toast('Unable to export data right now. Please try again.')
     } finally {
       setExportingData(false)
     }
@@ -525,7 +526,7 @@ export default function SettingsPage(): React.JSX.Element {
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        alert(err.error || 'Account deletion failed. Please try again.')
+        toast(err.error || 'Account deletion failed. Please try again.')
         setDeleting(false)
         return
       }
@@ -533,7 +534,7 @@ export default function SettingsPage(): React.JSX.Element {
       setDeleting(false)
       router.push('/login')
     } catch {
-      alert('Account deletion failed. Please try again.')
+      toast('Account deletion failed. Please try again.')
       setDeleting(false)
     }
   }

@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect } from 'react'
 import { CheckCircle2, BarChart3 } from 'lucide-react'
@@ -110,7 +111,7 @@ export default function InteractivePoll({
 
   async function handleVote(optionId: string) {
     if (!currentUserId) {
-      alert('Please log in to vote in this poll.')
+      toast('Please log in to vote in this poll.')
       return
     }
 
@@ -146,9 +147,9 @@ export default function InteractivePoll({
         console.error('Vote failed:', error)
         if (error.code === '23505') {
           // unique violation: already voted
-          alert('You have already voted in this poll.')
+          toast('You have already voted in this poll.')
         } else {
-          alert(`Voting failed: ${error.message}`)
+          toast(`Voting failed: ${error.message}`)
         }
       }
     } catch (err) {

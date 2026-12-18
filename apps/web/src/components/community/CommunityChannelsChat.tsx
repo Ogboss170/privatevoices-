@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
@@ -239,12 +240,12 @@ export default function CommunityChannelsChat({
     }
 
     if (!isMember && userRole !== 'owner') {
-      alert('You must be a member of this community to send messages.')
+      toast('You must be a member of this community to send messages.')
       return
     }
 
     if (activeChannel.type === 'announcement' && !canManageChannels) {
-      alert('Only owners and moderators can post in the #announcements channel.')
+      toast('Only owners and moderators can post in the #announcements channel.')
       return
     }
 
@@ -308,7 +309,7 @@ export default function CommunityChannelsChat({
         .single()
 
       if (error) {
-        alert(`Failed to create channel: ${error.message}`)
+        toast(`Failed to create channel: ${error.message}`)
       } else if (data) {
         setChannels((prev) => [...prev, data])
         setActiveChannel(data)
@@ -348,7 +349,7 @@ export default function CommunityChannelsChat({
 
   async function handleFytroSummarizeRoom() {
     if (!messages.length) {
-      alert('Not enough messages yet to summarize.')
+      toast('Not enough messages yet to summarize.')
       return
     }
     setFytroSummarizing(true)

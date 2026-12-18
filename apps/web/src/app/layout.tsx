@@ -6,6 +6,7 @@ import { ActiveSpaceProvider } from '@/context/ActiveSpaceContext'
 import { GlobalStickyAudioPlayer } from '@/components/common/GlobalStickyAudioPlayer'
 import { GlobalSpaceMiniPlayer } from '@/components/spaces/GlobalSpaceMiniPlayer'
 import { GlobalLiveSpaceModal } from '@/components/spaces/GlobalLiveSpaceModal'
+import { ToastProvider } from '@/components/common/ToastProvider'
 
 export const metadata: Metadata = {
   title: {
@@ -46,10 +47,12 @@ export default function RootLayout({
         <WebThemeProvider>
           <AudioPlayerProvider>
             <ActiveSpaceProvider>
-              {children}
-              <GlobalStickyAudioPlayer />
-              <GlobalSpaceMiniPlayer />
-              <GlobalLiveSpaceModal />
+              <ToastProvider>
+                {children}
+                <GlobalStickyAudioPlayer />
+                <GlobalSpaceMiniPlayer />
+                <GlobalLiveSpaceModal />
+              </ToastProvider>
             </ActiveSpaceProvider>
           </AudioPlayerProvider>
         </WebThemeProvider>

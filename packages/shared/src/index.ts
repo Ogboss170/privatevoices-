@@ -957,6 +957,70 @@ export function getScopedMaskPersona(userId: string, scopeKey: string): string {
   return `${adj} ${animal} #${tag}`;
 }
 
+// ─── Video Duration Enforcement ──────────────────────────────────────────────
+export const MAX_VIDEO_DURATION_SECONDS = 60
+export const MAX_VIDEO_DURATION_TOLERANCE_SECONDS = 60.5
+
+export interface VideoDurationValidationInput {
+  trimStart?: number | null
+  trimEnd?: number | null
+  duration?: number | null
+}
+
+export interface VideoDurationValidationResult {
+  valid: boolean
+  effectiveDuration?: number
+  reason?: string
+}
+
+/**
+ * Validates that a video's trimmed (or full) duration does not exceed 60 seconds.
+ */
+export function validateVideoDuration(
+  meta?: VideoDurationValidationInput | null
+): VideoDurationValidationResult {
+  if (!meta) return { valid: true }
+
+  const hasTrimStart = typeof meta.trimStart === 'number' && Number.isFinite(meta.trimStart)
+  const hasTrimEnd = typeof meta.trimEnd === 'number' && Number.isFinite(meta.trimEnd)
+  const hasDuration = typeof meta.duration === 'number' && Number.isFinite(meta.duration)
+
+  if (hasTrimStart && meta.trimStart! < 0) {
+    return { valid: false, reason: 'Video trimStart cannot be negative.' }
+  }
+
+  if (hasTrimStart && hasTrimEnd) {
+    if (meta.trimEnd! <= meta.trimStart!) {
+      return { valid: false, reason: 'Video trimEnd must be greater than trimStart.' }
+    }
+    const trimmed = meta.trimEnd! - meta.trimStart!
+    if (trimmed > MAX_VIDEO_DURATION_TOLERANCE_SECONDS) {
+      return {
+        valid: false,
+        effectiveDuration: trimmed,
+        reason: `Videos can be at most ${MAX_VIDEO_DURATION_SECONDS} seconds long.`,
+      }
+    }
+    return { valid: true, effectiveDuration: trimmed }
+  }
+
+  if (hasDuration) {
+    if (meta.duration! <= 0) {
+      return { valid: false, reason: 'Video duration must be positive.' }
+    }
+    if (meta.duration! > MAX_VIDEO_DURATION_TOLERANCE_SECONDS) {
+      return {
+        valid: false,
+        effectiveDuration: meta.duration!,
+        reason: `Videos can be at most ${MAX_VIDEO_DURATION_SECONDS} seconds long.`,
+      }
+    }
+    return { valid: true, effectiveDuration: meta.duration! }
+  }
+
+  return { valid: true }
+}
+
 // ─── Call Helpers ─────────────────────────────────────────────────────────────
 /**
  * Formats an elapsed call duration in whole seconds as `MM:SS`.

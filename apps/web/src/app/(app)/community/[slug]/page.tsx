@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
@@ -367,7 +368,7 @@ export default function CommunityDetailPage(): React.JSX.Element {
         setEditAvatarUrl(publicUrlData.publicUrl)
       }
     } catch (err: any) {
-      alert(`Avatar upload error: ${err.message}`)
+      toast(`Avatar upload error: ${err.message}`)
     } finally {
       setUploadingAvatar(false)
     }
@@ -408,7 +409,7 @@ export default function CommunityDetailPage(): React.JSX.Element {
         setEditCoverUrl(publicUrlData.publicUrl)
       }
     } catch (err: any) {
-      alert(`Cover upload error: ${err.message}`)
+      toast(`Cover upload error: ${err.message}`)
     } finally {
       setUploadingCover(false)
     }
@@ -443,11 +444,11 @@ export default function CommunityDetailPage(): React.JSX.Element {
         throw error
       }
 
-      alert('Community profile & branding updated successfully!')
+      toast('Community profile & branding updated successfully!')
       setShowEditProfileModal(false)
       fetchCommunityData()
     } catch (err: any) {
-      alert(`Failed to update community: ${err.message}`)
+      toast(`Failed to update community: ${err.message}`)
     } finally {
       setSavingSettings(false)
     }
@@ -458,7 +459,7 @@ export default function CommunityDetailPage(): React.JSX.Element {
     if (!newPostContent.trim() || !currentUserId || !community) return
 
     if (isMuted) {
-      alert('You have been muted in this community and cannot create new posts.')
+      toast('You have been muted in this community and cannot create new posts.')
       return
     }
 
@@ -696,7 +697,7 @@ export default function CommunityDetailPage(): React.JSX.Element {
               <button
                 onClick={() => {
                   navigator.clipboard.writeText(window.location.href)
-                  alert('Community link copied to clipboard!')
+                  toast('Community link copied to clipboard!')
                 }}
                 className="px-4 py-2.5 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-xl font-bold text-xs transition-colors flex items-center gap-1.5 border border-gray-200 shadow-2xs active:scale-95"
                 title="Share Community"
@@ -1530,9 +1531,9 @@ export default function CommunityDetailPage(): React.JSX.Element {
 
                   setSavingRules(false)
                   if (error) {
-                    alert(`Failed to save rules: ${error.message}`)
+                    toast(`Failed to save rules: ${error.message}`)
                   } else {
-                    alert('Community rules updated successfully!')
+                    toast('Community rules updated successfully!')
                     fetchCommunityData()
                   }
                 }}
@@ -1585,7 +1586,7 @@ export default function CommunityDetailPage(): React.JSX.Element {
                       const selectEl = document.getElementById('transferOwnerSelect') as HTMLSelectElement
                       const targetNewOwnerId = selectEl?.value
                       if (!targetNewOwnerId) {
-                        alert('Please select a member to transfer ownership to.')
+                        toast('Please select a member to transfer ownership to.')
                         return
                       }
                       const targetMember = members.find((m) => m.user_id === targetNewOwnerId)
@@ -1612,9 +1613,9 @@ export default function CommunityDetailPage(): React.JSX.Element {
                         .eq('id', community.id)
 
                       if (err1 || err2) {
-                        alert(`Error transferring ownership: ${err1?.message || err2?.message}`)
+                        toast(`Error transferring ownership: ${err1?.message || err2?.message}`)
                       } else {
-                        alert(`Ownership transferred to @${targetMember?.user?.username} successfully!`)
+                        toast(`Ownership transferred to @${targetMember?.user?.username} successfully!`)
                         fetchCommunityData()
                       }
                     }}
@@ -1640,7 +1641,7 @@ export default function CommunityDetailPage(): React.JSX.Element {
                   onClick={async () => {
                     const promptConfirm = prompt(`CRITICAL CONFIRMATION: Type "${community.slug}" to permanently disband and delete this community:`)
                     if (promptConfirm !== community.slug) {
-                      if (promptConfirm !== null) alert('Slug did not match. Deletion aborted.')
+                      if (promptConfirm !== null) toast('Slug did not match. Deletion aborted.')
                       return
                     }
 
@@ -1650,9 +1651,9 @@ export default function CommunityDetailPage(): React.JSX.Element {
                       .eq('id', community.id)
 
                     if (error) {
-                      alert(`Failed to delete community: ${error.message}`)
+                      toast(`Failed to delete community: ${error.message}`)
                     } else {
-                      alert(`Community @${community.slug} has been permanently disbanded.`)
+                      toast(`Community @${community.slug} has been permanently disbanded.`)
                       router.push('/communities')
                     }
                   }}
@@ -1679,7 +1680,7 @@ export default function CommunityDetailPage(): React.JSX.Element {
 
             <div className="space-y-2">
               <button
-                onClick={() => { alert('Showing posts you created in this group.'); setShowSettingsModal(false) }}
+                onClick={() => { toast('Showing posts you created in this group.'); setShowSettingsModal(false) }}
                 className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 text-left transition-colors"
               >
                 <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><FileText size={18} /></div>
@@ -1687,7 +1688,7 @@ export default function CommunityDetailPage(): React.JSX.Element {
               </button>
 
               <button
-                onClick={() => { setIsPinned(!isPinned); alert(isPinned ? 'Unpinned' : 'Community pinned to top!'); setShowSettingsModal(false) }}
+                onClick={() => { setIsPinned(!isPinned); toast(isPinned ? 'Unpinned' : 'Community pinned to top!'); setShowSettingsModal(false) }}
                 className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 text-left transition-colors"
               >
                 <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><Pin size={18} /></div>
@@ -1695,7 +1696,7 @@ export default function CommunityDetailPage(): React.JSX.Element {
               </button>
 
               <button
-                onClick={() => { setNotifEnabled(!notifEnabled); alert(notifEnabled ? 'Notifications muted.' : 'Notifications unmuted.'); setShowSettingsModal(false) }}
+                onClick={() => { setNotifEnabled(!notifEnabled); toast(notifEnabled ? 'Notifications muted.' : 'Notifications unmuted.'); setShowSettingsModal(false) }}
                 className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 text-left transition-colors"
               >
                 <div className="w-9 h-9 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center"><Bell size={18} /></div>
@@ -1703,7 +1704,7 @@ export default function CommunityDetailPage(): React.JSX.Element {
               </button>
 
               <button
-                onClick={() => { alert('Thank you. Moderation team will review this community.'); setShowSettingsModal(false) }}
+                onClick={() => { toast('Thank you. Moderation team will review this community.'); setShowSettingsModal(false) }}
                 className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-red-50 text-left transition-colors text-red-600"
               >
                 <div className="w-9 h-9 rounded-xl bg-red-50 text-red-600 flex items-center justify-center"><Flag size={18} /></div>
@@ -1815,9 +1816,9 @@ export default function CommunityDetailPage(): React.JSX.Element {
 
                     setMutingBusy(false)
                     if (error) {
-                      alert(`Failed to mute member: ${error.message}`)
+                      toast(`Failed to mute member: ${error.message}`)
                     } else {
-                      alert(`@${muteTargetMember.user?.username} has been muted in this community.`)
+                      toast(`@${muteTargetMember.user?.username} has been muted in this community.`)
                       setMuteTargetMember(null)
                       fetchCommunityData()
                     }

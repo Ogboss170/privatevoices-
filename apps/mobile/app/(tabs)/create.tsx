@@ -31,7 +31,7 @@ import {
 import * as ImagePicker from 'expo-image-picker'
 import { Video, ResizeMode } from 'expo-av'
 import { MobileQuickVideoEditModal } from '../../components/MobileQuickVideoEditModal'
-import type { VideoEditMeta } from '@private-voices/shared'
+import { validateVideoDuration, type VideoEditMeta } from '@private-voices/shared'
 import { supabase } from '../../lib/supabase'
 import { colors } from '../../constants/colors'
 import { useTheme } from '../../context/ThemeContext'
@@ -202,6 +202,15 @@ export default function CreateScreen() {
       Alert.alert('Error', 'You must be logged in to create a post.')
       setLoading(false)
       return
+    }
+
+    if (videoUri) {
+      const durationCheck = validateVideoDuration(videoMeta)
+      if (!durationCheck.valid) {
+        Alert.alert('Video Too Long', durationCheck.reason || 'Videos can be at most 60 seconds long.')
+        setLoading(false)
+        return
+      }
     }
 
     let finalContent = content.trim()

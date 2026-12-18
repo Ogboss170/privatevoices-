@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect, useCallback } from 'react'
 import Image from 'next/image'
@@ -128,7 +129,7 @@ export default function CommunityVoiceStage({
     if (!newTitle.trim() || !currentUserId) return
 
     if (!isMember && !isOwnerOrMod) {
-      alert('Join this community to start a Voice Stage.')
+      toast('Join this community to start a Voice Stage.')
       return
     }
 
@@ -150,7 +151,7 @@ export default function CommunityVoiceStage({
         .single()
 
       if (error) {
-        alert(`Failed to launch Voice Stage: ${error.message}`)
+        toast(`Failed to launch Voice Stage: ${error.message}`)
       } else if (data) {
         // Add host as speaker participant
         await supabase.from('space_participants').insert({

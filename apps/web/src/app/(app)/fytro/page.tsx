@@ -1,3 +1,4 @@
+import { toast } from '@/components/common/ToastProvider'
 ﻿'use client'
 
 import React, { useState, useEffect, useRef } from 'react'
@@ -230,7 +231,7 @@ export default function FytroPage(): React.JSX.Element {
 
   const toggleListening = () => {
     if (!recognitionRef.current) {
-      alert('Speech-to-text is not supported by your current browser. Please try Chrome, Edge, or Safari.')
+      toast('Speech-to-text is not supported by your current browser. Please try Chrome, Edge, or Safari.')
       return
     }
 
@@ -267,7 +268,7 @@ export default function FytroPage(): React.JSX.Element {
 
   const speakText = (text: string) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      alert('Text-to-speech is not supported by your browser.')
+      toast('Text-to-speech is not supported by your browser.')
       return
     }
 
@@ -559,7 +560,7 @@ export default function FytroPage(): React.JSX.Element {
       /\.(txt|md|markdown|csv|json|log|xml|ya?ml|tsx?|jsx?|py|html|css|sql)$/i.test(file.name)
 
     if (!isTextLike) {
-      alert('Supported attachments: images (PNG, JPG, WEBP) and text/code documents (TXT, MD, CSV, JSON, LOG, etc.).')
+      toast('Supported attachments: images (PNG, JPG, WEBP) and text/code documents (TXT, MD, CSV, JSON, LOG, etc.).')
       return
     }
 
@@ -572,7 +573,7 @@ export default function FytroPage(): React.JSX.Element {
           : raw
       setSelectedFile({ name: file.name, content })
     } catch {
-      alert('Could not read the selected file.')
+      toast('Could not read the selected file.')
     }
   }
 

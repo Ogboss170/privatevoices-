@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/common/ToastProvider'
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
@@ -292,7 +293,7 @@ export default function ReflectionsJournalPage(): React.JSX.Element {
   // Like / Resonate Toggle
   const handleToggleReaction = async (promptId: string) => {
     if (!currentUserId) {
-      alert('Please log in to like this prompt.')
+      toast('Please log in to like this prompt.')
       return
     }
 
@@ -319,7 +320,7 @@ export default function ReflectionsJournalPage(): React.JSX.Element {
   // Save / Bookmark Toggle
   const handleToggleSave = async (promptId: string) => {
     if (!currentUserId) {
-      alert('Please log in to save this prompt.')
+      toast('Please log in to save this prompt.')
       return
     }
 
