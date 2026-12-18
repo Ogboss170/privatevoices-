@@ -57,17 +57,17 @@ export default function RightSidebar(): React.JSX.Element {
       {/* People You May Know Widget */}
       <PeopleYouMayKnow variant="sidebar" />
 
-      {/* Live Spaces & Topics Widget */}
+      {/* Trending Topics Widget */}
       <div className="card p-4 space-y-3 bg-gradient-to-b from-white/95 to-brand-50/40 dark:from-[#12121c]/95 dark:to-brand-950/20">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-gray-900 dark:text-gray-100 font-bold text-xs">
             <span className="w-6 h-6 rounded-lg bg-brand-500/15 dark:bg-brand-400/15 text-brand-600 dark:text-brand-300 flex items-center justify-center">
               <Radio size={13} />
             </span>
-            <span>Spaces &amp; Topics</span>
+            <span>Trending Topics</span>
           </div>
           <Link
-            href="/spaces"
+            href="/explore"
             className="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 flex items-center gap-0.5 transition-colors"
           >
             <span>Explore</span>
@@ -75,45 +75,17 @@ export default function RightSidebar(): React.JSX.Element {
           </Link>
         </div>
 
-        {loading ? (
-          <div className="space-y-2 py-1">
-            <div className="h-11 bg-gray-100 dark:bg-white/[0.05] rounded-xl animate-pulse" />
-          </div>
-        ) : liveSpaces.length > 0 ? (
-          <div className="space-y-1">
-            {liveSpaces.map((space) => (
-              <Link
-                key={space.id}
-                href="/spaces"
-                className="flex items-center justify-between p-2 rounded-xl hover:bg-gray-900/[0.04] dark:hover:bg-white/[0.06] transition-colors group"
-              >
-                <div className="min-w-0 pr-2">
-                  <h4 className="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate group-hover:text-brand-600 dark:group-hover:text-brand-300 transition-colors">
-                    {space.title}
-                  </h4>
-                  <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate">
-                    {(space.speaker_count || 0) + (space.listener_count || 0)} listening
-                  </p>
-                </div>
-                <span className="text-[10px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-300 px-2.5 py-1 rounded-full shrink-0">
-                  Live
-                </span>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-1.5 pt-0.5">
-            {['Relationships', 'Career', 'Tech', 'Campus', 'Life'].map((topic) => (
-              <Link
-                key={topic}
-                href={`/explore?q=${encodeURIComponent('#' + topic)}&tab=voices`}
-                className="pill-chip text-[11px] py-1 px-2.5"
-              >
-                #{topic}
-              </Link>
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap gap-1.5 pt-0.5">
+          {['Relationships', 'Career', 'Tech', 'Campus', 'Life'].map((topic) => (
+            <Link
+              key={topic}
+              href={`/explore?q=${encodeURIComponent('#' + topic)}&tab=voices`}
+              className="pill-chip text-[11px] py-1 px-2.5"
+            >
+              #{topic}
+            </Link>
+          ))}
+        </div>
       </div>
 
       {/* Creator & Community Programs Spotlight */}

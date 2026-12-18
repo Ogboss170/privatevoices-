@@ -416,29 +416,9 @@ function ExploreContent(): React.JSX.Element {
         )}
       </div>
 
-      {/* ── Live Spaces & Fytro Discovery Strip ── */}
+      {/* ── Fytro Discovery Strip ── */}
       {!isSearching && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Link
-            href="/spaces"
-            className="card p-4 bg-gradient-to-br from-purple-50/80 to-white dark:from-purple-950/25 dark:to-[#111119] hover:border-purple-300/70 dark:hover:border-purple-500/40 flex items-center justify-between gap-3 group"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-600 dark:text-purple-300 flex items-center justify-center shrink-0">
-                <Radio size={18} />
-              </div>
-              <div className="min-w-0">
-                <div className="font-bold text-sm text-gray-900 dark:text-gray-100 truncate">
-                  Live Audio Spaces {liveSpaces.length > 0 ? `(${liveSpaces.length} Live)` : ''}
-                </div>
-                <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                  {liveSpaces[0]?.title || 'Join thought-led voice lounges'}
-                </div>
-              </div>
-            </div>
-            <ArrowRight size={16} className="text-purple-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
-          </Link>
-
+        <div className="grid grid-cols-1 gap-3">
           <Link
             href="/fytro"
             className="card p-4 bg-gradient-to-br from-indigo-50/80 to-white dark:from-indigo-950/25 dark:to-[#111119] hover:border-indigo-300/70 dark:hover:border-indigo-500/40 flex items-center justify-between gap-3 group"

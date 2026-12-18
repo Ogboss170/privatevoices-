@@ -80,7 +80,6 @@ export default function AppShell({
     { href: '/explore', label: t.explore, Icon: Search, protected: false },
     { href: '/fytro', label: 'Fytro', Icon: Sparkles, protected: false },
     { href: '/inbox', label: t.inbox, Icon: Inbox, protected: true },
-    { href: '/spaces', label: 'Spaces', Icon: Radio, protected: false },
     { href: '/create', label: t.create, Icon: PlusSquare, protected: true },
     { href: '/notifications', label: t.notifications, Icon: Bell, protected: true },
     { href: '/profile', label: 'You', Icon: User, protected: true },

@@ -410,35 +410,9 @@ export default function ExploreScreen() {
         </View>
       </View>
 
-      {/* ── Live Spaces & Fytro Discovery ── */}
+      {/* ── Fytro Discovery ── */}
       {!searchTerm.trim() && (
         <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginBottom: 12 }}>
-          <TouchableOpacity
-            onPress={() => router.push('/spaces' as any)}
-            activeOpacity={0.8}
-            style={{
-              flex: 1,
-              backgroundColor: '#ffffff',
-              borderColor: colors.gray200,
-              borderWidth: 1,
-              borderRadius: 14,
-              padding: 12,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 10,
-            }}
-          >
-            <Radio size={18} color="#9333ea" />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 13, fontWeight: '700', color: themeColors.text }} numberOfLines={1}>
-                Live Spaces
-              </Text>
-              <Text style={{ fontSize: 11, color: colors.gray500 }} numberOfLines={1}>
-                Audio lounges
-              </Text>
-            </View>
-          </TouchableOpacity>
-
           <TouchableOpacity
             onPress={() => router.push('/(tabs)/fytro' as any)}
             activeOpacity={0.8}

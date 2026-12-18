@@ -2,10 +2,7 @@ import type { Metadata } from 'next'
 import './globals.css'
 import { WebThemeProvider } from '@/context/WebThemeContext'
 import { AudioPlayerProvider } from '@/context/AudioPlayerContext'
-import { ActiveSpaceProvider } from '@/context/ActiveSpaceContext'
 import { GlobalStickyAudioPlayer } from '@/components/common/GlobalStickyAudioPlayer'
-import { GlobalSpaceMiniPlayer } from '@/components/spaces/GlobalSpaceMiniPlayer'
-import { GlobalLiveSpaceModal } from '@/components/spaces/GlobalLiveSpaceModal'
 import { ToastProvider } from '@/components/common/ToastProvider'
 
 export const metadata: Metadata = {
@@ -46,14 +43,10 @@ export default function RootLayout({
       <body>
         <WebThemeProvider>
           <AudioPlayerProvider>
-            <ActiveSpaceProvider>
-              <ToastProvider>
-                {children}
-                <GlobalStickyAudioPlayer />
-                <GlobalSpaceMiniPlayer />
-                <GlobalLiveSpaceModal />
-              </ToastProvider>
-            </ActiveSpaceProvider>
+            <ToastProvider>
+              {children}
+              <GlobalStickyAudioPlayer />
+            </ToastProvider>
           </AudioPlayerProvider>
         </WebThemeProvider>
       </body>

@@ -399,19 +399,6 @@ export default function FeedPage() {
                     </span>
                   )}
                 </Link>
-
-                {/* 2. Spaces (radio icon) */}
-                <Link
-                  href="/spaces"
-                  role="menuitem"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-3 px-3.5 py-2.5 mx-1.5 rounded-xl text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-slate-800/70 transition-colors"
-                >
-                  <div className="w-8 h-8 rounded-full bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                    <Radio size={17} strokeWidth={2.2} />
-                  </div>
-                  <span>Spaces</span>
-                </Link>
               </div>
             )}
           </div>

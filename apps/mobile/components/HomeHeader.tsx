@@ -223,18 +223,6 @@ export function HomeHeader({ currentUserId }: HomeHeaderProps) {
                     </View>
                   )}
                 </TouchableOpacity>
-
-                {/* 2. Spaces (radio icon) */}
-                <TouchableOpacity
-                  style={[styles.menuItem, styles.menuItemLast]}
-                  onPress={() => handleSelectOption('/spaces')}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.menuIconCircle, { backgroundColor: isDark ? 'rgba(168, 85, 247, 0.2)' : '#f3e8ff' }]}>
-                    <Radio size={18} color="#9333ea" strokeWidth={2.2} />
-                  </View>
-                  <Text style={[styles.menuItemText, { color: themeColors.textPrimary }]}>Spaces</Text>
-                </TouchableOpacity>
               </RNAnimated.View>
             </TouchableWithoutFeedback>
           </View>
