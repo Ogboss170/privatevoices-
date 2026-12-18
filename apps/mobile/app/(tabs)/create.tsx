@@ -37,6 +37,13 @@ import { API_BASE_URL } from '../../lib/apiConfig'
 import { colors } from '../../constants/colors'
 import { useTheme } from '../../context/ThemeContext'
 
+const SAMPLE_GIFS = [
+  'https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExM2Q1Y2E0MmE5OWIyZTZjNmEzZTVjMjIxM2ZhMWRlYTUwNmNlZjJjZCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/l0HlHJGHe3yAMhdQY/giphy.gif',
+  'https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExM2Q1Y2E0MmE5OWIyZTZjNmEzZTVjMjIxM2ZhMWRlYTUwNmNlZjJjZCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/26u4cqiYI30juCOGY/giphy.gif',
+  'https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExM2Q1Y2E0MmE5OWIyZTZjNmEzZTVjMjIxM2ZhMWRlYTUwNmNlZjJjZCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/l3vR85PnGsBwu1PfG/giphy.gif',
+  'https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExM2Q1Y2E0MmE5OWIyZTZjNmEzZTVjMjIxM2ZhMWRlYTUwNmNlZjJjZCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/3o7TKSjRrfIPjeiVyM/giphy.gif',
+]
+
 const AUDIENCE_OPTIONS = [
   { id: 'everyone', label: 'Everyone', icon: Globe },
   { id: 'followers', label: 'Followers', icon: Users },
@@ -54,6 +61,8 @@ export default function CreateScreen() {
   const [selectedAudience, setSelectedAudience] = useState('everyone')
   const [showAudienceModal, setShowAudienceModal] = useState(false)
   const [mediaItems, setMediaItems] = useState<string[]>([])
+  const [selectedGif, setSelectedGif] = useState<string | null>(null)
+  const [showGifPicker, setShowGifPicker] = useState(false)
   const [videoUri, setVideoUri] = useState<string | null>(null)
   const [videoMeta, setVideoMeta] = useState<VideoEditMeta | null>(null)
   const [showVideoEditor, setShowVideoEditor] = useState(false)
@@ -195,7 +204,7 @@ export default function CreateScreen() {
   }
 
   async function handlePublish() {
-    if (!content.trim() && mediaItems.length === 0 && !videoUri) return
+    if (!content.trim() && mediaItems.length === 0 && !videoUri && !selectedGif) return
     setLoading(true)
 
     const { data: user } = await supabase.auth.getUser()
@@ -215,6 +224,9 @@ export default function CreateScreen() {
     }
 
     let finalContent = content.trim()
+    if (selectedGif) {
+      finalContent += `\n\n![GIF](${selectedGif})`
+    }
     if (!isStory && selectedTopic && !new RegExp(`#${selectedTopic}\\b`, 'i').test(finalContent)) {
       finalContent = finalContent ? `${finalContent}\n\n#${selectedTopic}` : `#${selectedTopic}`
     }
@@ -279,6 +291,10 @@ export default function CreateScreen() {
       } catch (e) {
         console.error('Failed to read video buffer:', e)
       }
+    }
+
+    if (selectedGif && !uploadedUrls.includes(selectedGif)) {
+      uploadedUrls.push(selectedGif)
     }
 
     if (isStory) {
@@ -618,6 +634,28 @@ export default function CreateScreen() {
               </TouchableOpacity>
             </View>
           )}
+
+          {selectedGif && (
+            <View style={{ marginHorizontal: 16, marginBottom: 12, position: 'relative', borderRadius: 14, overflow: 'hidden' }}>
+              <Image source={{ uri: selectedGif }} style={{ width: '100%', height: 190, borderRadius: 14 }} resizeMode="cover" />
+              <TouchableOpacity
+                onPress={() => setSelectedGif(null)}
+                style={{
+                  position: 'absolute',
+                  top: 8,
+                  right: 8,
+                  width: 28,
+                  height: 28,
+                  borderRadius: 14,
+                  backgroundColor: 'rgba(0,0,0,0.65)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <X size={16} color="#ffffff" />
+              </TouchableOpacity>
+            </View>
+          )}
         </ScrollView>
 
         {/* Bottom Attachment Toolbar & Character Counter */}
@@ -631,7 +669,7 @@ export default function CreateScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.toolbarItem}
-              onPress={() => Alert.alert('GIFs', 'GIF selector coming soon!')}
+              onPress={() => setShowGifPicker(true)}
             >
               <Text style={styles.gifBadge}>GIF</Text>
             </TouchableOpacity>
@@ -732,6 +770,44 @@ export default function CreateScreen() {
                 </TouchableOpacity>
               )
             })}
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* GIF Picker Modal */}
+      <Modal
+        visible={showGifPicker}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowGifPicker(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalBackdrop}
+          activeOpacity={1}
+          onPress={() => setShowGifPicker(false)}
+        >
+          <View style={styles.modalContent}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <Text style={styles.modalTitle}>Select a GIF</Text>
+              <TouchableOpacity onPress={() => setShowGifPicker(false)}>
+                <X size={20} color={colors.gray600} />
+              </TouchableOpacity>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {SAMPLE_GIFS.map((gifUrl, idx) => (
+                <TouchableOpacity
+                  key={idx}
+                  onPress={() => {
+                    setSelectedGif(gifUrl)
+                    setShowGifPicker(false)
+                  }}
+                  style={{ width: '48%', height: 110, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.gray100 }}
+                  activeOpacity={0.8}
+                >
+                  <Image source={{ uri: gifUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                </TouchableOpacity>
+              ))}
+            </View>
           </View>
         </TouchableOpacity>
       </Modal>
