@@ -47,6 +47,15 @@ function InboxContent(): React.JSX.Element {
   const [loading, setLoading] = useState(true)
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [activeConversation, setActiveConversation] = useState<any | null>(null)
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('inbox:chat-active', { detail: { active: !!activeConversation } })
+    )
+    return () => {
+      window.dispatchEvent(new CustomEvent('inbox:chat-active', { detail: { active: false } }))
+    }
+  }, [activeConversation])
   const [shareStatus, setShareStatus] = useState<{ [id: string]: 'copied' | 'shared' | 'error' | null }>({})
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({})
 

@@ -38,13 +38,21 @@ export default function AppShell({
   const [guestAuthOpen, setGuestAuthOpen] = useState(false)
   const [guestModalContext, setGuestModalContext] = useState({ title: '', desc: '' })
   const [fytroChatActive, setFytroChatActive] = useState(false)
+  const [inboxChatActive, setInboxChatActive] = useState(false)
 
   useEffect(() => {
-    const onActive = (e: Event) => setFytroChatActive(!!(e as CustomEvent).detail?.active)
-    window.addEventListener('fytro:chat-active', onActive)
-    return () => window.removeEventListener('fytro:chat-active', onActive)
+    const onFytroActive = (e: Event) => setFytroChatActive(!!(e as CustomEvent).detail?.active)
+    const onInboxActive = (e: Event) => setInboxChatActive(!!(e as CustomEvent).detail?.active)
+    window.addEventListener('fytro:chat-active', onFytroActive)
+    window.addEventListener('inbox:chat-active', onInboxActive)
+    return () => {
+      window.removeEventListener('fytro:chat-active', onFytroActive)
+      window.removeEventListener('inbox:chat-active', onInboxActive)
+    }
   }, [])
-  const hideMobileDock = pathname === '/fytro' && fytroChatActive
+  const hideMobileDock =
+    (pathname === '/fytro' && fytroChatActive) ||
+    (pathname === '/inbox' && inboxChatActive)
 
   const desktopNavItems = [
     { href: '/feed', label: t.home, Icon: Home, protected: false },
@@ -309,8 +317,8 @@ export default function AppShell({
           <main
             className={
               isImmersiveSanctuary
-                ? 'w-full'
-                : 'max-w-2xl w-full mx-auto px-3.5 sm:px-5 py-3 md:py-5 pb-28 md:pb-8'
+                ? `w-full ${hideMobileDock ? '' : 'pb-20 md:pb-0'}`
+                : 'max-w-2xl w-full mx-auto px-3.5 sm:px-5 py-3 md:py-5 pb-24 md:pb-8'
             }
           >
             {children}
@@ -355,21 +363,25 @@ export default function AppShell({
         actionDescription={guestModalContext.desc}
       />
 
-      {/* ── Floating Glass Bottom Dock (Mobile Web — mirrors native FloatingTabBar) ── */}
+      {/* ── Docked Bottom Nav Bar (Mobile Web — non-overlapping) ── */}
       {!hideMobileDock && (
-        <div className="md:hidden fixed bottom-0 inset-x-0 z-30 pointer-events-none px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <nav
-            aria-label="Mobile Navigation"
-            className={`pointer-events-auto max-w-md mx-auto rounded-full backdrop-blur-2xl border flex items-center justify-around px-2 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.14)] transition-colors ${
-              isImmersiveSanctuary
-                ? 'bg-[#120e24]/90 border-white/15'
-                : 'bg-white/90 dark:bg-[#14141f]/90 border-gray-200/80 dark:border-white/10'
-            }`}
-          >
+        <nav
+          aria-label="Mobile Navigation"
+          className={`md:hidden fixed bottom-0 inset-x-0 z-30 border-t backdrop-blur-xl pb-[env(safe-area-inset-bottom)] transition-colors ${
+            isImmersiveSanctuary
+              ? 'bg-[#0b0818]/95 border-white/10'
+              : 'bg-white/95 dark:bg-[#0d0d15]/95 border-gray-200/80 dark:border-white/10'
+          }`}
+        >
+          <div className="max-w-md mx-auto flex items-center justify-around px-2 py-1.5">
             {mobileBottomNavItems.map(({ href, label, Icon, protected: isProtected }) => {
               const isActive = pathname === href || pathname.startsWith(href + '/')
               const badgeCount =
-                href === '/notifications' ? unreadNotifications : href === '/inbox' ? unreadMessages : 0
+                href === '/notifications' && !pathname.startsWith('/notifications')
+                  ? unreadNotifications
+                  : href === '/inbox' && !pathname.startsWith('/inbox')
+                  ? unreadMessages
+                  : 0
 
               if (!currentUser && isProtected) {
                 return (
@@ -422,8 +434,8 @@ export default function AppShell({
                 </Link>
               )
             })}
-          </nav>
-        </div>
+          </div>
+        </nav>
       )}
 
       {currentUser?.id && <GlobalCallListener currentUserId={currentUser.id} />}

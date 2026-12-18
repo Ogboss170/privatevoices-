@@ -208,61 +208,30 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
     <View
       style={[
         styles.outerContainer,
-        { paddingBottom: Math.max(insets.bottom + 6, 16) },
+        {
+          backgroundColor: isDark ? '#0e0e14' : '#ffffff',
+          borderTopColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
+          paddingBottom: Math.max(insets.bottom, 8),
+        },
       ]}
-      pointerEvents="box-none"
     >
-      {/* Shadow lives outside overflow:hidden so it renders on iOS */}
-      <View
-        style={[
-          styles.shadow,
-          {
-            shadowColor: isDark ? '#000000' : 'rgba(0, 0, 0, 0.12)',
-            shadowOpacity: isDark ? 0.45 : 0.16,
-          },
-        ]}
-      >
-        <View
-          style={[
-            styles.floatingBarWrapper,
-            {
-              borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
-              backgroundColor: isDark ? '#121212' : '#ffffff',
-            },
-          ]}
-        >
-          <BlurView
-            intensity={Platform.OS === 'ios' ? (isDark ? 70 : 80) : 95}
-            tint={isDark ? 'dark' : 'light'}
-            style={[
-              styles.blurContainer,
-              {
-                backgroundColor: isDark
-                  ? Platform.OS === 'android' ? 'rgba(18, 18, 18, 0.96)' : 'rgba(18, 18, 18, 0.75)'
-                  : Platform.OS === 'android' ? 'rgba(255, 255, 255, 0.96)' : 'rgba(255, 255, 255, 0.85)',
-              },
-            ]}
-          >
-            <View style={styles.tabsRow}>
-              {orderedRoutes.map((route) => {
-                const isFocused = state.routes[state.index].key === route.key
-                const hasBadge  = route.name === 'inbox'
-                return (
-                  <AnimatedTabItem
-                    key={route.key}
-                    routeName={route.name}
-                    isFocused={isFocused}
-                    hasBadge={hasBadge}
-                    onPress={() => handlePress(route)}
-                    isDark={isDark}
-                    themeColors={themeColors}
-                    t={t}
-                  />
-                )
-              })}
-            </View>
-          </BlurView>
-        </View>
+      <View style={styles.tabsRow}>
+        {orderedRoutes.map((route) => {
+          const isFocused = state.routes[state.index].key === route.key
+          const hasBadge = false
+          return (
+            <AnimatedTabItem
+              key={route.key}
+              routeName={route.name}
+              isFocused={isFocused}
+              hasBadge={hasBadge}
+              onPress={() => handlePress(route)}
+              isDark={isDark}
+              themeColors={themeColors}
+              t={t}
+            />
+          )
+        })}
       </View>
     </View>
   )
@@ -271,36 +240,10 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
 // ─── Styles ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   outerContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-  },
-  shadow: {
-    width: '92%',
-    maxWidth: 440,
-    borderRadius: 28,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.42,
-    shadowRadius: 18,
-    elevation: 16,
-  },
-  floatingBarWrapper: {
-    borderRadius: 28,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.16)',
-  },
-  blurContainer: {
-    height: 68,
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-    backgroundColor:
-      Platform.OS === 'android'
-        ? 'rgba(10, 18, 36, 0.96)'
-        : 'rgba(10, 18, 36, 0.70)',
+    width: '100%',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 6,
+    paddingHorizontal: 8,
   },
   tabsRow: {
     flexDirection: 'row',
