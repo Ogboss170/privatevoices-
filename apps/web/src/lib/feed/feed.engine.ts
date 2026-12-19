@@ -59,10 +59,10 @@ export class FeedAlgorithmEngine {
 
     // 1. STEP 1: Authorization, Privacy & Moderation Filter
     const safePosts = rawPosts.filter((post) => {
-      if (!post || !post.id || !post.author_id) return false
+      if (!post || !post.id || (!post.author_id && !post.is_masked)) return false
 
       // Author anti-abuse check
-      if (blockMuteSet.has(post.author_id)) return false
+      if (post.author_id && blockMuteSet.has(post.author_id)) return false
       if (hiddenSet.has(post.id)) return false
 
       // Moderation Gate
@@ -148,7 +148,7 @@ export class FeedAlgorithmEngine {
       const engagementScore = rawEngagement / Math.pow(ageHours + 2, 1.2)
 
       // Signal 3: Relationship / Author Affinity
-      const authorAffinity = userAffinityScores.get(post.author_id) || 0
+      const authorAffinity = post.author_id ? userAffinityScores.get(post.author_id) || 0 : 0
 
       // Signal 4: Community Relevance
       let commScore = 0
@@ -193,7 +193,8 @@ export class FeedAlgorithmEngine {
     let consecutiveCommCount = 0
 
     for (const post of scoredPosts) {
-      const authorCount = authorPostCounts.get(post.author_id) || 0
+      const authorKey = post.author_id || (post.is_masked ? (post.masked_author_hash || post.masked_persona || post.id) : post.id)
+      const authorCount = authorPostCounts.get(authorKey) || 0
       const commId = post.community_id || null
       const commCount = commId ? communityPostCounts.get(commId) || 0 : 0
 
@@ -209,7 +210,7 @@ export class FeedAlgorithmEngine {
       }
 
       diverseFeed.push(post)
-      authorPostCounts.set(post.author_id, authorCount + 1)
+      authorPostCounts.set(authorKey, authorCount + 1)
       if (commId) {
         communityPostCounts.set(commId, commCount + 1)
         if (commId === lastCommunityId) {
