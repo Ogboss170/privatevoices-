@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { View, Text, ActivityIndicator, TouchableOpacity, StyleSheet } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { ArrowLeft } from 'lucide-react-native'
-import type { Post } from '@private-voices/shared'
+import { extractPostMediaAndCleanContent, type Post } from '@private-voices/shared'
 import { supabase } from '../lib/supabase'
 import { fetchReelsQueue } from '../lib/reelsQueue'
 import { MobileReelsModal } from '../components/MobileReelsModal'
@@ -49,6 +49,12 @@ export default function MobileReelsScreen() {
         }
 
         if (row?.video_url && active) {
+          const { content: cleanContent, imageUrls, videoUrl } = extractPostMediaAndCleanContent(
+            row.content,
+            row.image_urls,
+            null,
+            row.video_url
+          )
           const immediatePost: Post = {
             id: row.id,
             authorId: row.author_id ?? '',
@@ -63,9 +69,9 @@ export default function MobileReelsScreen() {
               followingCount: 0,
               postCount: 0,
             },
-            content: row.content || '',
-            imageUrls: row.image_urls || [],
-            videoUrl: row.video_url,
+            content: cleanContent,
+            imageUrls,
+            videoUrl: videoUrl || row.video_url,
             hashtags: [],
             likeCount: 0,
             commentCount: 0,

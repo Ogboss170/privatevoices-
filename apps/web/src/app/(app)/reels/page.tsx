@@ -3,7 +3,7 @@
 import React, { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Loader2, ArrowLeft } from 'lucide-react'
-import type { Post } from '@private-voices/shared'
+import { extractPostMediaAndCleanContent, type Post } from '@private-voices/shared'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import ReelsViewerModal from '@/components/feed/ReelsViewerModal'
 import { fetchReelsQueue } from '@/lib/reelsQueue'
@@ -51,6 +51,12 @@ function ReelsPageContent(): React.JSX.Element {
         }
 
         if (row?.video_url && active) {
+          const { content: cleanContent, imageUrls, videoUrl } = extractPostMediaAndCleanContent(
+            row.content,
+            row.image_urls,
+            null,
+            row.video_url
+          )
           const immediatePost: Post = {
             id: row.id,
             authorId: row.author_id ?? '',
@@ -65,9 +71,9 @@ function ReelsPageContent(): React.JSX.Element {
               followingCount: 0,
               postCount: 0,
             },
-            content: row.content || '',
-            imageUrls: row.image_urls || [],
-            videoUrl: row.video_url,
+            content: cleanContent,
+            imageUrls,
+            videoUrl: videoUrl || row.video_url,
             hashtags: [],
             likeCount: 0,
             commentCount: 0,

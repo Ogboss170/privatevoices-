@@ -1,4 +1,4 @@
-import type { Post } from '@private-voices/shared'
+import { extractPostMediaAndCleanContent, type Post } from '@private-voices/shared'
 
 /**
  * Loads the "next videos" queue shown after the tapped video in the full-screen
@@ -66,6 +66,12 @@ export async function fetchReelsQueue(
 
   return rows.map((row): Post => {
     const author = row.author_id ? profileMap.get(row.author_id) : null
+    const { content: cleanContent, imageUrls, videoUrl } = extractPostMediaAndCleanContent(
+      row.content,
+      row.image_urls,
+      null,
+      row.video_url
+    )
     return {
       id: row.id,
       authorId: row.author_id ?? '',
@@ -80,9 +86,9 @@ export async function fetchReelsQueue(
         followingCount: 0,
         postCount: 0,
       },
-      content: row.content || '',
-      imageUrls: row.image_urls || [],
-      videoUrl: row.video_url,
+      content: cleanContent,
+      imageUrls,
+      videoUrl: videoUrl || row.video_url,
       hashtags: [],
       likeCount: likeCounts.get(row.id) ?? 0,
       commentCount: commentCounts.get(row.id) ?? 0,
