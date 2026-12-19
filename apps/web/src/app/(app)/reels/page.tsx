@@ -24,96 +24,120 @@ function ReelsPageContent(): React.JSX.Element {
     async function loadReels() {
       setLoading(true)
       try {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser()
-        const uid = user?.id ?? null
+        const cols =
+          'id, author_id, content, video_url, image_urls, is_masked, masked_persona, created_at, updated_at'
+
+        // Run auth + first video lookup in parallel so video playback starts immediately
+        const [authRes, firstRowRes] = await Promise.all([
+          supabase.auth.getUser(),
+          targetId
+            ? supabase.from('posts_public').select(cols).eq('id', targetId).maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
+        ])
+
+        const uid = authRes.data?.user?.id ?? null
         if (active) setCurrentUserId(uid)
 
-        let firstPost: Post | null = null
-        if (targetId) {
-          const cols =
-            'id, author_id, content, video_url, image_urls, is_masked, masked_persona, created_at, updated_at'
-          let row: any = null
-          const pubRes = await supabase
-            .from('posts_public')
+        let row: any = firstRowRes.data
+        if (targetId && (!row || firstRowRes.error)) {
+          const baseRes = await supabase
+            .from('posts')
             .select(cols)
             .eq('id', targetId)
             .maybeSingle()
-
-          if (!pubRes.error && pubRes.data) {
-            row = pubRes.data
-          } else {
-            const baseRes = await supabase
-              .from('posts')
-              .select(cols)
-              .eq('id', targetId)
-              .maybeSingle()
-            if (baseRes.data) {
-              row = baseRes.data.is_masked ? { ...baseRes.data, author_id: null } : baseRes.data
-            }
-          }
-
-          if (row?.video_url) {
-            let author: any = null
-            if (row.author_id && !row.is_masked) {
-              const { data: prof } = await supabase
-                .from('profiles')
-                .select('id, username, display_name, avatar_url, is_private')
-                .eq('id', row.author_id)
-                .maybeSingle()
-              author = prof
-            }
-
-            const [{ count: likeCount }, { count: commentCount }, myLikeRes] = await Promise.all([
-              supabase.from('likes').select('*', { count: 'exact', head: true }).eq('post_id', row.id),
-              supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', row.id),
-              uid
-                ? supabase
-                    .from('likes')
-                    .select('post_id')
-                    .match({ post_id: row.id, user_id: uid })
-                    .maybeSingle()
-                : Promise.resolve({ data: null }),
-            ])
-
-            firstPost = {
-              id: row.id,
-              authorId: row.author_id ?? '',
-              author: {
-                id: author?.id ?? '',
-                username: author?.username ?? 'user',
-                displayName: author?.display_name || author?.username || 'User',
-                avatarUrl: author?.avatar_url ?? null,
-                bio: null,
-                isPrivate: !!author?.is_private,
-                followerCount: 0,
-                followingCount: 0,
-                postCount: 0,
-              },
-              content: row.content || '',
-              imageUrls: row.image_urls || [],
-              videoUrl: row.video_url,
-              hashtags: [],
-              likeCount: likeCount ?? 0,
-              commentCount: commentCount ?? 0,
-              repostCount: 0,
-              viewCount: 0,
-              isLikedByMe: !!myLikeRes.data,
-              isSavedByMe: false,
-              isRepostedByMe: false,
-              isMasked: !!row.is_masked,
-              maskedPersona: row.masked_persona || null,
-              createdAt: row.created_at,
-              updatedAt: row.updated_at ?? row.created_at,
-            } as Post
+          if (baseRes.data) {
+            row = baseRes.data.is_masked ? { ...baseRes.data, author_id: null } : baseRes.data
           }
         }
 
-        const extra = await fetchReelsQueue(supabase, targetId || '00000000-0000-0000-0000-000000000000', uid)
-        if (!active) return
-        const combined = firstPost ? [firstPost, ...extra] : extra
-        setQueue(combined)
+        if (row?.video_url && active) {
+          const immediatePost: Post = {
+            id: row.id,
+            authorId: row.author_id ?? '',
+            author: {
+              id: row.author_id ?? '',
+              username: row.is_masked ? 'masked' : 'user',
+              displayName: row.is_masked ? row.masked_persona || 'Masked Voice' : 'Creator',
+              avatarUrl: null,
+              bio: null,
+              isPrivate: false,
+              followerCount: 0,
+              followingCount: 0,
+              postCount: 0,
+            },
+            content: row.content || '',
+            imageUrls: row.image_urls || [],
+            videoUrl: row.video_url,
+            hashtags: [],
+            likeCount: 0,
+            commentCount: 0,
+            repostCount: 0,
+            viewCount: 0,
+            isLikedByMe: false,
+            isSavedByMe: false,
+            isRepostedByMe: false,
+            isMasked: !!row.is_masked,
+            maskedPersona: row.masked_persona || null,
+            createdAt: row.created_at,
+            updatedAt: row.updated_at ?? row.created_at,
+          } as Post
+
+          // Render video immediately without waiting for counts or next-video queue
+          setQueue([immediatePost])
+          setLoading(false)
+
+          // Hydrate author + counts + swipe queue in the background
+          Promise.all([
+            row.author_id && !row.is_masked
+              ? supabase
+                  .from('profiles')
+                  .select('id, username, display_name, avatar_url, is_private')
+                  .eq('id', row.author_id)
+                  .maybeSingle()
+              : Promise.resolve({ data: null }),
+            supabase.from('likes').select('*', { count: 'exact', head: true }).eq('post_id', row.id),
+            supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', row.id),
+            uid
+              ? supabase
+                  .from('likes')
+                  .select('post_id')
+                  .match({ post_id: row.id, user_id: uid })
+                  .maybeSingle()
+              : Promise.resolve({ data: null }),
+            fetchReelsQueue(supabase, row.id, uid, 8),
+          ])
+            .then(([profRes, likesRes, commentsRes, myLikeRes, extra]) => {
+              if (!active) return
+              const author = profRes.data as any
+              const hydrated: Post = {
+                ...immediatePost,
+                author: author
+                  ? {
+                      ...immediatePost.author,
+                      id: author.id,
+                      username: author.username || 'user',
+                      displayName: author.display_name || author.username || 'User',
+                      avatarUrl: author.avatar_url ?? null,
+                    }
+                  : immediatePost.author,
+                likeCount: likesRes.count ?? 0,
+                commentCount: commentsRes.count ?? 0,
+                isLikedByMe: !!myLikeRes.data,
+              }
+              setQueue([hydrated, ...extra])
+            })
+            .catch(() => {})
+          return
+        }
+
+        // Direct /reels visit with no ?v= param
+        const extra = await fetchReelsQueue(
+          supabase,
+          '00000000-0000-0000-0000-000000000000',
+          uid,
+          8
+        )
+        if (active) setQueue(extra)
       } catch {
         if (active) setQueue([])
       } finally {
