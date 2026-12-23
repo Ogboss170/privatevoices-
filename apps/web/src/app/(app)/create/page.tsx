@@ -166,6 +166,13 @@ function CreatePostContent(): React.JSX.Element {
     const incoming = Array.from(files)
     const firstVideo = incoming.find((f) => f.type.startsWith('video/'))
     if (firstVideo) {
+      if (firstVideo.size > 104_857_600) {
+        e.target.value = ''
+        const msg = 'Video exceeds the 100MB upload limit. Please choose a smaller clip.'
+        setVideoError(msg)
+        toast(msg)
+        return
+      }
       const nextUrl = URL.createObjectURL(firstVideo)
       e.target.value = ''
       setVideoError(null)
@@ -371,6 +378,11 @@ function CreatePostContent(): React.JSX.Element {
         uploadedVideoUrl = pub.publicUrl
       } else {
         console.error('Failed to upload video:', vErr)
+        const msg = `Video upload failed: ${vErr.message}`
+        setVideoError(msg)
+        toast(msg)
+        setLoading(false)
+        return
       }
       setUploadProgress(85)
     }
@@ -403,7 +415,7 @@ function CreatePostContent(): React.JSX.Element {
 
     let insertPayload: any = {
       author_id: userRes.user.id,
-      content: (contentWithTopic || (uploadedVideoUrl ? '🎥 Video post' : 'Voice attachment')) + (uploadedVideoUrl ? `\n\n${uploadedVideoUrl}` : ''),
+      content: contentWithTopic || (uploadedVideoUrl ? '🎥 Video post' : 'Voice attachment'),
       image_urls: uploadedUrls,
       moderation_status: evalResult.action,
       is_sensitive: evalResult.isSensitive || false,

@@ -155,7 +155,6 @@ export default function CreateScreen() {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images', 'videos'],
       allowsMultipleSelection: true,
-      allowsEditing: true,
       quality: 0.8,
       videoMaxDuration: 60,
     })
@@ -272,14 +271,19 @@ export default function CreateScreen() {
     if (videoUri) {
       try {
         const ext = videoUri.split('.').pop()?.split('?')[0]?.toLowerCase() || 'mp4'
-        const vName = `${user.user.id}/video_${Date.now()}.${ext}`
-        const response = await fetch(videoUri)
-        const blob = await response.blob()
-        const arrayBuffer = await new Response(blob).arrayBuffer()
+        const safeExt = ['mp4', 'mov', 'webm'].includes(ext) ? ext : 'mp4'
+        const contentType = safeExt === 'mov' ? 'video/quicktime' : safeExt === 'webm' ? 'video/webm' : 'video/mp4'
+        const vName = `${user.user.id}/video_${Date.now()}.${safeExt}`
+        const formData = new FormData()
+        formData.append('file', {
+          uri: videoUri,
+          name: `video.${safeExt}`,
+          type: contentType,
+        } as any)
         const { error: vErr } = await supabase.storage
           .from('post-media')
-          .upload(vName, arrayBuffer, {
-            contentType: ext === 'mov' ? 'video/quicktime' : ext === 'webm' ? 'video/webm' : 'video/mp4',
+          .upload(vName, formData, {
+            contentType,
             upsert: true,
           })
         if (!vErr) {
@@ -287,9 +291,15 @@ export default function CreateScreen() {
           uploadedVideoUrl = pub.publicUrl
         } else {
           console.error('Mobile video upload error:', vErr)
+          Alert.alert('Video Upload Failed', vErr.message || 'Could not upload video. Please try a smaller MP4/MOV clip.')
+          setLoading(false)
+          return
         }
-      } catch (e) {
-        console.error('Failed to read video buffer:', e)
+      } catch (e: any) {
+        console.error('Failed to upload video:', e)
+        Alert.alert('Video Upload Failed', e?.message || 'Could not read or upload this video.')
+        setLoading(false)
+        return
       }
     }
 
@@ -319,7 +329,7 @@ export default function CreateScreen() {
 
     let insertPayload: any = {
       author_id: user.user.id,
-      content: (finalContent || (uploadedVideoUrl ? '🎥 Video post' : uploadedUrls.length > 0 ? 'Voice attachment' : '')) + (uploadedVideoUrl ? `\n\n${uploadedVideoUrl}` : ''),
+      content: finalContent || (uploadedVideoUrl ? '🎥 Video post' : uploadedUrls.length > 0 ? 'Voice attachment' : ''),
       image_urls: uploadedUrls,
     }
 
