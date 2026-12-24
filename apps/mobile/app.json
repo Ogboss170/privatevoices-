@@ -39,11 +39,7 @@
         "MODIFY_AUDIO_SETTINGS",
         "READ_EXTERNAL_STORAGE",
         "WRITE_EXTERNAL_STORAGE"
-      ],
-      "notification": {
-        "icon": "./assets/images/notification-icon.png",
-        "color": "#6366f1"
-      }
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -69,7 +65,14 @@
           "organization": "fytro-kw"
         }
       ],
-      "@config-plugins/react-native-webrtc"
+      "@config-plugins/react-native-webrtc",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#6366f1"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
