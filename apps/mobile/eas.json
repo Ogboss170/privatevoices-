@@ -10,6 +10,7 @@
     },
     "preview": {
       "distribution": "internal",
+      "pnpm": "10.28.0",
       "android": {
         "buildType": "apk"
       },
@@ -19,6 +20,7 @@
     },
     "production": {
       "autoIncrement": true,
+      "pnpm": "10.28.0",
       "android": {
         "buildType": "app-bundle"
       }
