@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import {
   View,
   Text,
@@ -22,6 +22,7 @@ import {
   X,
   Send,
   Sparkles,
+  CornerDownRight,
 } from 'lucide-react-native'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../context/ThemeContext'
@@ -85,6 +86,8 @@ export function MobileThoughtStarter() {
   const [newComment, setNewComment] = useState('')
   const [submittingComment, setSubmittingComment] = useState(false)
   const [commentIsMasked, setCommentIsMasked] = useState(false)
+  const [replyingTo, setReplyingTo] = useState<PromptComment | null>(null)
+  const inputRef = useRef<TextInput | null>(null)
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -213,12 +216,13 @@ export function MobileThoughtStarter() {
     if (!currentPrompt || currentPrompt.id.startsWith('fallback-')) return
     setCommentsLoading(true)
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('prompt_comments')
         .select(`
           id,
           prompt_id,
           author_id,
+          parent_id,
           content,
           is_masked,
           masked_persona,
@@ -229,6 +233,26 @@ export function MobileThoughtStarter() {
         .eq('prompt_id', currentPrompt.id)
         .order('created_at', { ascending: true })
 
+      if (error && /parent_id/i.test(error.message)) {
+        const fallbackRes = await supabase
+          .from('prompt_comments')
+          .select(`
+            id,
+            prompt_id,
+            author_id,
+            content,
+            is_masked,
+            masked_persona,
+            created_at,
+            updated_at,
+            author:profiles!prompt_comments_author_id_fkey(id, username, display_name, avatar_url)
+          `)
+          .eq('prompt_id', currentPrompt.id)
+          .order('created_at', { ascending: true })
+        data = fallbackRes.data as any
+        error = fallbackRes.error
+      }
+
       if (!error && data) {
         const mapped: PromptComment[] = data.map((c: any) => {
           const authorObj = Array.isArray(c.author) ? c.author[0] : c.author
@@ -236,6 +260,7 @@ export function MobileThoughtStarter() {
             id: c.id,
             promptId: c.prompt_id,
             authorId: c.author_id,
+            parentId: c.parent_id ?? null,
             content: c.content,
             isMasked: c.is_masked,
             maskedPersona: c.masked_persona,
@@ -357,12 +382,18 @@ export function MobileThoughtStarter() {
     if (currentPrompt.id.startsWith('fallback-')) return
 
     setSubmittingComment(true)
+    const replyTargetName = replyingTo
+      ? replyingTo.isMasked
+        ? replyingTo.maskedPersona || 'Masked Voice'
+        : replyingTo.author?.displayName || 'Member'
+      : null
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('prompt_comments')
         .insert({
           prompt_id: currentPrompt.id,
           author_id: currentUserId,
+          parent_id: replyingTo?.id ?? null,
           content: newComment.trim(),
           is_masked: commentIsMasked,
           masked_persona: commentIsMasked ? 'Thoughtful Owl' : null,
@@ -371,6 +402,7 @@ export function MobileThoughtStarter() {
           id,
           prompt_id,
           author_id,
+          parent_id,
           content,
           is_masked,
           masked_persona,
@@ -380,12 +412,42 @@ export function MobileThoughtStarter() {
         `)
         .single()
 
+      if (error && /parent_id/i.test(error.message)) {
+        const fallbackContent = replyTargetName
+          ? `@${replyTargetName} ${newComment.trim()}`
+          : newComment.trim()
+        const retry = await supabase
+          .from('prompt_comments')
+          .insert({
+            prompt_id: currentPrompt.id,
+            author_id: currentUserId,
+            content: fallbackContent,
+            is_masked: commentIsMasked,
+            masked_persona: commentIsMasked ? 'Thoughtful Owl' : null,
+          })
+          .select(`
+            id,
+            prompt_id,
+            author_id,
+            content,
+            is_masked,
+            masked_persona,
+            created_at,
+            updated_at,
+            author:profiles!prompt_comments_author_id_fkey(id, username, display_name, avatar_url)
+          `)
+          .single()
+        data = retry.data as any
+        error = retry.error
+      }
+
       if (!error && data) {
         const authorObj = Array.isArray(data.author) ? data.author[0] : data.author
         const addedComment: PromptComment = {
           id: data.id,
           promptId: data.prompt_id,
           authorId: data.author_id,
+          parentId: data.parent_id ?? replyingTo?.id ?? null,
           content: data.content,
           isMasked: data.is_masked,
           maskedPersona: data.masked_persona,
@@ -402,6 +464,7 @@ export function MobileThoughtStarter() {
         }
         setComments((prev) => [...prev, addedComment])
         setNewComment('')
+        setReplyingTo(null)
       }
     } catch {} finally {
       setSubmittingComment(false)
@@ -547,41 +610,89 @@ export function MobileThoughtStarter() {
             </View>
           ) : (
             <FlatList
-              data={comments}
+              data={(() => {
+                const byId = new Set(comments.map((c) => c.id))
+                return comments.filter((c) => !c.parentId || !byId.has(c.parentId))
+              })()}
               keyExtractor={(item) => item.id}
               contentContainerStyle={styles.commentsList}
-              renderItem={({ item }) => (
-                <View style={[styles.commentCard, { backgroundColor: isDark ? '#1e293b' : '#f8fafc', borderColor: isDark ? '#334155' : '#e2e8f0' }]}>
-                  <View style={styles.commentHeader}>
-                    <View style={styles.authorRow}>
-                      <View style={styles.commentAvatar}>
-                        <Text style={styles.commentAvatarText}>
-                          {item.isMasked ? '🎭' : item.author?.displayName?.charAt(0).toUpperCase() || 'U'}
-                        </Text>
-                      </View>
-                      <Text style={[styles.commentAuthorName, { color: isDark ? '#f8fafc' : '#0f172a' }]}>
-                        {item.isMasked ? item.maskedPersona || 'Masked Voice' : item.author?.displayName || 'Member'}
-                      </Text>
-                      {item.isMasked && (
-                        <View style={styles.maskedBadge}>
-                          <Text style={styles.maskedBadgeText}>Masked</Text>
+              renderItem={({ item }) => {
+                const childReplies = comments.filter((c) => c.parentId === item.id)
+                const renderCard = (c: PromptComment, isReply = false) => (
+                  <View
+                    key={c.id}
+                    style={[
+                      styles.commentCard,
+                      {
+                        backgroundColor: isDark ? (isReply ? '#162033' : '#1e293b') : isReply ? '#f5f3ff' : '#f8fafc',
+                        borderColor: isDark ? '#334155' : isReply ? '#ddd6fe' : '#e2e8f0',
+                      },
+                    ]}
+                  >
+                    <View style={styles.commentHeader}>
+                      <View style={styles.authorRow}>
+                        <View style={styles.commentAvatar}>
+                          <Text style={styles.commentAvatarText}>
+                            {c.isMasked ? '🎭' : c.author?.displayName?.charAt(0).toUpperCase() || 'U'}
+                          </Text>
                         </View>
-                      )}
+                        <Text style={[styles.commentAuthorName, { color: isDark ? '#f8fafc' : '#0f172a' }]}>
+                          {c.isMasked ? c.maskedPersona || 'Masked Voice' : c.author?.displayName || 'Member'}
+                        </Text>
+                        {c.isMasked && (
+                          <View style={styles.maskedBadge}>
+                            <Text style={styles.maskedBadgeText}>Masked</Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text style={styles.commentTime}>
+                        {new Date(c.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+                      </Text>
                     </View>
-                    <Text style={styles.commentTime}>
-                      {new Date(item.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+                    <Text style={[styles.commentBody, { color: isDark ? '#cbd5e1' : '#334155' }]}>
+                      {c.content}
                     </Text>
+                    <TouchableOpacity
+                      style={styles.replyBtn}
+                      onPress={() => {
+                        setReplyingTo(c)
+                        setTimeout(() => inputRef.current?.focus(), 60)
+                      }}
+                    >
+                      <CornerDownRight size={12} color={ACCENT} />
+                      <Text style={styles.replyBtnText}>Reply</Text>
+                    </TouchableOpacity>
                   </View>
-                  <Text style={[styles.commentBody, { color: isDark ? '#cbd5e1' : '#334155' }]}>
-                    {item.content}
-                  </Text>
-                </View>
-              )}
+                )
+                return (
+                  <View>
+                    {renderCard(item, false)}
+                    {childReplies.length > 0 && (
+                      <View style={[styles.repliesWrap, { borderLeftColor: isDark ? '#4c1d95' : '#ddd6fe' }]}>
+                        {childReplies.map((r) => renderCard(r, true))}
+                      </View>
+                    )}
+                  </View>
+                )
+              }}
             />
           )}
 
           {/* Input Bar */}
           <View style={[styles.modalInputBar, { borderTopColor: isDark ? '#1e293b' : '#f1f5f9', backgroundColor: isDark ? '#0f172a' : '#ffffff' }]}>
+            {replyingTo && (
+              <View style={[styles.replyBanner, { backgroundColor: isDark ? 'rgba(124,58,237,0.16)' : '#f5f3ff' }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                  <CornerDownRight size={13} color={ACCENT} />
+                  <Text style={[styles.replyBannerText, { color: isDark ? '#e9d5ff' : '#4c1d95' }]} numberOfLines={1}>
+                    Replying to {replyingTo.isMasked ? replyingTo.maskedPersona || 'Masked Voice' : replyingTo.author?.displayName || 'Member'}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => setReplyingTo(null)} hitSlop={8}>
+                  <X size={14} color={ACCENT} />
+                </TouchableOpacity>
+              </View>
+            )}
             <View style={styles.inputOptionsRow}>
               <TouchableOpacity
                 style={[styles.maskToggleBtn, commentIsMasked && styles.maskToggleBtnActive]}
@@ -595,6 +706,7 @@ export function MobileThoughtStarter() {
 
             <View style={styles.inputRow}>
               <TextInput
+                ref={inputRef}
                 style={[styles.textInput, { backgroundColor: isDark ? '#1e293b' : '#f1f5f9', color: isDark ? '#ffffff' : '#0f172a' }]}
                 placeholder={commentIsMasked ? 'Reply pseudonymously...' : 'Add your reflection...'}
                 placeholderTextColor={isDark ? '#64748b' : '#94a3b8'}
@@ -803,6 +915,37 @@ const styles = StyleSheet.create({
   commentBody: {
     fontSize: 13,
     lineHeight: 18,
+  },
+  replyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+    alignSelf: 'flex-start',
+  },
+  replyBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: ACCENT,
+  },
+  repliesWrap: {
+    marginLeft: 18,
+    paddingLeft: 10,
+    borderLeftWidth: 2,
+    marginBottom: 8,
+  },
+  replyBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    marginBottom: 8,
+  },
+  replyBannerText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   centered: {
     flex: 1,

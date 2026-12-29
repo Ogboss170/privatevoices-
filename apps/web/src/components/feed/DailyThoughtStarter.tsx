@@ -17,6 +17,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  CornerDownRight,
 } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import type { DailyThoughtPrompt, PromptComment } from '@private-voices/shared'
@@ -78,6 +79,8 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
   const [submittingComment, setSubmittingComment] = useState(false)
   const [commentIsMasked, setCommentIsMasked] = useState(false)
   const [commentMaskedPersona, setCommentMaskedPersona] = useState('Thoughtful Owl')
+  const [replyingTo, setReplyingTo] = useState<PromptComment | null>(null)
+  const commentInputRef = React.useRef<HTMLTextAreaElement | null>(null)
 
   // Copy Link Alert State
   const [copiedLink, setCopiedLink] = useState(false)
@@ -237,12 +240,13 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
     setCommentsLoading(true)
 
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('prompt_comments')
         .select(`
           id,
           prompt_id,
           author_id,
+          parent_id,
           content,
           is_masked,
           masked_persona,
@@ -253,11 +257,32 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
         .eq('prompt_id', currentPrompt.id)
         .order('created_at', { ascending: true })
 
+      if (error && /parent_id/i.test(error.message)) {
+        const fallbackRes = await supabase
+          .from('prompt_comments')
+          .select(`
+            id,
+            prompt_id,
+            author_id,
+            content,
+            is_masked,
+            masked_persona,
+            created_at,
+            updated_at,
+            author:profiles!prompt_comments_author_id_fkey(id, username, display_name, avatar_url)
+          `)
+          .eq('prompt_id', currentPrompt.id)
+          .order('created_at', { ascending: true })
+        data = fallbackRes.data as any
+        error = fallbackRes.error
+      }
+
       if (!error && data) {
         const mapped: PromptComment[] = data.map((c: any) => ({
           id: c.id,
           promptId: c.prompt_id,
           authorId: c.author_id,
+          parentId: c.parent_id ?? null,
           content: c.content,
           isMasked: c.is_masked,
           maskedPersona: c.masked_persona,
@@ -404,30 +429,69 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
     }
 
     setSubmittingComment(true)
+    const replyTargetName = replyingTo
+      ? replyingTo.isMasked
+        ? replyingTo.maskedPersona || 'Masked Voice'
+        : replyingTo.author?.displayName || 'Member'
+      : null
     try {
-      const { data, error } = await supabase
+      const selectCols = `
+        id,
+        prompt_id,
+        author_id,
+        parent_id,
+        content,
+        is_masked,
+        masked_persona,
+        created_at,
+        updated_at,
+        author:profiles!prompt_comments_author_id_fkey(id, username, display_name, avatar_url)
+      `
+      const maskedPersonaVal = commentIsMasked
+        ? getScopedMaskPersona(currentUserId, `prompt:${currentPrompt.id}`)
+        : null
+
+      let { data, error } = await supabase
         .from('prompt_comments')
         .insert({
           prompt_id: currentPrompt.id,
           author_id: currentUserId,
+          parent_id: replyingTo?.id ?? null,
           content: newComment.trim(),
           is_masked: commentIsMasked,
-          masked_persona: commentIsMasked
-            ? getScopedMaskPersona(currentUserId, `prompt:${currentPrompt.id}`)
-            : null,
+          masked_persona: maskedPersonaVal,
         })
-        .select(`
-          id,
-          prompt_id,
-          author_id,
-          content,
-          is_masked,
-          masked_persona,
-          created_at,
-          updated_at,
-          author:profiles!prompt_comments_author_id_fkey(id, username, display_name, avatar_url)
-        `)
+        .select(selectCols)
         .single()
+
+      if (error && /parent_id/i.test(error.message)) {
+        const fallbackContent = replyTargetName
+          ? `@${replyTargetName} ${newComment.trim()}`
+          : newComment.trim()
+        const retry = await supabase
+          .from('prompt_comments')
+          .insert({
+            prompt_id: currentPrompt.id,
+            author_id: currentUserId,
+            content: fallbackContent,
+            is_masked: commentIsMasked,
+            masked_persona: maskedPersonaVal,
+          })
+          .select(`
+            id,
+            prompt_id,
+            author_id,
+            content,
+            is_masked,
+            masked_persona,
+            created_at,
+            updated_at,
+            author:profiles!prompt_comments_author_id_fkey(id, username, display_name, avatar_url)
+          `)
+          .single()
+        data = retry.data as any
+        error = retry.error
+      }
 
       if (!error && data) {
         const authorObj = Array.isArray(data.author) ? data.author[0] : data.author
@@ -435,6 +499,7 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
           id: data.id,
           promptId: data.prompt_id,
           authorId: data.author_id,
+          parentId: data.parent_id ?? replyingTo?.id ?? null,
           content: data.content,
           isMasked: data.is_masked,
           maskedPersona: data.masked_persona,
@@ -611,59 +676,137 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
-              {comments.map((comment) => (
-                <div
-                  key={comment.id}
-                  className="p-3 rounded-2xl bg-white/70 dark:bg-slate-900/60 border border-amber-200/40 dark:border-slate-800 text-xs shadow-2xs space-y-1.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold text-[10px] overflow-hidden">
-                        {comment.isMasked ? (
-                          '🎭'
-                        ) : comment.author?.avatarUrl ? (
-                          <Image
-                            src={comment.author.avatarUrl}
-                            alt={comment.author.displayName}
-                            width={24}
-                            height={24}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          comment.author?.displayName?.charAt(0).toUpperCase() || 'U'
-                        )}
-                      </div>
-                      <span className="font-bold text-gray-900 dark:text-gray-100">
-                        {comment.isMasked
-                          ? comment.maskedPersona || 'Masked Voice'
-                          : comment.author?.displayName || 'Community Member'}
-                      </span>
-                      {comment.isMasked && (
-                        <span className="text-[10px] bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 px-1.5 py-0.2 rounded-full font-semibold">
-                          Masked
+            <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+              {(() => {
+                const byId = new Set(comments.map((c) => c.id))
+                const repliesMap = new Map<string, PromptComment[]>()
+                const topLevel: PromptComment[] = []
+                for (const c of comments) {
+                  if (c.parentId && byId.has(c.parentId)) {
+                    const list = repliesMap.get(c.parentId) || []
+                    list.push(c)
+                    repliesMap.set(c.parentId, list)
+                  } else {
+                    topLevel.push(c)
+                  }
+                }
+                const renderCard = (comment: PromptComment, isReply = false) => {
+                  const displayName = comment.isMasked
+                    ? comment.maskedPersona || 'Masked Voice'
+                    : comment.author?.displayName || 'Community Member'
+                  return (
+                    <div
+                      key={comment.id}
+                      className={`p-3 rounded-2xl border text-xs shadow-2xs space-y-1.5 ${
+                        isReply
+                          ? 'bg-purple-50/60 dark:bg-slate-900/45 border-purple-200/50 dark:border-purple-900/40'
+                          : 'bg-white/70 dark:bg-slate-900/60 border-amber-200/40 dark:border-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-6 h-6 rounded-full bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold text-[10px] overflow-hidden">
+                            {comment.isMasked ? (
+                              '🎭'
+                            ) : comment.author?.avatarUrl ? (
+                              <Image
+                                src={comment.author.avatarUrl}
+                                alt={comment.author.displayName}
+                                width={24}
+                                height={24}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              comment.author?.displayName?.charAt(0).toUpperCase() || 'U'
+                            )}
+                          </div>
+                          <span className="font-bold text-gray-900 dark:text-gray-100">
+                            {displayName}
+                          </span>
+                          {comment.isMasked && (
+                            <span className="text-[10px] bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 px-1.5 py-0.2 rounded-full font-semibold">
+                              Masked
+                            </span>
+                          )}
+                        </div>
+
+                        <span className="text-[10px] text-gray-400">
+                          {new Date(comment.createdAt).toLocaleDateString([], {
+                            month: 'short',
+                            day: 'numeric',
+                          })}
                         </span>
+                      </div>
+
+                      <p className="text-gray-800 dark:text-gray-200 leading-relaxed pl-8">
+                        {comment.content}
+                      </p>
+
+                      <div className="pl-8 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplyingTo(comment)
+                            setTimeout(() => commentInputRef.current?.focus(), 40)
+                          }}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-700 dark:text-purple-300 hover:text-purple-900 dark:hover:text-purple-200 cursor-pointer"
+                        >
+                          <CornerDownRight size={11} />
+                          <span>Reply</span>
+                        </button>
+                      </div>
+                    </div>
+                  )
+                }
+
+                return topLevel.map((comment) => {
+                  const childReplies = repliesMap.get(comment.id) || []
+                  return (
+                    <div key={comment.id} className="space-y-1.5">
+                      {renderCard(comment, false)}
+                      {childReplies.length > 0 && (
+                        <div className="ml-5 pl-3 border-l-2 border-purple-200/70 dark:border-purple-800/50 space-y-1.5">
+                          {childReplies.map((r) => renderCard(r, true))}
+                        </div>
                       )}
                     </div>
-
-                    <span className="text-[10px] text-gray-400">
-                      {new Date(comment.createdAt).toLocaleDateString([], {
-                        month: 'short',
-                        day: 'numeric',
-                      })}
-                    </span>
-                  </div>
-
-                  <p className="text-gray-800 dark:text-gray-200 leading-relaxed pl-8">
-                    {comment.content}
-                  </p>
-                </div>
-              ))}
+                  )
+                })
+              })()}
             </div>
           )}
 
           {/* New Comment Composer Form */}
-          <form onSubmit={handleSubmitComment} className="pt-1 space-y-2">
+          <form
+            onSubmit={async (e) => {
+              await handleSubmitComment(e)
+              setReplyingTo(null)
+            }}
+            className="pt-1 space-y-2"
+          >
+            {replyingTo && (
+              <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-purple-500/10 border border-purple-300/40 dark:border-purple-700/40 text-[11px] text-purple-900 dark:text-purple-200">
+                <span className="flex items-center gap-1.5 font-medium truncate">
+                  <CornerDownRight size={12} className="text-purple-600 dark:text-purple-400 shrink-0" />
+                  <span>
+                    Replying to{' '}
+                    <strong>
+                      {replyingTo.isMasked
+                        ? replyingTo.maskedPersona || 'Masked Voice'
+                        : replyingTo.author?.displayName || 'Community Member'}
+                    </strong>
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setReplyingTo(null)}
+                  className="p-0.5 rounded-full hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 cursor-pointer"
+                  aria-label="Cancel reply"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            )}
             <div className="flex items-center justify-between text-[11px]">
               <span className="text-gray-500 dark:text-gray-400 font-medium">Add your perspective</span>
 
@@ -700,6 +843,7 @@ export default function DailyThoughtStarter(): React.JSX.Element | null {
 
             <div className="flex items-end gap-2">
               <textarea
+                ref={commentInputRef}
                 rows={1}
                 placeholder={
                   commentIsMasked

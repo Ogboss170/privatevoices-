@@ -910,6 +910,7 @@ export interface PromptComment {
   id: string;
   promptId: string;
   authorId: string;
+  parentId?: string | null;
   content: string;
   isMasked: boolean;
   maskedPersona: string | null;
