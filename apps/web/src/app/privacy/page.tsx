@@ -158,9 +158,9 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section className="space-y-2">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">7. Children&apos;s Privacy &amp; Age Screening (NDPA Section 31)</h2>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">7. Children&apos;s Privacy &amp; Age Screening (18+)</h2>
               <p>
-                Private Voices is not intended for children under 13 (or under the applicable age of digital consent in your jurisdiction; in Nigeria, verifiable parental or guardian consent is required for minors under <strong>NDPA 2023 Section 31</strong>). We enforce an explicit age confirmation gate during registration and do not knowingly collect personal data from underage children without required consent.
+                Private Voices is intended strictly for users aged 18 and older. We enforce an explicit 18+ age confirmation gate during registration and do not knowingly collect personal data from anyone under 18.
               </p>
             </section>
 

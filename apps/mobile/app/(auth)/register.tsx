@@ -263,11 +263,11 @@ export default function RegisterScreen() {
 
   async function handleRegister() {
     if (!hasConfirmedAge) {
-      Alert.alert('Age Confirmation Required', 'Please confirm you are at least 13 years old (or have parental consent under NDPA Section 31).')
+      Alert.alert('Age Confirmation Required', 'Please confirm that you are at least 18 years old.')
       return
     }
     if (!hasConsented) {
-      Alert.alert('Terms Required', 'Please accept the Terms & Conditions and Privacy Policy.')
+      Alert.alert('Terms Required', 'Please read and agree to the Terms & Conditions and Privacy Policy of Private Voices.')
       return
     }
     if (!email || !password || !username || !displayName) {
@@ -593,7 +593,7 @@ export default function RegisterScreen() {
               {hasConfirmedAge && <Check size={14} color="#fff" />}
             </View>
             <Text style={styles.consentText}>
-              I confirm I am at least 13 years old (or have parental consent under NDPA Section 31).
+              I confirm that I am at least <Text style={{ fontWeight: '700' }}>18 years old</Text>.
             </Text>
           </TouchableOpacity>
 
@@ -606,7 +606,8 @@ export default function RegisterScreen() {
               {hasConsented && <Check size={14} color="#fff" />}
             </View>
             <Text style={styles.consentText}>
-              I agree to the Terms & Conditions and Privacy Policy.
+              I have read and agree to the <Text style={{ fontWeight: '700' }}>Terms & Conditions</Text> and{' '}
+              <Text style={{ fontWeight: '700' }}>Privacy Policy</Text> of Private Voices.
             </Text>
           </TouchableOpacity>
 

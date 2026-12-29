@@ -408,11 +408,11 @@ function RegisterForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!hasConfirmedAge) {
-      setError('Please confirm that you meet the minimum age requirement (13+, or 18+ / parental consent under NDPA Section 31).')
+      setError('Please confirm that you are at least 18 years old.')
       return
     }
     if (!hasConsented) {
-      setError('You must accept the Terms & Conditions and Privacy Policy to proceed.')
+      setError('You must read and agree to the Terms & Conditions and Privacy Policy of Private Voices to proceed.')
       return
     }
 
@@ -923,7 +923,7 @@ function RegisterForm() {
               className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
             />
             <span className="text-xs text-gray-600 leading-normal">
-              I confirm that I am at least <strong>13 years old</strong> (or have verified parental/guardian consent where required under applicable law, including NDPA Section 31).
+              I confirm that I am at least <strong>18 years old</strong>.
             </span>
           </label>
 
@@ -935,11 +935,11 @@ function RegisterForm() {
               className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
             />
             <span className="text-xs text-gray-600 leading-normal">
-              I agree to the{' '}
+              I have read and agree to the{' '}
               <button
                 type="button"
                 onClick={() => setLegalModal('terms')}
-                className="text-brand-600 hover:underline font-medium"
+                className="text-brand-600 hover:underline font-bold"
               >
                 Terms & Conditions
               </button>{' '}
@@ -947,10 +947,11 @@ function RegisterForm() {
               <button
                 type="button"
                 onClick={() => setLegalModal('privacy')}
-                className="text-brand-600 hover:underline font-medium"
+                className="text-brand-600 hover:underline font-bold"
               >
                 Privacy Policy
-              </button>.
+              </button>{' '}
+              of Private Voices.
             </span>
           </label>
         </div>
@@ -996,7 +997,7 @@ function RegisterForm() {
                 <>
                   <p className="font-semibold text-gray-900">Welcome to Private Voices.</p>
                   <p><strong>1. Acceptance of Terms:</strong> By creating an account or using Private Voices, you agree to comply with and be bound by these Terms & Conditions.</p>
-                  <p><strong>2. Age Requirement:</strong> You confirm that you meet the minimum legal age requirement (at least 13 years old or age of consent in your jurisdiction) to access Private Voices.</p>
+                  <p><strong>2. Age Requirement:</strong> You confirm that you are at least 18 years old to access Private Voices.</p>
                   <p><strong>3. Privacy & One-Way Whispers:</strong> Anonymous Whispers are strictly one-way communications designed for safety. Harassment, hate speech, illegal activities, and spam are strictly prohibited.</p>
                   <p><strong>4. Account Responsibility:</strong> You are responsible for maintaining the confidentiality of your account credentials.</p>
                   <p><strong>5. Termination:</strong> Private Voices reserves the right to suspend or terminate accounts that violate platform standards.</p>

@@ -49,7 +49,7 @@ export default function TermsOfServicePage() {
               </h2>
               <p>
                 By creating an account or using Private Voices on Web, iOS, or Android, you agree to these Terms of Service and our{' '}
-                <Link href="/privacy" className="text-indigo-600 dark:text-indigo-400 underline">Privacy Policy</Link>. You must be at least 13 years old (or the minimum legal age of digital consent in your jurisdiction) to use Private Voices.
+                <Link href="/privacy" className="text-indigo-600 dark:text-indigo-400 underline">Privacy Policy</Link>. You must be at least 18 years old to use Private Voices.
               </p>
             </section>
 
