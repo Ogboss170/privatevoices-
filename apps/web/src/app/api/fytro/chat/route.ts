@@ -116,6 +116,8 @@ export async function POST(req: NextRequest) {
       projectId = null,
       temporary = false,
       memories = [],
+      ecosystemAccess = null,
+      pageContext = null,
     }: {
       messages: ChatMessage[]
       mode: FytroMode
@@ -124,6 +126,8 @@ export async function POST(req: NextRequest) {
       projectId?: string | null
       temporary?: boolean
       memories?: Array<{ category: string; memoryText: string }>
+      ecosystemAccess?: any
+      pageContext?: any
     } = body
 
     const lastUserText = [...messages].reverse().find((m) => m.role === 'user')?.content || ''
@@ -200,7 +204,11 @@ export async function POST(req: NextRequest) {
       liveResearchContext = formatTavilyContext(tavily)
     }
 
-    const appContextPrompt = await buildFytroAppContext(supabase, user.id, { temporary }).catch(() => '')
+    const appContextPrompt = await buildFytroAppContext(supabase, user.id, {
+      temporary,
+      permissions: ecosystemAccess,
+      pageContext,
+    }).catch(() => '')
 
     const completeSystemInstruction = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${speedGuidance}${intelGuidance}${requestTypeGuidance}${skillsContextPrompt}${projectContextPrompt}${memoryContextPrompt}${appContextPrompt}${liveResearchContext}`
 

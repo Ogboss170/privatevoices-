@@ -43,12 +43,15 @@ import {
   Download,
 } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
-import type {
-  FytroMode,
-  FytroMemory,
-  FytroReaction,
-  FytroVoiceId,
-  FytroIntelligenceMode,
+import {
+  DEFAULT_FYTRO_ECOSYSTEM_ACCESS,
+  type FytroMode,
+  type FytroMemory,
+  type FytroReaction,
+  type FytroVoiceId,
+  type FytroIntelligenceMode,
+  type FytroEcosystemAccess,
+  type FytroPageContext,
 } from '@private-voices/shared'
 import {
   FYTRO_VOICE_OPTIONS,
@@ -166,22 +169,48 @@ export default function FytroPage(): React.JSX.Element {
   const [showModeMenu, setShowModeMenu] = useState(false)
   const [showSpeedMenu, setShowSpeedMenu] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [showEcosystemModal, setShowEcosystemModal] = useState(false)
+  const [ecosystemAccess, setEcosystemAccess] = useState<FytroEcosystemAccess>(DEFAULT_FYTRO_ECOSYSTEM_ACCESS)
+  const [pageContext, setPageContext] = useState<FytroPageContext | null>(null)
 
   useEffect(() => {
+    try {
+      const cached = localStorage.getItem('pv_fytro_ecosystem_access')
+      if (cached) setEcosystemAccess((prev) => ({ ...prev, ...JSON.parse(cached) }))
+      const ctxRaw = localStorage.getItem('pv_fytro_page_context')
+      if (ctxRaw) setPageContext(JSON.parse(ctxRaw))
+    } catch {}
     supabase.auth.getUser().then(({ data }) => {
       if (!data.user) return
       supabase
         .from('privacy_settings')
-        .select('fytro_memory_enabled')
+        .select('fytro_memory_enabled, fytro_ecosystem_access')
         .eq('user_id', data.user.id)
         .maybeSingle()
         .then(({ data: priv }) => {
           if (priv && typeof priv.fytro_memory_enabled === 'boolean') {
             setFytroMemoryEnabled(priv.fytro_memory_enabled)
           }
+          if (priv?.fytro_ecosystem_access && typeof priv.fytro_ecosystem_access === 'object') {
+            setEcosystemAccess((prev) => ({ ...prev, ...priv.fytro_ecosystem_access }))
+          }
         })
     })
   }, [supabase])
+
+  async function toggleEcosystemScope(key: keyof FytroEcosystemAccess) {
+    const next = { ...ecosystemAccess, [key]: !ecosystemAccess[key] }
+    setEcosystemAccess(next)
+    try { localStorage.setItem('pv_fytro_ecosystem_access', JSON.stringify(next)) } catch {}
+    try {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        await supabase
+          .from('privacy_settings')
+          .upsert({ user_id: user.id, fytro_ecosystem_access: next }, { onConflict: 'user_id' })
+      }
+    } catch {}
+  }
 
   // Tell AppShell to hide the mobile dock once a conversation starts
   useEffect(() => {
@@ -707,6 +736,8 @@ export default function FytroPage(): React.JSX.Element {
           intelligenceMode,
           projectId: activeProject?.id || null,
           temporary: isTemporaryChat || isIncognito,
+          ecosystemAccess,
+          pageContext,
           memories: (isTemporaryChat || isIncognito || !fytroMemoryEnabled)
             ? []
             : memories.map((m) => ({
@@ -998,6 +1029,15 @@ export default function FytroPage(): React.JSX.Element {
             </button>
             <button
               onClick={() => {
+                setShowEcosystemModal(true)
+                setShowSettings(false)
+              }}
+              className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/5 flex items-center gap-2 text-sm"
+            >
+              <ShieldCheck size={16} className="text-emerald-400" /> Ecosystem Access
+            </button>
+            <button
+              onClick={() => {
                 setShowSettings(false)
                 setShowSpeedMenu(true)
               }}
@@ -1070,6 +1110,76 @@ export default function FytroPage(): React.JSX.Element {
                   </div>
                 ))
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Ecosystem Access Modal (Fytro -> Ecosystem Access) */}
+      {showEcosystemModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setShowEcosystemModal(false)}>
+          <div
+            className="w-full max-w-lg rounded-2xl bg-[#100c22] border border-white/15 p-5 space-y-4 max-h-[88vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-base flex items-center gap-2">
+                  <ShieldCheck size={18} className="text-emerald-400" />
+                  <span>Fytro → Ecosystem Access</span>
+                </h3>
+                <p className="text-xs text-white/60 mt-0.5">
+                  Control what Fytro can read. Private DMs, Whispers, and masked identities are never accessible.
+                </p>
+              </div>
+              <button onClick={() => setShowEcosystemModal(false)} className="p-1 text-white/60 hover:text-white">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {(
+                [
+                  { key: 'readFeed', label: 'Home Feed', desc: 'Read accessible public & masked voices' },
+                  { key: 'readExplore', label: 'Explore & Trending', desc: 'Search trending topics and discussions' },
+                  { key: 'readNotifications', label: 'Notifications', desc: 'Summarize unread alerts (off in Incognito)' },
+                  { key: 'readTodaysThought', label: "Today's Thought", desc: 'Discuss daily prompt & public reflections' },
+                  { key: 'readCurrentPage', label: 'Current Page Context', desc: 'Understand the post or view you opened' },
+                  { key: 'proactiveSuggestions', label: 'Hybrid Proactive Suggestions', desc: 'Subtle suggestions without auto-acting' },
+                ] as const
+              ).map((item) => {
+                const enabled = ecosystemAccess[item.key]
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => toggleEcosystemScope(item.key)}
+                    className="w-full flex items-center justify-between gap-3 p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition-colors"
+                  >
+                    <div>
+                      <div className="text-sm font-semibold text-white">{item.label}</div>
+                      <div className="text-xs text-white/55">{item.desc}</div>
+                    </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+                        enabled ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-white/10 text-white/50'
+                      }`}
+                    >
+                      {enabled ? 'Allowed' : 'Off'}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="rounded-xl bg-white/5 border border-white/10 p-3 space-y-1.5">
+              <div className="text-xs font-bold text-violet-300 uppercase tracking-wider">Permission Tiers</div>
+              <div className="text-[11px] text-white/70 space-y-1">
+                <div>• <strong>Read:</strong> User grants access above</div>
+                <div>• <strong>Analyze / Discover / Navigate / Recommend:</strong> Automatic</div>
+                <div>• <strong>Interact / Communicate:</strong> Ask first (likes, bookmarks, replies)</div>
+                <div>• <strong>Publish / Manage:</strong> Explicit approval required</div>
+              </div>
             </div>
           </div>
         </div>

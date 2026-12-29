@@ -958,6 +958,35 @@ export function getScopedMaskPersona(userId: string, scopeKey: string): string {
   return `${adj} ${animal} #${tag}`;
 }
 
+// ─── Fytro Ecosystem Access & Page Context ─────────────────────────────────────
+export interface FytroEcosystemAccess {
+  readFeed: boolean;
+  readExplore: boolean;
+  readNotifications: boolean;
+  readTodaysThought: boolean;
+  readCurrentPage: boolean;
+  proactiveSuggestions: boolean;
+}
+
+export const DEFAULT_FYTRO_ECOSYSTEM_ACCESS: FytroEcosystemAccess = {
+  readFeed: true,
+  readExplore: true,
+  readNotifications: true,
+  readTodaysThought: true,
+  readCurrentPage: true,
+  proactiveSuggestions: true,
+};
+
+export interface FytroPageContext {
+  route?: string;
+  pageType?: 'feed' | 'post' | 'discussion' | 'explore' | 'todays_thought' | 'notifications' | 'profile' | 'other';
+  title?: string;
+  summary?: string;
+  postId?: string;
+  promptId?: string;
+}
+
+
 // ─── Video Duration Enforcement ──────────────────────────────────────────────
 export const MAX_VIDEO_DURATION_SECONDS = 60
 export const MAX_VIDEO_DURATION_TOLERANCE_SECONDS = 60.5

@@ -437,6 +437,8 @@ export class FytroService {
     intelligenceMode,
     projectId = null,
     temporary = false,
+    ecosystemAccess = null,
+    pageContext = null,
   }: {
     messages: Array<{ role: 'user' | 'assistant'; content: string; imageUrl?: string }>
     mode: FytroMode
@@ -445,6 +447,8 @@ export class FytroService {
     intelligenceMode?: FytroIntelligenceMode
     projectId?: string | null
     temporary?: boolean
+    ecosystemAccess?: any
+    pageContext?: any
   }): Promise<string> {
     // 1. Hit the web app API endpoint (Groq LPUs stay server-side)
     try {
@@ -459,6 +463,8 @@ export class FytroService {
           intelligenceMode,
           projectId,
           temporary,
+          ecosystemAccess,
+          pageContext,
           memories: memories.map((m) => ({ category: m.category, memoryText: m.memoryText })),
         }),
       })

@@ -43,17 +43,22 @@ import {
   FileText,
   Square,
   Sparkles,
+  ShieldCheck,
 } from 'lucide-react-native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { FytroService, FytroMobileSession } from '../lib/fytroService'
 import { supabase } from '../lib/supabase'
 import { setFytroChatActive } from '../lib/fytroUiStore'
-import type {
-  FytroMode,
-  FytroMemory,
-  FytroReaction,
-  FytroVoiceId,
-  FytroSpeed,
-  FytroIntelligenceMode,
+import {
+  DEFAULT_FYTRO_ECOSYSTEM_ACCESS,
+  type FytroMode,
+  type FytroMemory,
+  type FytroReaction,
+  type FytroVoiceId,
+  type FytroSpeed,
+  type FytroIntelligenceMode,
+  type FytroEcosystemAccess,
+  type FytroPageContext,
 } from '@private-voices/shared'
 import {
   FYTRO_VOICE_OPTIONS,
@@ -173,22 +178,52 @@ export default function FytroScreen() {
   const [isTemporaryChat, setIsTemporaryChat] = useState(false)
   const [fytroMemoryEnabled, setFytroMemoryEnabled] = useState(true)
   const [selectedVoice, setSelectedVoice] = useState<FytroVoiceId>('serene')
+  const [showEcosystemModal, setShowEcosystemModal] = useState(false)
+  const [ecosystemAccess, setEcosystemAccess] = useState<FytroEcosystemAccess>(DEFAULT_FYTRO_ECOSYSTEM_ACCESS)
+  const [pageContext, setPageContext] = useState<FytroPageContext | null>(null)
 
   useEffect(() => {
+    AsyncStorage.getItem('pv_fytro_ecosystem_access')
+      .then((raw) => {
+        if (raw) setEcosystemAccess((prev) => ({ ...prev, ...JSON.parse(raw) }))
+      })
+      .catch(() => {})
+    AsyncStorage.getItem('pv_fytro_page_context')
+      .then((raw) => {
+        if (raw) setPageContext(JSON.parse(raw))
+      })
+      .catch(() => {})
     supabase.auth.getUser().then(({ data }) => {
       if (!data.user) return
       supabase
         .from('privacy_settings')
-        .select('fytro_memory_enabled')
+        .select('fytro_memory_enabled, fytro_ecosystem_access')
         .eq('user_id', data.user.id)
         .maybeSingle()
         .then(({ data: priv }) => {
           if (priv && typeof priv.fytro_memory_enabled === 'boolean') {
             setFytroMemoryEnabled(priv.fytro_memory_enabled)
           }
+          if (priv?.fytro_ecosystem_access && typeof priv.fytro_ecosystem_access === 'object') {
+            setEcosystemAccess((prev) => ({ ...prev, ...priv.fytro_ecosystem_access }))
+          }
         })
     })
   }, [])
+
+  async function toggleEcosystemScope(key: keyof FytroEcosystemAccess) {
+    const next = { ...ecosystemAccess, [key]: !ecosystemAccess[key] }
+    setEcosystemAccess(next)
+    AsyncStorage.setItem('pv_fytro_ecosystem_access', JSON.stringify(next)).catch(() => {})
+    try {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        await supabase
+          .from('privacy_settings')
+          .upsert({ user_id: user.id, fytro_ecosystem_access: next }, { onConflict: 'user_id' })
+      }
+    } catch {}
+  }
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null)
 
   // Voice recording
@@ -534,6 +569,8 @@ export default function FytroScreen() {
           intelligenceMode,
           projectId: activeProject?.id || null,
           temporary: ephemeral,
+          ecosystemAccess,
+          pageContext,
         })
         const bot: Message = {
           id: `b-${Date.now()}`,
@@ -898,6 +935,19 @@ export default function FytroScreen() {
           style={styles.sheetRow}
           onPress={() => {
             setShowSettings(false)
+            setShowEcosystemModal(true)
+          }}
+        >
+          <ShieldCheck size={20} color="#34d399" />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={styles.sheetRowTitle}>Ecosystem Access</Text>
+            <Text style={styles.sheetRowDesc}>Feed, Explore, Notifications &amp; Page Context</Text>
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.sheetRow}
+          onPress={() => {
+            setShowSettings(false)
             setShowSpeedMenu(true)
           }}
         >
@@ -917,6 +967,51 @@ export default function FytroScreen() {
           <Flame size={20} color="#f87171" />
           <Text style={[styles.sheetRowTitle, { marginLeft: 12, color: '#f87171' }]}>Clear conversation</Text>
         </TouchableOpacity>
+      </Sheet>
+
+      {/* Ecosystem Access Sheet */}
+      <Sheet visible={showEcosystemModal} onClose={() => setShowEcosystemModal(false)} title="Fytro → Ecosystem Access">
+        <ScrollView style={{ maxHeight: 440 }}>
+          <Text style={[styles.sheetRowDesc, { marginBottom: 10 }]}>
+            Control what Fytro can read. Private DMs, Whispers, and masked identities are never accessible.
+          </Text>
+          {(
+            [
+              { key: 'readFeed', label: 'Home Feed', desc: 'Read accessible public & masked voices' },
+              { key: 'readExplore', label: 'Explore & Trending', desc: 'Search trending topics and discussions' },
+              { key: 'readNotifications', label: 'Notifications', desc: 'Summarize unread alerts (off in Incognito)' },
+              { key: 'readTodaysThought', label: "Today's Thought", desc: 'Discuss daily prompt & public reflections' },
+              { key: 'readCurrentPage', label: 'Current Page Context', desc: 'Understand the post or view you opened' },
+              { key: 'proactiveSuggestions', label: 'Hybrid Proactive Suggestions', desc: 'Subtle suggestions without auto-acting' },
+            ] as const
+          ).map((item) => {
+            const enabled = ecosystemAccess[item.key]
+            return (
+              <TouchableOpacity
+                key={item.key}
+                style={styles.sheetRow}
+                onPress={() => toggleEcosystemScope(item.key)}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.sheetRowTitle}>{item.label}</Text>
+                  <Text style={styles.sheetRowDesc}>{item.desc}</Text>
+                </View>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: enabled ? '#34d399' : MUTED }}>
+                  {enabled ? 'Allowed' : 'Off'}
+                </Text>
+              </TouchableOpacity>
+            )
+          })}
+          <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: BORDER }}>
+            <Text style={[styles.sheetRowDesc, { fontWeight: '700', color: '#c4b5fd', marginBottom: 4 }]}>
+              Permission Tiers
+            </Text>
+            <Text style={styles.sheetRowDesc}>• Read: User grants access above</Text>
+            <Text style={styles.sheetRowDesc}>• Analyze / Discover / Navigate / Recommend: Automatic</Text>
+            <Text style={styles.sheetRowDesc}>• Interact / Communicate: Ask first</Text>
+            <Text style={styles.sheetRowDesc}>• Publish / Manage: Explicit approval required</Text>
+          </View>
+        </ScrollView>
       </Sheet>
 
       {/* Voice persona */}
