@@ -15,6 +15,7 @@ import {
 import { selectModelsForMode } from '@/lib/fytro/modelGateway'
 import { runMultiAgentAssignment } from '@/lib/fytro/orchestrator'
 import { searchWithTavily, formatTavilyContext } from '@/lib/fytro/research'
+import { buildFytroAppContext } from '@/lib/fytro/appContext'
 
 interface ChatMessage {
   role: 'user' | 'assistant' | 'system'
@@ -199,7 +200,9 @@ export async function POST(req: NextRequest) {
       liveResearchContext = formatTavilyContext(tavily)
     }
 
-    const completeSystemInstruction = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${speedGuidance}${intelGuidance}${requestTypeGuidance}${skillsContextPrompt}${projectContextPrompt}${memoryContextPrompt}${liveResearchContext}`
+    const appContextPrompt = await buildFytroAppContext(supabase, user.id, { temporary }).catch(() => '')
+
+    const completeSystemInstruction = `${FYTRO_SYSTEM_PROMPT}\n${activeModeGuidance}${speedGuidance}${intelGuidance}${requestTypeGuidance}${skillsContextPrompt}${projectContextPrompt}${memoryContextPrompt}${appContextPrompt}${liveResearchContext}`
 
     const hasImages = messages.some((m) => m.imageUrl)
 
