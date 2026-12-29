@@ -1,15 +1,16 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   DEFAULT_FYTRO_ECOSYSTEM_ACCESS,
+  sanitizeFytroEcosystemAccess,
   type FytroEcosystemAccess,
   type FytroPageContext,
 } from '@private-voices/shared'
 
 /**
- * Fetches a bounded, permission-gated, privacy-preserving snapshot of
- * Feed/Home, Explore, Today's Thought, Notifications, Own Profile, Create, DM (opt-in),
- * and Current Page Context.
- * Never exposes another user's private data, Whispers, or masked author identities.
+ * Fetches a bounded, backend-enforced, privacy-preserving snapshot of
+ * Feed/Home, Explore, Today's Thought, Notifications, Own Profile, Create,
+ * opt-in DMs, and Current Page Context.
+ * Always checks authoritative DB permissions first so revocations apply immediately.
  */
 export async function buildFytroAppContext(
   supabase: SupabaseClient,
@@ -22,25 +23,22 @@ export async function buildFytroAppContext(
 ): Promise<string> {
   const temporary = Boolean(options?.temporary)
 
-  let perms: FytroEcosystemAccess = {
-    ...DEFAULT_FYTRO_ECOSYSTEM_ACCESS,
-    ...(options?.permissions || {}),
-  }
+  // Always prefer authoritative DB settings so revoked permissions apply immediately
+  let perms: FytroEcosystemAccess = options?.permissions
+    ? sanitizeFytroEcosystemAccess(options.permissions)
+    : { ...DEFAULT_FYTRO_ECOSYSTEM_ACCESS }
 
-  // If caller did not pass explicit permissions, read user's saved settings
-  if (!options?.permissions) {
-    try {
-      const { data: priv } = await supabase
-        .from('privacy_settings')
-        .select('fytro_ecosystem_access')
-        .eq('user_id', userId)
-        .maybeSingle()
-      if (priv?.fytro_ecosystem_access && typeof priv.fytro_ecosystem_access === 'object') {
-        perms = { ...perms, ...priv.fytro_ecosystem_access }
-      }
-    } catch {
-      // Resilient if migration 087/088 hasn't been applied yet
+  try {
+    const { data: priv } = await supabase
+      .from('privacy_settings')
+      .select('fytro_ecosystem_access')
+      .eq('user_id', userId)
+      .maybeSingle()
+    if (priv?.fytro_ecosystem_access && typeof priv.fytro_ecosystem_access === 'object') {
+      perms = sanitizeFytroEcosystemAccess(priv.fytro_ecosystem_access)
     }
+  } catch {
+    // Resilient if migration 087 hasn't been applied yet
   }
 
   const needPosts = perms.readFeed || perms.readExplore
@@ -86,7 +84,7 @@ export async function buildFytroAppContext(
             .order('created_at', { ascending: false })
             .limit(6)
         : Promise.resolve({ data: [] as any[], error: null }),
-      perms.readDm && !temporary
+      perms.readDMs && !temporary
         ? supabase
             .from('conversations')
             .select('id, is_group, title, last_message, last_message_at, user_a_id, user_b_id')
@@ -250,7 +248,9 @@ export async function buildFytroAppContext(
         'Account Privacy: ' + (myProfile.is_private ? 'Private' : 'Public') + '\n' +
         'Followers: ' + followerCount + ' | Following: ' + followingCount + ' | Recent Posts Loaded: ' + myPosts.length +
         (myPostLines.length > 0 ? '\nRecent Posting Activity:\n' + myPostLines.join('\n') : '') +
-        '\nNote: You may review/suggest bio & profile improvements and explain analytics, but NEVER modify the profile without explicit user confirmation.'
+        (perms.assistProfile
+          ? '\nAssist Enabled: You may suggest bio improvements, profile organization, and audience insights, but NEVER edit the profile automatically.'
+          : '\nAssist Disabled: Only summarize profile info without suggesting profile edits.')
     )
   }
 
@@ -259,17 +259,17 @@ export async function buildFytroAppContext(
     sections.push(
       '[CREATE COMPOSER ASSISTANT]\n' +
         'You can help draft posts, rewrite thoughts, improve grammar, generate captions, suggest hashtags, structure long-form posts, write discussion questions, and prepare anonymous/masked posts. ' +
-        'When the user is ready to post, provide the clean draft and let them review/publish it in the Create composer. NEVER publish automatically.'
+        'When the user is ready to post, provide the clean draft for them to review/publish in the Create composer. NEVER publish automatically.'
     )
   }
 
   // 6. Direct Messages (DM) Assistant — Opt-in & Strongest Privacy
   const convs =
-    perms.readDm && !temporary && convsResult.status === 'fulfilled' && !convsResult.value.error
+    perms.readDMs && !temporary && convsResult.status === 'fulfilled' && !convsResult.value.error
       ? convsResult.value.data || []
       : []
 
-  if (perms.readDm && !temporary && convs.length > 0) {
+  if (perms.readDMs && !temporary && convs.length > 0) {
     const partnerIds = Array.from(
       new Set(
         convs
@@ -302,7 +302,9 @@ export async function buildFytroAppContext(
     sections.push(
       '[DIRECT MESSAGES — OPT-IN ASSISTANT]\n' +
         dmLines.join('\n') +
-        '\nSTRICT DM PRIVACY: Only summarize/translate/explain tone/flag suspicious messages or draft replies when the user asks. ' +
+        (perms.assistDMs
+          ? '\nDM Assist Enabled: You may summarize, translate, explain tone, flag suspicious messages, and draft replies when asked. '
+          : '\nDM Assist Disabled: Only summarize conversations if asked; do not draft DM replies. ') +
         'NEVER send messages automatically, and NEVER save private DM contents into Fytro Memory Vault or training data.'
     )
   }
@@ -322,24 +324,26 @@ export async function buildFytroAppContext(
   }
 
   const disabledScopes: string[] = []
-  if (!perms.readFeed) disabledScopes.push('Home Feed')
+  if (!perms.readFeed) disabledScopes.push('Home / Feed')
   if (!perms.readExplore) disabledScopes.push('Explore')
   if (!perms.readNotifications || temporary) disabledScopes.push('Notifications')
   if (!perms.readTodaysThought) disabledScopes.push("Today's Thought")
-  if (!perms.readProfile || temporary) disabledScopes.push('Profile')
-  if (!perms.assistCreate) disabledScopes.push('Create')
-  if (!perms.readDm || temporary) disabledScopes.push('Direct Messages (DM)')
+  if (!perms.readProfile || temporary) disabledScopes.push('Profile Read')
+  if (!perms.assistProfile || temporary) disabledScopes.push('Profile Assist')
+  if (!perms.assistCreate) disabledScopes.push('Create Assist')
+  if (!perms.readDMs || temporary) disabledScopes.push('DMs Read')
+  if (!perms.assistDMs || temporary) disabledScopes.push('DMs Assist')
   if (!perms.readCurrentPage || temporary) disabledScopes.push('Current Page Context')
 
   const permissionGuardrails = [
     '',
     '',
     '[FYTRO 3-LEVEL PERMISSION ARCHITECTURE & OWASP AGENCY GUARDRAILS]',
-    '• Level 1 — Read: Read authorized information and understand context only within scopes enabled in Fytro → Ecosystem Access.' +
+    '• Level 1 — Read: Read authorized information and understand context only within scopes enabled in Fytro · Ecosystem Access.' +
       (disabledScopes.length > 0
         ? ' Disabled right now: ' +
           disabledScopes.join(', ') +
-          '. If asked about a disabled area, politely explain it is turned off in Fytro → Ecosystem Access.'
+          '. If asked about a disabled area, politely explain it is turned off in Fytro · Ecosystem Access.'
         : ''),
     '• Level 2 — Assist: Analyze, summarize, recommend, discover, draft, and prepare actions (comments, posts, bio edits, DM replies) without executing them.',
     '• Level 3 — Act: Execute actions (like, bookmark, comment/reply, publish post, edit profile, send DM, delete/modify) ONLY after explicit user approval, and always subject to existing user permissions and backend authorization.',

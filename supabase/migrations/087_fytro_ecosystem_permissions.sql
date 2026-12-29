@@ -9,5 +9,10 @@ ALTER TABLE public.privacy_settings
     "readNotifications": true,
     "readTodaysThought": true,
     "readCurrentPage": true,
+    "readProfile": true,
+    "assistProfile": true,
+    "assistCreate": true,
+    "readDMs": false,
+    "assistDMs": false,
     "proactiveSuggestions": true
   }'::jsonb;

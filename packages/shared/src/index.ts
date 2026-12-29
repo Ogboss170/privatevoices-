@@ -965,10 +965,12 @@ export interface FytroEcosystemAccess {
   readNotifications: boolean;
   readTodaysThought: boolean;
   readCurrentPage: boolean;
-  proactiveSuggestions: boolean;
   readProfile: boolean;
+  assistProfile: boolean;
   assistCreate: boolean;
-  readDm: boolean;
+  readDMs: boolean;
+  assistDMs: boolean;
+  proactiveSuggestions: boolean;
 }
 
 export const DEFAULT_FYTRO_ECOSYSTEM_ACCESS: FytroEcosystemAccess = {
@@ -977,11 +979,31 @@ export const DEFAULT_FYTRO_ECOSYSTEM_ACCESS: FytroEcosystemAccess = {
   readNotifications: true,
   readTodaysThought: true,
   readCurrentPage: true,
-  proactiveSuggestions: true,
   readProfile: true,
+  assistProfile: true,
   assistCreate: true,
-  readDm: false,
+  readDMs: false,
+  assistDMs: false,
+  proactiveSuggestions: true,
 };
+
+/**
+ * Validates and normalizes an untrusted FytroEcosystemAccess JSON payload.
+ * Rejects unknown keys and non-boolean values, falling back to safe defaults.
+ */
+export function sanitizeFytroEcosystemAccess(input: unknown): FytroEcosystemAccess {
+  const out: FytroEcosystemAccess = { ...DEFAULT_FYTRO_ECOSYSTEM_ACCESS };
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return out;
+  }
+  const raw = input as Record<string, unknown>;
+  (Object.keys(DEFAULT_FYTRO_ECOSYSTEM_ACCESS) as Array<keyof FytroEcosystemAccess>).forEach((key) => {
+    if (typeof raw[key] === 'boolean') {
+      out[key] = raw[key] as boolean;
+    }
+  });
+  return out;
+}
 
 export interface FytroPageContext {
   route?: string;

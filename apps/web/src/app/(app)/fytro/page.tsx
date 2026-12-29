@@ -1144,10 +1144,12 @@ export default function FytroPage(): React.JSX.Element {
                   { key: 'readExplore', label: 'Explore', desc: 'Discover topics, people and conversations', tier: 'Discover' },
                   { key: 'readNotifications', label: 'Notifications', desc: 'Understand activity and updates', tier: 'Read' },
                   { key: 'readTodaysThought', label: "Today's Thought", desc: 'Reflect and explore daily ideas', tier: 'Read' },
-                  { key: 'readProfile', label: 'Profile', desc: 'Understand and improve your profile', tier: 'Read + Assist' },
-                  { key: 'assistCreate', label: 'Create', desc: 'Help create and prepare content', tier: 'Draft + Approve' },
-                  { key: 'readDm', label: 'DMs', desc: 'Understand conversations and prepare replies', tier: 'Restricted' },
                   { key: 'readCurrentPage', label: 'Current Page Context', desc: 'Understand the post or discussion you opened', tier: 'Read' },
+                  { key: 'readProfile', label: 'Profile (Read)', desc: 'Read your profile & posting activity', tier: 'Read' },
+                  { key: 'assistProfile', label: 'Profile (Assist)', desc: 'Suggest bio & profile improvements', tier: 'Assist' },
+                  { key: 'assistCreate', label: 'Create', desc: 'Help create and prepare content', tier: 'Draft + Approve' },
+                  { key: 'readDMs', label: 'DMs (Read)', desc: 'Read authorized DM conversations', tier: 'Restricted' },
+                  { key: 'assistDMs', label: 'DMs (Assist)', desc: 'Help draft and understand DM replies', tier: 'Restricted' },
                   { key: 'proactiveSuggestions', label: 'Proactive Suggestions', desc: 'Non-intrusive suggestions without auto-acting', tier: 'Hybrid' },
                 ] as const
               ).map((item) => {
