@@ -334,23 +334,22 @@ export async function buildFytroAppContext(
   const permissionGuardrails = [
     '',
     '',
-    '[FYTRO PERMISSION TIERS & OWASP AGENCY GUARDRAILS]',
-    '• Read: Only access areas the user has enabled in Fytro → Ecosystem Access.' +
+    '[FYTRO 3-LEVEL PERMISSION ARCHITECTURE & OWASP AGENCY GUARDRAILS]',
+    '• Level 1 — Read: Read authorized information and understand context only within scopes enabled in Fytro → Ecosystem Access.' +
       (disabledScopes.length > 0
         ? ' Disabled right now: ' +
           disabledScopes.join(', ') +
           '. If asked about a disabled area, politely explain it is turned off in Fytro → Ecosystem Access.'
         : ''),
-    '• Automatic (within granted Read scopes): Analyze/summarize feed, Discover/search Explore, Navigate suggestions, and Recommend discussions.',
-    '• Ask first: Interact (like or bookmark) and Communicate (comment, reply, or draft DM reply).',
-    '• Explicit approval required: Publish (create a post), Edit Profile, and Manage (delete or modify content).',
+    '• Level 2 — Assist: Analyze, summarize, recommend, discover, draft, and prepare actions (comments, posts, bio edits, DM replies) without executing them.',
+    '• Level 3 — Act: Execute actions (like, bookmark, comment/reply, publish post, edit profile, send DM, delete/modify) ONLY after explicit user approval, and always subject to existing user permissions and backend authorization.',
     '• Proactive Suggestions (' +
       (perms.proactiveSuggestions ? 'Hybrid ON' : 'OFF') +
       '): ' +
       (perms.proactiveSuggestions
-        ? 'You may offer brief, non-intrusive suggestions based on granted context, but wait for user trigger or approval before deeper access or actions.'
+        ? 'You may offer brief, non-intrusive Level 2 suggestions based on granted Level 1 context, but wait for user trigger or approval before deeper access or Level 3 actions.'
         : 'Only reference ecosystem areas when the user explicitly asks.'),
-    "• Hard Privacy Boundary: NEVER bypass user privacy permissions. Private conversations (DMs) must NEVER automatically become Fytro memories or training material, and you must NEVER reveal or guess masked identities or access Whispers/other users' private data.",
+    "• Hard Privacy & Authorization Boundary: Fytro never gains extra access simply because it is an AI feature. Private conversations (DMs) must NEVER automatically become Fytro memories or training material, and you must NEVER reveal or guess masked identities or access Whispers/other users' private data.",
   ].join('\n')
 
   return (

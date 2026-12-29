@@ -1024,12 +1024,11 @@ export default function FytroScreen() {
           })}
           <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: BORDER }}>
             <Text style={[styles.sheetRowDesc, { fontWeight: '700', color: '#c4b5fd', marginBottom: 4 }]}>
-              Permission Tiers
+              3-Level Permission Model
             </Text>
-            <Text style={styles.sheetRowDesc}>• Read: User grants access above</Text>
-            <Text style={styles.sheetRowDesc}>• Analyze / Discover / Navigate / Recommend: Automatic</Text>
-            <Text style={styles.sheetRowDesc}>• Interact / Communicate: Ask first</Text>
-            <Text style={styles.sheetRowDesc}>• Publish / Manage: Explicit approval required</Text>
+            <Text style={styles.sheetRowDesc}>• Level 1 (Read): Read authorized info &amp; context</Text>
+            <Text style={styles.sheetRowDesc}>• Level 2 (Assist): Analyze, recommend &amp; draft actions</Text>
+            <Text style={styles.sheetRowDesc}>• Level 3 (Act): Execute approved actions only</Text>
           </View>
         </ScrollView>
       </Sheet>

@@ -1188,12 +1188,11 @@ export default function FytroPage(): React.JSX.Element {
             </div>
 
             <div className="rounded-xl bg-white/5 border border-white/10 p-3 space-y-1.5">
-              <div className="text-xs font-bold text-violet-300 uppercase tracking-wider">Permission Tiers</div>
+              <div className="text-xs font-bold text-violet-300 uppercase tracking-wider">3-Level Permission Model</div>
               <div className="text-[11px] text-white/70 space-y-1">
-                <div>• <strong>Read:</strong> User grants access above</div>
-                <div>• <strong>Analyze / Discover / Navigate / Recommend:</strong> Automatic</div>
-                <div>• <strong>Interact / Communicate:</strong> Ask first (likes, bookmarks, replies)</div>
-                <div>• <strong>Publish / Manage:</strong> Explicit approval required</div>
+                <div>• <strong>Level 1 — Read:</strong> Read authorized information &amp; understand context</div>
+                <div>• <strong>Level 2 — Assist:</strong> Analyze, recommend, draft &amp; prepare actions</div>
+                <div>• <strong>Level 3 — Act:</strong> Execute approved actions (explicit approval + backend auth)</div>
               </div>
             </div>
           </div>
