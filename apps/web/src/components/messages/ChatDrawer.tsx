@@ -802,7 +802,7 @@ export default function ChatDrawer({
       media_type: 'audio',
       is_disappearing: isVanishMode,
       disappearing_expires_at: expiresAt,
-      is_e2ee: Boolean(partnerPublicKey),
+      is_e2ee: false,
       is_read: false,
       created_at: new Date().toISOString(),
     }
@@ -846,7 +846,7 @@ export default function ChatDrawer({
           media_type: 'audio',
           is_disappearing: isVanishMode,
           disappearing_expires_at: expiresAt,
-          is_e2ee: Boolean(partnerPublicKey),
+          is_e2ee: false,
         })
         .select('*')
         .single()
@@ -1209,7 +1209,7 @@ export default function ChatDrawer({
       media_type: currentVidFile ? 'video' : currentImgFile ? 'image' : 'text',
       is_disappearing: isVanishMode,
       disappearing_expires_at: expiresAt,
-      is_e2ee: Boolean(partnerPublicKey),
+      is_e2ee: false,
       reply_to_message_id: quotedReply?.id || null,
       reply_to_content: quotedReply?.content || null,
       reply_to_sender: quotedReply?.senderName || null,
@@ -1281,23 +1281,12 @@ export default function ChatDrawer({
         }
       }
 
-      // E2EE Encryption if partner's public key is registered
-      let isE2ee = false
-      let encryptedPayload: string | null = null
-      let encryptionIv: string | null = null
-      let senderEphemeralKey: string | null = null
-
-      if (partnerPublicKey && messageContent) {
-        try {
-          const enc = await encryptTextMessage(messageContent, partnerPublicKey)
-          isE2ee = true
-          encryptedPayload = enc.ciphertext
-          encryptionIv = enc.iv
-          senderEphemeralKey = enc.senderEphemeralPublicKey || null
-        } catch (encErr) {
-          console.warn('E2EE encryption failed, falling back to transport encryption:', encErr)
-        }
-      }
+      // Send plaintext content protected by TLS in transit & Supabase encryption at rest
+      // so recipients on any device/browser can always read the message immediately.
+      const isE2ee = false
+      const encryptedPayload: string | null = null
+      const encryptionIv: string | null = null
+      const senderEphemeralKey: string | null = null
 
       let { data: newMsg, error } = await supabase
         .from('messages')
@@ -1324,7 +1313,6 @@ export default function ChatDrawer({
       // Fallback: database missing newer columns -> send with base schema
       if (error && (error.code === 'PGRST204' || error.code === '42703' || /column/i.test(error.message))) {
         console.warn('Retrying message insert with base columns:', error.message)
-        isE2ee = false
         const retry = await supabase
           .from('messages')
           .insert({

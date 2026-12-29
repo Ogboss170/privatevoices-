@@ -1186,22 +1186,12 @@ export function ChatModal({
         }
       }
 
-      let isE2ee = false
-      let encryptedPayload: string | null = null
-      let encryptionIv: string | null = null
-      let senderEphemeralKey: string | null = null
-
-      if (!uploadedUrl && partnerPublicKey && messageContent) {
-        try {
-          const enc = await e2eeApi.encryptText(messageContent, partnerPublicKey)
-          isE2ee = true
-          encryptedPayload = enc.ciphertext
-          encryptionIv = enc.iv
-          senderEphemeralKey = enc.senderEphemeralPublicKey
-        } catch {
-          // Fall back to transport/at-rest encryption if bridge not ready
-        }
-      }
+      // Send plaintext content protected by TLS in transit & Supabase encryption at rest
+      // so recipients on any device/browser can always read the message immediately.
+      const isE2ee = false
+      const encryptedPayload: string | null = null
+      const encryptionIv: string | null = null
+      const senderEphemeralKey: string | null = null
 
       const { data: newMsg, error } = await supabase
         .from('messages')
