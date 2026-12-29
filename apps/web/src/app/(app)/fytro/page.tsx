@@ -1126,10 +1126,10 @@ export default function FytroPage(): React.JSX.Element {
               <div>
                 <h3 className="font-bold text-base flex items-center gap-2">
                   <ShieldCheck size={18} className="text-emerald-400" />
-                  <span>Fytro → Ecosystem Access</span>
+                  <span>Fytro · Ecosystem Access</span>
                 </h3>
                 <p className="text-xs text-white/60 mt-0.5">
-                  Control what Fytro can read. Private DMs, Whispers, and masked identities are never accessible.
+                  Your intelligent companion across Private Voices. Control what Fytro can access.
                 </p>
               </div>
               <button onClick={() => setShowEcosystemModal(false)} className="p-1 text-white/60 hover:text-white">
@@ -1140,18 +1140,19 @@ export default function FytroPage(): React.JSX.Element {
             <div className="space-y-2">
               {(
                 [
-                  { key: 'readFeed', label: 'Home Feed', desc: 'Read accessible public & masked voices' },
-                  { key: 'readExplore', label: 'Explore & Trending', desc: 'Search trending topics and discussions' },
-                  { key: 'readNotifications', label: 'Notifications', desc: 'Summarize unread alerts (off in Incognito)' },
-                  { key: 'readTodaysThought', label: "Today's Thought", desc: 'Discuss daily prompt & public reflections' },
-                  { key: 'readProfile', label: 'Profile & Analytics', desc: 'Review bio, posting activity & audience insights (never edits without confirmation)' },
-                  { key: 'assistCreate', label: 'Create Composer', desc: 'Draft posts, captions, hashtags & anonymous ideas (never auto-publishes)' },
-                  { key: 'readDm', label: 'Direct Messages (DM)', desc: 'Opt-in: summarize, translate & draft replies (never auto-sends or saves to memory)' },
-                  { key: 'readCurrentPage', label: 'Current Page Context', desc: 'Understand the post or view you opened' },
-                  { key: 'proactiveSuggestions', label: 'Hybrid Proactive Suggestions', desc: 'Subtle suggestions without auto-acting' },
+                  { key: 'readFeed', label: 'Home / Feed', desc: 'Understand posts and discussions', tier: 'Read' },
+                  { key: 'readExplore', label: 'Explore', desc: 'Discover topics, people and conversations', tier: 'Discover' },
+                  { key: 'readNotifications', label: 'Notifications', desc: 'Understand activity and updates', tier: 'Read' },
+                  { key: 'readTodaysThought', label: "Today's Thought", desc: 'Reflect and explore daily ideas', tier: 'Read' },
+                  { key: 'readProfile', label: 'Profile', desc: 'Understand and improve your profile', tier: 'Read + Assist' },
+                  { key: 'assistCreate', label: 'Create', desc: 'Help create and prepare content', tier: 'Draft + Approve' },
+                  { key: 'readDm', label: 'DMs', desc: 'Understand conversations and prepare replies', tier: 'Restricted' },
+                  { key: 'readCurrentPage', label: 'Current Page Context', desc: 'Understand the post or discussion you opened', tier: 'Read' },
+                  { key: 'proactiveSuggestions', label: 'Proactive Suggestions', desc: 'Non-intrusive suggestions without auto-acting', tier: 'Hybrid' },
                 ] as const
               ).map((item) => {
                 const enabled = ecosystemAccess[item.key]
+                const isRestricted = item.tier === 'Restricted'
                 return (
                   <button
                     key={item.key}
@@ -1159,9 +1160,20 @@ export default function FytroPage(): React.JSX.Element {
                     onClick={() => toggleEcosystemScope(item.key)}
                     className="w-full flex items-center justify-between gap-3 p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition-colors"
                   >
-                    <div>
-                      <div className="text-sm font-semibold text-white">{item.label}</div>
-                      <div className="text-xs text-white/55">{item.desc}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-semibold text-white">{item.label}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            isRestricted
+                              ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                              : 'bg-violet-500/15 text-violet-300 border border-violet-500/30'
+                          }`}
+                        >
+                          {item.tier}
+                        </span>
+                      </div>
+                      <div className="text-xs text-white/55 mt-0.5">{item.desc}</div>
                     </div>
                     <span
                       className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${

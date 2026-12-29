@@ -970,25 +970,26 @@ export default function FytroScreen() {
       </Sheet>
 
       {/* Ecosystem Access Sheet */}
-      <Sheet visible={showEcosystemModal} onClose={() => setShowEcosystemModal(false)} title="Fytro → Ecosystem Access">
+      <Sheet visible={showEcosystemModal} onClose={() => setShowEcosystemModal(false)} title="Fytro · Ecosystem Access">
         <ScrollView style={{ maxHeight: 440 }}>
           <Text style={[styles.sheetRowDesc, { marginBottom: 10 }]}>
-            Control what Fytro can read. Private DMs, Whispers, and masked identities are never accessible.
+            Your intelligent companion across Private Voices. Control what Fytro can access.
           </Text>
           {(
             [
-              { key: 'readFeed', label: 'Home Feed', desc: 'Read accessible public & masked voices' },
-              { key: 'readExplore', label: 'Explore & Trending', desc: 'Search trending topics and discussions' },
-              { key: 'readNotifications', label: 'Notifications', desc: 'Summarize unread alerts (off in Incognito)' },
-              { key: 'readTodaysThought', label: "Today's Thought", desc: 'Discuss daily prompt & public reflections' },
-              { key: 'readProfile', label: 'Profile & Analytics', desc: 'Review bio, activity & audience insights (never auto-edits)' },
-              { key: 'assistCreate', label: 'Create Composer', desc: 'Draft posts, captions & hashtags (never auto-publishes)' },
-              { key: 'readDm', label: 'Direct Messages (DM)', desc: 'Opt-in: summarize, translate & draft replies (never saved to memory)' },
-              { key: 'readCurrentPage', label: 'Current Page Context', desc: 'Understand the post or view you opened' },
-              { key: 'proactiveSuggestions', label: 'Hybrid Proactive Suggestions', desc: 'Subtle suggestions without auto-acting' },
+              { key: 'readFeed', label: 'Home / Feed', desc: 'Understand posts and discussions', tier: 'Read' },
+              { key: 'readExplore', label: 'Explore', desc: 'Discover topics, people and conversations', tier: 'Discover' },
+              { key: 'readNotifications', label: 'Notifications', desc: 'Understand activity and updates', tier: 'Read' },
+              { key: 'readTodaysThought', label: "Today's Thought", desc: 'Reflect and explore daily ideas', tier: 'Read' },
+              { key: 'readProfile', label: 'Profile', desc: 'Understand and improve your profile', tier: 'Read + Assist' },
+              { key: 'assistCreate', label: 'Create', desc: 'Help create and prepare content', tier: 'Draft + Approve' },
+              { key: 'readDm', label: 'DMs', desc: 'Understand conversations and prepare replies', tier: 'Restricted' },
+              { key: 'readCurrentPage', label: 'Current Page Context', desc: 'Understand the post or discussion you opened', tier: 'Read' },
+              { key: 'proactiveSuggestions', label: 'Proactive Suggestions', desc: 'Non-intrusive suggestions without auto-acting', tier: 'Hybrid' },
             ] as const
           ).map((item) => {
             const enabled = ecosystemAccess[item.key]
+            const isRestricted = item.tier === 'Restricted'
             return (
               <TouchableOpacity
                 key={item.key}
@@ -996,7 +997,23 @@ export default function FytroScreen() {
                 onPress={() => toggleEcosystemScope(item.key)}
               >
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.sheetRowTitle}>{item.label}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Text style={styles.sheetRowTitle}>{item.label}</Text>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '700',
+                        color: isRestricted ? '#fcd34d' : '#c4b5fd',
+                        backgroundColor: isRestricted ? 'rgba(245,158,11,0.15)' : 'rgba(139,92,246,0.15)',
+                        paddingHorizontal: 6,
+                        paddingVertical: 2,
+                        borderRadius: 6,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {item.tier}
+                    </Text>
+                  </View>
                   <Text style={styles.sheetRowDesc}>{item.desc}</Text>
                 </View>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: enabled ? '#34d399' : MUTED }}>
