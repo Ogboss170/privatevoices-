@@ -16,3 +16,20 @@ ALTER TABLE public.privacy_settings
     "assistDMs": false,
     "proactiveSuggestions": true
   }'::jsonb;
+
+-- Backfill new keys for existing rows without overwriting user-saved toggles
+UPDATE public.privacy_settings
+SET fytro_ecosystem_access =
+  '{
+    "readFeed": true,
+    "readExplore": true,
+    "readNotifications": true,
+    "readTodaysThought": true,
+    "readCurrentPage": true,
+    "readProfile": true,
+    "assistProfile": true,
+    "assistCreate": true,
+    "readDMs": false,
+    "assistDMs": false,
+    "proactiveSuggestions": true
+  }'::jsonb || COALESCE(fytro_ecosystem_access, '{}'::jsonb);
