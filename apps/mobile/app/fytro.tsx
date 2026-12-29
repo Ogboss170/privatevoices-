@@ -795,6 +795,11 @@ export default function FytroScreen() {
               </TouchableOpacity>
             )}
           </View>
+          <Text style={styles.aiDisclaimer}>
+            {isIncognito
+              ? 'Fytro AI · Masked Incognito (nothing saved to your history) · Not professional advice'
+              : 'Fytro is an AI and can make mistakes · Not professional medical, legal, or financial advice'}
+          </Text>
         </View>
       </KeyboardAvoidingView>
 
@@ -1097,6 +1102,13 @@ const styles = StyleSheet.create({
   botText: { color: 'rgba(255,255,255,0.92)', fontSize: 15, lineHeight: 23, marginBottom: 10 },
   thinkingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   thinkingText: { color: MUTED, fontSize: 13, fontStyle: 'italic' },
+  aiDisclaimer: {
+    color: 'rgba(167,155,255,0.6)',
+    fontSize: 10.5,
+    textAlign: 'center',
+    marginTop: 6,
+    paddingHorizontal: 8,
+  },
   composerWrap: { paddingHorizontal: 14, paddingTop: 6 },
   composer: {
     flexDirection: 'row',
