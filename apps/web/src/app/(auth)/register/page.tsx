@@ -309,10 +309,7 @@ function RegisterForm() {
       } else if (resData?.success) {
         if (targetType === 'phone') {
           setPhoneCodeSent(true)
-          if (resData?.dev_code) setPhoneOtp(resData.dev_code)
-
-          // Trigger Twilio SMS fallback dispatch
-          fetch('/api/twilio/send-code', {
+          const smsRes = await fetch('/api/twilio/send-code', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -320,36 +317,43 @@ function RegisterForm() {
               targetValue,
               code: resData?.dev_code,
             }),
-          }).catch((e) => console.warn('Twilio dispatch notice:', e))
+          })
+            .then((r) => r.json())
+            .catch(() => null)
+
+          if (smsRes?.success) {
+            setCodeFeedback(`SMS verification code sent to ${targetValue}! Please check your messages.`)
+          } else if (smsRes?.fallback && resData?.dev_code) {
+            setPhoneOtp(resData.dev_code)
+            setCodeFeedback(
+              `SMS sender not configured yet (${smsRes.message || 'missing TWILIO_PHONE_NUMBER'}). Code ${resData.dev_code} filled for testing.`
+            )
+          } else {
+            setError(smsRes?.message || 'Could not send SMS verification code.')
+          }
         }
         if (targetType === 'email') {
           setEmailCodeSent(true)
-          if (resData?.dev_code) {
-            setEmailOtp(resData.dev_code)
+          const emailRes = await fetch('/api/email/send-code', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: targetValue,
+              code: resData?.dev_code,
+            }),
+          })
+            .then((r) => r.json())
+            .catch(() => null)
 
-            // Trigger Resend email delivery
-            fetch('/api/email/send-code', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                email: targetValue,
-                code: resData.dev_code,
-              }),
-            })
-              .then((r) => r.json())
-              .then((json) => {
-                if (json.success) {
-                  setCodeFeedback(`Verification code sent to ${targetValue}! Please check your email inbox (and spam folder).`)
-                }
-              })
-              .catch((e) => console.warn('Resend email dispatch error:', e))
+          if (emailRes?.success) {
+            setCodeFeedback(`Verification code sent to ${targetValue}! Please check your email inbox (and spam folder).`)
+          } else if (emailRes?.fallback && resData?.dev_code) {
+            setEmailOtp(resData.dev_code)
+            setCodeFeedback(`Email delivery fallback active. Code ${resData.dev_code} filled for testing.`)
+          } else {
+            setError(emailRes?.message || 'Could not send email verification code.')
           }
         }
-
-        const msg = resData?.dev_code
-          ? `Verification code sent to ${targetValue}! (Code: ${resData.dev_code} auto-filled for testing, also sent to your inbox)`
-          : `Verification code sent to ${targetValue}. Please check your inbox and spam folder.`
-        setCodeFeedback(msg)
       } else {
         setError(resData?.message || 'Could not send verification code.')
       }

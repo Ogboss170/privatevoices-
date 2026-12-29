@@ -13,6 +13,7 @@ import {
 } from 'react-native'
 import { Link, useRouter, useLocalSearchParams } from 'expo-router'
 import { supabase } from '../../lib/supabase'
+import { API_BASE_URL } from '../../lib/apiConfig'
 import { colors } from '../../constants/colors'
 import { Phone, Mail, Check, Shield, Eye, EyeOff } from 'lucide-react-native'
 
@@ -206,18 +207,45 @@ export default function RegisterScreen() {
       if (error) {
         Alert.alert('Error', error.message)
       } else if (data?.success) {
-        if (targetType === 'email') {
-          setEmailCodeSent(true)
-          if (data?.dev_code) setEmailOtp(data.dev_code)
+        if (targetType === 'email') setEmailCodeSent(true)
+        if (targetType === 'phone') setPhoneCodeSent(true)
+
+        const endpoint = targetType === 'phone' ? '/api/twilio/send-code' : '/api/email/send-code'
+        const payload =
+          targetType === 'phone'
+            ? { targetType: 'phone', targetValue, code: data?.dev_code }
+            : { email: targetValue, code: data?.dev_code }
+
+        const dispatchRes = API_BASE_URL
+          ? await fetch(`${API_BASE_URL}${endpoint}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            })
+              .then((r) => r.json())
+              .catch(() => null)
+          : null
+
+        if (dispatchRes?.success) {
+          Alert.alert(
+            'Code Sent',
+            targetType === 'phone'
+              ? `We sent a 6-digit SMS code to ${targetValue}. Enter it below to verify.`
+              : `We sent a 6-digit verification code to ${targetValue}. Check your inbox (and spam folder).`
+          )
+        } else if (dispatchRes?.fallback && data?.dev_code) {
+          if (targetType === 'email') setEmailOtp(data.dev_code)
+          if (targetType === 'phone') setPhoneOtp(data.dev_code)
+          Alert.alert(
+            'Verification Code (Fallback)',
+            `${dispatchRes.message || 'SMS/Email sender not configured yet.'}\n\nYour 6-digit code: ${data.dev_code}`
+          )
+        } else {
+          Alert.alert(
+            'Delivery Failed',
+            dispatchRes?.message || `Could not send ${targetType} verification code. Please check your connection and try again.`
+          )
         }
-        if (targetType === 'phone') {
-          setPhoneCodeSent(true)
-          if (data?.dev_code) setPhoneOtp(data.dev_code)
-        }
-        Alert.alert(
-          'Verification Code',
-          `Your 6-digit code for ${targetValue} is: ${data?.dev_code || 'Sent via email/SMS'}.\n\nIt has been automatically filled in for you.`
-        )
       } else {
         Alert.alert('Notice', data?.message || 'Could not send verification code.')
       }
