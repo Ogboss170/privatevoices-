@@ -966,6 +966,9 @@ export interface FytroEcosystemAccess {
   readTodaysThought: boolean;
   readCurrentPage: boolean;
   proactiveSuggestions: boolean;
+  readProfile: boolean;
+  assistCreate: boolean;
+  readDm: boolean;
 }
 
 export const DEFAULT_FYTRO_ECOSYSTEM_ACCESS: FytroEcosystemAccess = {
@@ -975,6 +978,9 @@ export const DEFAULT_FYTRO_ECOSYSTEM_ACCESS: FytroEcosystemAccess = {
   readTodaysThought: true,
   readCurrentPage: true,
   proactiveSuggestions: true,
+  readProfile: true,
+  assistCreate: true,
+  readDm: false,
 };
 
 export interface FytroPageContext {

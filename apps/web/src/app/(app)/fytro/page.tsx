@@ -1144,6 +1144,9 @@ export default function FytroPage(): React.JSX.Element {
                   { key: 'readExplore', label: 'Explore & Trending', desc: 'Search trending topics and discussions' },
                   { key: 'readNotifications', label: 'Notifications', desc: 'Summarize unread alerts (off in Incognito)' },
                   { key: 'readTodaysThought', label: "Today's Thought", desc: 'Discuss daily prompt & public reflections' },
+                  { key: 'readProfile', label: 'Profile & Analytics', desc: 'Review bio, posting activity & audience insights (never edits without confirmation)' },
+                  { key: 'assistCreate', label: 'Create Composer', desc: 'Draft posts, captions, hashtags & anonymous ideas (never auto-publishes)' },
+                  { key: 'readDm', label: 'Direct Messages (DM)', desc: 'Opt-in: summarize, translate & draft replies (never auto-sends or saves to memory)' },
                   { key: 'readCurrentPage', label: 'Current Page Context', desc: 'Understand the post or view you opened' },
                   { key: 'proactiveSuggestions', label: 'Hybrid Proactive Suggestions', desc: 'Subtle suggestions without auto-acting' },
                 ] as const

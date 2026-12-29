@@ -7,8 +7,9 @@ import {
 
 /**
  * Fetches a bounded, permission-gated, privacy-preserving snapshot of
- * Feed/Home, Explore, Today's Thought, Notifications, and Current Page Context.
- * Never exposes DMs, Whispers, restricted posts, or masked author identities.
+ * Feed/Home, Explore, Today's Thought, Notifications, Own Profile, Create, DM (opt-in),
+ * and Current Page Context.
+ * Never exposes another user's private data, Whispers, or masked author identities.
  */
 export async function buildFytroAppContext(
   supabase: SupabaseClient,
@@ -38,38 +39,62 @@ export async function buildFytroAppContext(
         perms = { ...perms, ...priv.fytro_ecosystem_access }
       }
     } catch {
-      // Resilient if migration 087 hasn't been applied yet
+      // Resilient if migration 087/088 hasn't been applied yet
     }
   }
 
   const needPosts = perms.readFeed || perms.readExplore
 
-  const [postsResult, thoughtResult, notifResult] = await Promise.allSettled([
-    needPosts
-      ? supabase
-          .from('posts_public')
-          .select('id, author_id, content, is_masked, masked_persona, created_at')
-          .order('created_at', { ascending: false })
-          .limit(10)
-      : Promise.resolve({ data: [] as any[], error: null }),
-    perms.readTodaysThought
-      ? supabase
-          .from('daily_thought_prompts')
-          .select('id, tag, prompt, active_date')
-          .eq('is_active', true)
-          .order('active_date', { ascending: false })
-          .limit(1)
-          .maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-    perms.readNotifications && !temporary
-      ? supabase
-          .from('notifications')
-          .select('id, type, title, body, is_read, created_at')
-          .eq('user_id', userId)
-          .order('created_at', { ascending: false })
-          .limit(8)
-      : Promise.resolve({ data: [] as any[], error: null }),
-  ])
+  const [postsResult, thoughtResult, notifResult, profileResult, myPostsResult, convsResult] =
+    await Promise.allSettled([
+      needPosts
+        ? supabase
+            .from('posts_public')
+            .select('id, author_id, content, is_masked, masked_persona, created_at')
+            .order('created_at', { ascending: false })
+            .limit(10)
+        : Promise.resolve({ data: [] as any[], error: null }),
+      perms.readTodaysThought
+        ? supabase
+            .from('daily_thought_prompts')
+            .select('id, tag, prompt, active_date')
+            .eq('is_active', true)
+            .order('active_date', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      perms.readNotifications && !temporary
+        ? supabase
+            .from('notifications')
+            .select('id, type, title, body, is_read, created_at')
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false })
+            .limit(8)
+        : Promise.resolve({ data: [] as any[], error: null }),
+      perms.readProfile && !temporary
+        ? supabase
+            .from('profiles')
+            .select('id, username, display_name, bio, is_private, created_at')
+            .eq('id', userId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      perms.readProfile && !temporary
+        ? supabase
+            .from('posts')
+            .select('id, content, is_masked, created_at')
+            .eq('author_id', userId)
+            .order('created_at', { ascending: false })
+            .limit(6)
+        : Promise.resolve({ data: [] as any[], error: null }),
+      perms.readDm && !temporary
+        ? supabase
+            .from('conversations')
+            .select('id, is_group, title, last_message, last_message_at, user_a_id, user_b_id')
+            .or('user_a_id.eq.' + userId + ',user_b_id.eq.' + userId)
+            .order('last_message_at', { ascending: false })
+            .limit(5)
+        : Promise.resolve({ data: [] as any[], error: null }),
+    ])
 
   const sections: string[] = []
 
@@ -189,7 +214,100 @@ export async function buildFytroAppContext(
     sections.push('[NOTIFICATIONS — ' + unreadCount + ' UNREAD]\n' + notifLines.join('\n'))
   }
 
-  // 4. Current Page Context (when granted and not in temporary/incognito mode)
+  // 4. Own Profile & Posting Activity (only when granted and not in temporary/incognito mode)
+  const myProfile =
+    perms.readProfile && !temporary && profileResult.status === 'fulfilled' && !profileResult.value.error
+      ? profileResult.value.data
+      : null
+
+  if (myProfile) {
+    let followerCount = 0
+    let followingCount = 0
+    try {
+      const [f1, f2] = await Promise.all([
+        supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', userId),
+        supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', userId),
+      ])
+      followerCount = f1.count || 0
+      followingCount = f2.count || 0
+    } catch {}
+
+    const myPosts =
+      myPostsResult.status === 'fulfilled' && !myPostsResult.value.error
+        ? myPostsResult.value.data || []
+        : []
+
+    const myPostLines = myPosts.map((p: any) => {
+      const tag = p.is_masked ? '[Masked]' : '[Public]'
+      const snippet = String(p.content || '').replace(/\s+/g, ' ').trim().slice(0, 120)
+      return '  - ' + tag + ' ' + (snippet || '[Media]')
+    })
+
+    sections.push(
+      '[USER PROFILE & ANALYTICS]\n' +
+        'Display Name: ' + (myProfile.display_name || 'Unset') + ' (@' + myProfile.username + ')\n' +
+        'Bio: ' + (myProfile.bio || '(No bio set yet)') + '\n' +
+        'Account Privacy: ' + (myProfile.is_private ? 'Private' : 'Public') + '\n' +
+        'Followers: ' + followerCount + ' | Following: ' + followingCount + ' | Recent Posts Loaded: ' + myPosts.length +
+        (myPostLines.length > 0 ? '\nRecent Posting Activity:\n' + myPostLines.join('\n') : '') +
+        '\nNote: You may review/suggest bio & profile improvements and explain analytics, but NEVER modify the profile without explicit user confirmation.'
+    )
+  }
+
+  // 5. Create Composer Assistant
+  if (perms.assistCreate) {
+    sections.push(
+      '[CREATE COMPOSER ASSISTANT]\n' +
+        'You can help draft posts, rewrite thoughts, improve grammar, generate captions, suggest hashtags, structure long-form posts, write discussion questions, and prepare anonymous/masked posts. ' +
+        'When the user is ready to post, provide the clean draft and let them review/publish it in the Create composer. NEVER publish automatically.'
+    )
+  }
+
+  // 6. Direct Messages (DM) Assistant — Opt-in & Strongest Privacy
+  const convs =
+    perms.readDm && !temporary && convsResult.status === 'fulfilled' && !convsResult.value.error
+      ? convsResult.value.data || []
+      : []
+
+  if (perms.readDm && !temporary && convs.length > 0) {
+    const partnerIds = Array.from(
+      new Set(
+        convs
+          .filter((c: any) => !c.is_group)
+          .map((c: any) => (c.user_a_id === userId ? c.user_b_id : c.user_a_id))
+          .filter(Boolean)
+      )
+    )
+    const partnerMap = new Map<string, string>()
+    if (partnerIds.length > 0) {
+      try {
+        const { data: partners } = await supabase
+          .from('profiles')
+          .select('id, username, display_name')
+          .in('id', partnerIds)
+        for (const p of partners || []) {
+          partnerMap.set(p.id, p.display_name || ('@' + p.username))
+        }
+      } catch {}
+    }
+
+    const dmLines = convs.map((c: any) => {
+      const label = c.is_group
+        ? 'Group: ' + (c.title || 'Group Chat')
+        : 'DM with ' + (partnerMap.get(c.user_a_id === userId ? c.user_b_id : c.user_a_id) || 'Member')
+      const preview = String(c.last_message || '').replace(/\s+/g, ' ').trim().slice(0, 120)
+      return '• ' + label + ': ' + (preview || '(No messages)')
+    })
+
+    sections.push(
+      '[DIRECT MESSAGES — OPT-IN ASSISTANT]\n' +
+        dmLines.join('\n') +
+        '\nSTRICT DM PRIVACY: Only summarize/translate/explain tone/flag suspicious messages or draft replies when the user asks. ' +
+        'NEVER send messages automatically, and NEVER save private DM contents into Fytro Memory Vault or training data.'
+    )
+  }
+
+  // 7. Current Page Context (when granted and not in temporary/incognito mode)
   const pc = options?.pageContext
   if (perms.readCurrentPage && !temporary && pc && (pc.title || pc.summary || pc.route)) {
     const parts = [
@@ -208,6 +326,9 @@ export async function buildFytroAppContext(
   if (!perms.readExplore) disabledScopes.push('Explore')
   if (!perms.readNotifications || temporary) disabledScopes.push('Notifications')
   if (!perms.readTodaysThought) disabledScopes.push("Today's Thought")
+  if (!perms.readProfile || temporary) disabledScopes.push('Profile')
+  if (!perms.assistCreate) disabledScopes.push('Create')
+  if (!perms.readDm || temporary) disabledScopes.push('Direct Messages (DM)')
   if (!perms.readCurrentPage || temporary) disabledScopes.push('Current Page Context')
 
   const permissionGuardrails = [
@@ -221,15 +342,15 @@ export async function buildFytroAppContext(
           '. If asked about a disabled area, politely explain it is turned off in Fytro → Ecosystem Access.'
         : ''),
     '• Automatic (within granted Read scopes): Analyze/summarize feed, Discover/search Explore, Navigate suggestions, and Recommend discussions.',
-    '• Ask first: Interact (like or bookmark) and Communicate (comment or reply).',
-    '• Explicit approval required: Publish (create a post) and Manage (delete or modify content).',
+    '• Ask first: Interact (like or bookmark) and Communicate (comment, reply, or draft DM reply).',
+    '• Explicit approval required: Publish (create a post), Edit Profile, and Manage (delete or modify content).',
     '• Proactive Suggestions (' +
       (perms.proactiveSuggestions ? 'Hybrid ON' : 'OFF') +
       '): ' +
       (perms.proactiveSuggestions
         ? 'You may offer brief, non-intrusive suggestions based on granted context, but wait for user trigger or approval before deeper access or actions.'
         : 'Only reference ecosystem areas when the user explicitly asks.'),
-    "• Hard Privacy Boundary: NEVER bypass user privacy permissions. You have NO access to private DMs, Whispers, restricted posts, or another person's private data, and you must NEVER reveal or guess masked identities.",
+    "• Hard Privacy Boundary: NEVER bypass user privacy permissions. Private conversations (DMs) must NEVER automatically become Fytro memories or training material, and you must NEVER reveal or guess masked identities or access Whispers/other users' private data.",
   ].join('\n')
 
   return (
