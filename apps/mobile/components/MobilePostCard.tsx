@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   View,
   Text,
@@ -164,6 +164,74 @@ export const MobilePostCard = React.memo(function MobilePostCard({ post, current
       active = false
     }
   }, [post.authorId, post.isMasked])
+
+  const lastTapRef = useRef<number>(0)
+  const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [showHeartBurst, setShowHeartBurst] = useState(false)
+
+  // Cross-platform Report Modal state (replaces iOS-only Alert.prompt)
+  const [reportModalVisible, setReportModalVisible] = useState(false)
+  const [reportTargetType, setReportTargetType] = useState<'post' | 'user'>('post')
+  const [reportReason, setReportReason] = useState('Harassment or Bullying')
+  const [reportDetails, setReportDetails] = useState('')
+  const [submittingReport, setSubmittingReport] = useState(false)
+
+  function handleDoubleTapLike() {
+    setShowHeartBurst(true)
+    setTimeout(() => setShowHeartBurst(false), 650)
+    if (!isLiked) {
+      handleToggleLike()
+    }
+  }
+
+  function handleImageTap(idx: number) {
+    const now = Date.now()
+    if (lastTapRef.current && now - lastTapRef.current < 280) {
+      if (singleTapTimerRef.current) {
+        clearTimeout(singleTapTimerRef.current)
+        singleTapTimerRef.current = null
+      }
+      lastTapRef.current = 0
+      handleDoubleTapLike()
+      return
+    }
+    lastTapRef.current = now
+    singleTapTimerRef.current = setTimeout(() => {
+      lastTapRef.current = 0
+      setModalImageIndex(idx)
+      setModalVisible(true)
+    }, 280)
+  }
+
+  async function handleSubmitReport() {
+    if (!currentUserId) {
+      Alert.alert('Sign in required', 'Please sign in to submit a report.')
+      return
+    }
+    setSubmittingReport(true)
+    try {
+      const fullReason = reportDetails.trim()
+        ? `${reportReason}: ${reportDetails.trim()}`
+        : reportReason
+      const { error } = await supabase.from('content_reports').insert({
+        reporter_id: currentUserId,
+        target_type: reportTargetType,
+        target_id: reportTargetType === 'user' && post.authorId ? post.authorId : post.id,
+        reason: fullReason,
+      })
+      if (error) {
+        Alert.alert('Report failed', error.message)
+      } else {
+        setReportModalVisible(false)
+        setReportDetails('')
+        Alert.alert('Report submitted', 'Thank you. Our moderation team will review this report.')
+      }
+    } catch (e: any) {
+      Alert.alert('Report failed', e?.message || 'Could not submit report.')
+    } finally {
+      setSubmittingReport(false)
+    }
+  }
 
   useEffect(() => {
     async function loadAuthorCommunityRole() {
@@ -828,31 +896,28 @@ export const MobilePostCard = React.memo(function MobilePostCard({ post, current
       {
         text: 'Report Post',
         onPress: () => {
-          Alert.prompt(
-            'Report Post',
-            'Please describe why you are reporting this post:',
-            [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Submit',
-                onPress: async (reason) => {
-                  if (!currentUserId || !reason?.trim()) return
-                  await supabase.from('content_reports').insert({
-                    reporter_id: currentUserId,
-                    target_type: 'post',
-                    target_id: post.id,
-                    reason: reason.trim(),
-                  })
-                  Alert.alert('Report submitted', 'Thank you. Our moderation team will review this content.')
-                },
-              },
-            ]
-          )
+          if (!currentUserId) {
+            Alert.alert('Sign in required', 'Please sign in to report posts.')
+            return
+          }
+          setReportTargetType('post')
+          setReportReason('Harassment or Bullying')
+          setReportDetails('')
+          setReportModalVisible(true)
         },
       },
     ]
 
-    if (!isOwner && currentUserId) {
+    if (!isOwner && !post.isMasked && post.authorId && currentUserId) {
+      options.push({
+        text: `Report @${post.author.username}`,
+        onPress: () => {
+          setReportTargetType('user')
+          setReportReason('Harassment or Bullying')
+          setReportDetails('')
+          setReportModalVisible(true)
+        },
+      })
       options.push({
         text: `Block @${post.author.username}`,
         style: 'destructive',
@@ -866,10 +931,14 @@ export const MobilePostCard = React.memo(function MobilePostCard({ post, current
                 text: 'Block',
                 style: 'destructive',
                 onPress: async () => {
-                  await supabase.from('user_blocks').insert({
+                  const { error } = await supabase.from('user_blocks').insert({
                     blocker_id: currentUserId,
                     blocked_id: post.authorId,
                   })
+                  if (error && error.code !== '23505') {
+                    Alert.alert('Block failed', error.message)
+                    return
+                  }
                   Alert.alert('Blocked', `@${post.author.username} has been blocked.`)
                 },
               },
@@ -1061,10 +1130,7 @@ export const MobilePostCard = React.memo(function MobilePostCard({ post, current
             <TouchableOpacity
               activeOpacity={0.9}
               style={styles.singleImageContainer}
-              onPress={() => {
-                setModalImageIndex(0)
-                setModalVisible(true)
-              }}
+              onPress={() => handleImageTap(0)}
             >
               <Image
                 source={{ uri: getOptimizedImageUrl(post.imageUrls[0], 'feed-thumb') }}
@@ -1072,6 +1138,11 @@ export const MobilePostCard = React.memo(function MobilePostCard({ post, current
                 contentFit="cover"
                 transition={200}
               />
+              {showHeartBurst && (
+                <View style={styles.heartBurstOverlay} pointerEvents="none">
+                  <Heart size={64} color="#ffffff" fill="#f43f5e" />
+                </View>
+              )}
             </TouchableOpacity>
           ) : (
             <View style={styles.carouselContainer}>
@@ -1091,10 +1162,7 @@ export const MobilePostCard = React.memo(function MobilePostCard({ post, current
                     key={idx}
                     activeOpacity={0.9}
                     style={{ width: carouselWidth || 300, height: 240 }}
-                    onPress={() => {
-                      setModalImageIndex(idx)
-                      setModalVisible(true)
-                    }}
+                    onPress={() => handleImageTap(idx)}
                   >
                     <Image
                       source={{ uri: getOptimizedImageUrl(url, 'feed-thumb') }}
@@ -1105,6 +1173,11 @@ export const MobilePostCard = React.memo(function MobilePostCard({ post, current
                   </TouchableOpacity>
                 ))}
               </ScrollView>
+              {showHeartBurst && (
+                <View style={styles.heartBurstOverlay} pointerEvents="none">
+                  <Heart size={64} color="#ffffff" fill="#f43f5e" />
+                </View>
+              )}
 
               {/* Counter Pill */}
               <View style={styles.counterBadge}>
@@ -1176,6 +1249,73 @@ export const MobilePostCard = React.memo(function MobilePostCard({ post, current
             )}
           </View>
         </SafeAreaView>
+      </Modal>
+
+      {/* Cross-platform Report Modal (Android + iOS) */}
+      <Modal
+        visible={reportModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setReportModalVisible(false)}
+      >
+        <View style={styles.reportBackdrop}>
+          <View style={[styles.reportCard, { backgroundColor: isDark ? '#141028' : '#ffffff', borderColor: isDark ? '#2e2640' : '#e2e8f0' }]}>
+            <View style={styles.reportHeader}>
+              <Text style={[styles.reportTitle, { color: isDark ? '#ffffff' : '#0f172a' }]}>
+                {reportTargetType === 'user' ? `Report @${post.author.username}` : 'Report Post'}
+              </Text>
+              <TouchableOpacity onPress={() => setReportModalVisible(false)} hitSlop={8}>
+                <X size={20} color={isDark ? '#94a3b8' : '#64748b'} />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.reportReasonsList}>
+              {[
+                'Harassment or Bullying',
+                'Spam or Scam',
+                'Hate Speech',
+                'Inappropriate Content',
+                'Impersonation / Fake Account',
+                'Other',
+              ].map((r) => (
+                <TouchableOpacity
+                  key={r}
+                  onPress={() => setReportReason(r)}
+                  style={[
+                    styles.reportReasonChip,
+                    {
+                      backgroundColor: reportReason === r ? 'rgba(124, 58, 237, 0.16)' : isDark ? '#1e1936' : '#f1f5f9',
+                      borderColor: reportReason === r ? '#7c3aed' : 'transparent',
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: reportReason === r ? '#7c3aed' : isDark ? '#cbd5e1' : '#334155' }}>
+                    {r}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput
+              style={[styles.reportInput, { backgroundColor: isDark ? '#1e1936' : '#f8fafc', color: isDark ? '#ffffff' : '#0f172a', borderColor: isDark ? '#2e2640' : '#e2e8f0' }]}
+              placeholder="Optional details..."
+              placeholderTextColor="#94a3b8"
+              value={reportDetails}
+              onChangeText={setReportDetails}
+              multiline
+              maxLength={400}
+            />
+            <TouchableOpacity
+              style={[styles.reportSubmitBtn, submittingReport && { opacity: 0.6 }]}
+              onPress={handleSubmitReport}
+              disabled={submittingReport}
+            >
+              {submittingReport ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <Text style={styles.reportSubmitText}>Submit Report</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
       </Modal>
 
       {/* Inline Feed Video (auto-plays muted, tap for full-screen Reels viewer) */}
@@ -1840,5 +1980,63 @@ const styles = StyleSheet.create({
   },
   modalNavRight: {
     right: 12,
+  },
+  heartBurstOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.12)',
+  },
+  reportBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  reportCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 18,
+    gap: 12,
+  },
+  reportHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  reportTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  reportReasonsList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  reportReasonChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  reportInput: {
+    minHeight: 72,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 13,
+    textAlignVertical: 'top',
+  },
+  reportSubmitBtn: {
+    backgroundColor: '#7c3aed',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  reportSubmitText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: 14,
   },
 })

@@ -4,12 +4,12 @@ import { toast } from '@/components/common/ToastProvider'
 import React, { useState, useEffect, useCallback, Suspense } from 'react'
 import Image from 'next/image'
 import { useSearchParams } from 'next/navigation'
-import { Trash2, Share2, Shield, Check, Copy, Loader2, UserPlus, Search, X, Users, SquarePen, Lock, Phone, Video, PhoneIncoming, PhoneOutgoing, PhoneMissed } from 'lucide-react'
+import { Trash2, Share2, Shield, Check, Copy, Loader2, UserPlus, Search, X, Users, SquarePen, Lock, Phone, Video, PhoneIncoming, PhoneOutgoing, PhoneMissed, Archive, ArchiveRestore } from 'lucide-react'
 import { formatCallDuration } from '@private-voices/shared'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import ChatDrawer from '@/components/messages/ChatDrawer'
 
-type FilterTab = 'all' | 'calls' | 'unread' | 'whispers' | 'groups'
+type FilterTab = 'all' | 'calls' | 'unread' | 'whispers' | 'groups' | 'archived'
 
 function formatCompactTime(isoString?: string) {
   if (!isoString) return ''
@@ -46,6 +46,7 @@ function InboxContent(): React.JSX.Element {
   const [whisperPaused, setWhisperPaused] = useState(false)
   const [togglingPause, setTogglingPause] = useState(false)
   const [conversations, setConversations] = useState<any[]>([])
+  const [archivedIds, setArchivedIds] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [activeConversation, setActiveConversation] = useState<any | null>(null)
@@ -731,8 +732,56 @@ function InboxContent(): React.JSX.Element {
     }, 3000)
   }
 
+  useEffect(() => {
+    if (!currentUserId) return
+    const storageKey = `pv_archived_convs_${currentUserId}`
+    try {
+      const cached = localStorage.getItem(storageKey)
+      if (cached) setArchivedIds(new Set(JSON.parse(cached)))
+    } catch {}
+    Promise.resolve(
+      supabase
+        .from('conversation_archives')
+        .select('conversation_id')
+        .eq('user_id', currentUserId)
+    )
+      .then(({ data, error }) => {
+        if (!error && data) {
+          const next = new Set(data.map((r: any) => r.conversation_id))
+          setArchivedIds(next)
+          try { localStorage.setItem(storageKey, JSON.stringify(Array.from(next))) } catch {}
+        }
+      })
+      .catch(() => {})
+  }, [currentUserId, supabase])
+
+  async function handleToggleArchiveConversation(e: React.MouseEvent, convId: string) {
+    e.stopPropagation()
+    if (!currentUserId) return
+    const wasArchived = archivedIds.has(convId)
+    const next = new Set(archivedIds)
+    if (wasArchived) next.delete(convId)
+    else next.add(convId)
+    setArchivedIds(next)
+    try { localStorage.setItem(`pv_archived_convs_${currentUserId}`, JSON.stringify(Array.from(next))) } catch {}
+    toast(wasArchived ? 'Conversation unarchived.' : 'Conversation archived.')
+    try {
+      if (wasArchived) {
+        await supabase.from('conversation_archives').delete().eq('user_id', currentUserId).eq('conversation_id', convId)
+      } else {
+        await supabase.from('conversation_archives').upsert({ user_id: currentUserId, conversation_id: convId })
+      }
+    } catch {}
+  }
+
   const q = inboxSearchQuery.trim().toLowerCase().replace(/^@/, '')
   const filteredConversations = conversations.filter((conv) => {
+    const isArchived = archivedIds.has(conv.id)
+    if (filter === 'archived') {
+      if (!isArchived) return false
+    } else if (isArchived) {
+      return false
+    }
     if (filter === 'unread' && (unreadCounts[conv.id] || 0) === 0) return false
     if (filter === 'groups' && !conv.is_group) return false
     if (!q) return true
@@ -759,6 +808,7 @@ function InboxContent(): React.JSX.Element {
     { id: 'unread', label: 'Unread' },
     { id: 'whispers', label: 'Whispers' },
     { id: 'groups', label: 'Groups' },
+    { id: 'archived', label: archivedIds.size > 0 ? `Archived (${archivedIds.size})` : 'Archived' },
   ]
 
   return (
@@ -1185,6 +1235,14 @@ function InboxContent(): React.JSX.Element {
                           {unread > 99 ? '99+' : unread}
                         </span>
                       )}
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleArchiveConversation(e, conv.id)}
+                        title={archivedIds.has(conv.id) ? 'Unarchive conversation' : 'Archive conversation'}
+                        className="p-1.5 rounded-full text-white/40 hover:text-violet-300 hover:bg-white/10 transition-colors shrink-0"
+                      >
+                        {archivedIds.has(conv.id) ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+                      </button>
                     </div>
                   </div>
                 </div>

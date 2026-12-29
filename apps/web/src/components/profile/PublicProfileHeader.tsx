@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { Lock, UserPlus, UserCheck, MessageSquare, Send, Loader2 } from 'lucide-react'
+import { Lock, UserPlus, UserCheck, MessageSquare, Send, Loader2, Flag, ShieldOff } from 'lucide-react'
+import { toast } from '@/components/common/ToastProvider'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import type { PublicProfile } from '@private-voices/shared'
 import FollowListModal from './FollowListModal'
@@ -29,6 +30,82 @@ export default function PublicProfileHeader({
   const [followingCount, setFollowingCount] = useState(profile.followingCount)
   const [isPendingFollow, setIsPendingFollow] = useState(false)
   const [userBadges, setUserBadges] = useState<string[]>([])
+  const [isBlocked, setIsBlocked] = useState(false)
+  const [togglingBlock, setTogglingBlock] = useState(false)
+
+  useEffect(() => {
+    async function loadBlockState() {
+      if (!currentUserId || currentUserId === profile.id) return
+      try {
+        const { data } = await supabase
+          .from('user_blocks')
+          .select('blocked_id')
+          .eq('blocker_id', currentUserId)
+          .eq('blocked_id', profile.id)
+          .maybeSingle()
+        setIsBlocked(!!data)
+      } catch {}
+    }
+    loadBlockState()
+  }, [supabase, currentUserId, profile.id])
+
+  async function handleToggleBlock() {
+    if (!currentUserId) {
+      router.push('/login')
+      return
+    }
+    if (togglingBlock) return
+    if (!isBlocked && !confirm(`Block @${profile.username}? You won't see their posts or receive messages from them.`)) {
+      return
+    }
+    setTogglingBlock(true)
+    try {
+      if (isBlocked) {
+        const { error } = await supabase
+          .from('user_blocks')
+          .delete()
+          .eq('blocker_id', currentUserId)
+          .eq('blocked_id', profile.id)
+        if (!error) {
+          setIsBlocked(false)
+          toast(`Unblocked @${profile.username}.`)
+        }
+      } else {
+        const { error } = await supabase.from('user_blocks').insert({
+          blocker_id: currentUserId,
+          blocked_id: profile.id,
+        })
+        if (!error || error.code === '23505') {
+          setIsBlocked(true)
+          toast(`@${profile.username} has been blocked.`)
+        } else {
+          toast(`Block failed: ${error.message}`)
+        }
+      }
+    } finally {
+      setTogglingBlock(false)
+    }
+  }
+
+  async function handleReportAccount() {
+    if (!currentUserId) {
+      router.push('/login')
+      return
+    }
+    const reason = prompt(`Why are you reporting @${profile.username}? (e.g. Harassment, Impersonation, Spam)`)
+    if (!reason || !reason.trim()) return
+    const { error } = await supabase.from('content_reports').insert({
+      reporter_id: currentUserId,
+      target_type: 'user',
+      target_id: profile.id,
+      reason: reason.trim(),
+    })
+    if (error) {
+      toast(`Report failed: ${error.message}`)
+    } else {
+      toast(`Report submitted for @${profile.username}. Thank you.`)
+    }
+  }
 
   useEffect(() => {
     async function loadBadges() {
@@ -285,6 +362,29 @@ export default function PublicProfileHeader({
                   <span>Message</span>
                 </>
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleReportAccount}
+              title={`Report @${profile.username}`}
+              className="p-2.5 rounded-xl border border-gray-200 text-gray-500 hover:text-amber-600 hover:border-amber-200 hover:bg-amber-50 transition-colors"
+            >
+              <Flag size={16} />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleBlock}
+              disabled={togglingBlock}
+              title={isBlocked ? `Unblock @${profile.username}` : `Block @${profile.username}`}
+              className={`p-2.5 rounded-xl border transition-colors ${
+                isBlocked
+                  ? 'border-red-300 bg-red-50 text-red-600'
+                  : 'border-gray-200 text-gray-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50'
+              }`}
+            >
+              <ShieldOff size={16} />
             </button>
           </div>
         )}

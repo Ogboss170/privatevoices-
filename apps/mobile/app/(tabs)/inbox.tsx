@@ -28,7 +28,10 @@ import {
   PhoneIncoming,
   PhoneOutgoing,
   PhoneMissed,
+  Archive,
+  ArchiveRestore,
 } from 'lucide-react-native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { formatCallDuration } from '@private-voices/shared'
 import { Image } from 'expo-image'
 import { supabase } from '../../lib/supabase'
@@ -36,7 +39,7 @@ import { colors } from '../../constants/colors'
 import { ChatModal } from '../../components/ChatModal'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-type FilterTab = 'all' | 'calls' | 'unread' | 'whispers' | 'groups'
+type FilterTab = 'all' | 'calls' | 'unread' | 'whispers' | 'groups' | 'archived'
 
 const BG = '#05030f'
 const TEXT = '#ffffff'
@@ -563,9 +566,58 @@ export default function InboxScreen() {
     }
   }
 
+  const [archivedIds, setArchivedIds] = useState<Set<string>>(new Set())
+
+  useEffect(() => {
+    if (!currentUserId) return
+    const storageKey = `pv_archived_convs_${currentUserId}`
+    AsyncStorage.getItem(storageKey)
+      .then((raw) => {
+        if (raw) setArchivedIds(new Set(JSON.parse(raw)))
+      })
+      .catch(() => {})
+    Promise.resolve(
+      supabase
+        .from('conversation_archives')
+        .select('conversation_id')
+        .eq('user_id', currentUserId)
+    )
+      .then(({ data, error }) => {
+        if (!error && data) {
+          const next = new Set(data.map((r: any) => r.conversation_id))
+          setArchivedIds(next)
+          AsyncStorage.setItem(storageKey, JSON.stringify(Array.from(next))).catch(() => {})
+        }
+      })
+      .catch(() => {})
+  }, [currentUserId])
+
+  async function handleToggleArchiveConversation(convId: string) {
+    if (!currentUserId) return
+    const wasArchived = archivedIds.has(convId)
+    const next = new Set(archivedIds)
+    if (wasArchived) next.delete(convId)
+    else next.add(convId)
+    setArchivedIds(next)
+    AsyncStorage.setItem(`pv_archived_convs_${currentUserId}`, JSON.stringify(Array.from(next))).catch(() => {})
+    try {
+      if (wasArchived) {
+        await supabase.from('conversation_archives').delete().eq('user_id', currentUserId).eq('conversation_id', convId)
+      } else {
+        await supabase.from('conversation_archives').upsert({ user_id: currentUserId, conversation_id: convId })
+      }
+    } catch {}
+  }
+
   const filteredConversations = useMemo(() => {
     const q = inboxSearchQuery.trim().toLowerCase().replace(/^@/, '')
     return conversations.filter((conv) => {
+      const isArchived = archivedIds.has(conv.id)
+      if (filter === 'archived') {
+        if (!isArchived) return false
+      } else if (isArchived) {
+        return false
+      }
       if (filter === 'unread' && (unreadCounts[conv.id] || 0) === 0) return false
       if (filter === 'groups' && !conv.is_group) return false
       if (!q) return true
@@ -581,7 +633,7 @@ export default function InboxScreen() {
       const msg = (conv.last_message || '').toLowerCase()
       return name.includes(q) || username.includes(q) || msg.includes(q)
     })
-  }, [conversations, filter, unreadCounts, inboxSearchQuery, currentUserId])
+  }, [conversations, filter, unreadCounts, inboxSearchQuery, currentUserId, archivedIds])
 
   const filteredWhispers = useMemo(() => {
     const q = inboxSearchQuery.trim().toLowerCase()
@@ -595,6 +647,7 @@ export default function InboxScreen() {
     { id: 'unread', label: 'Unread' },
     { id: 'whispers', label: 'Whispers' },
     { id: 'groups', label: 'Groups' },
+    { id: 'archived', label: archivedIds.size > 0 ? `Archived (${archivedIds.size})` : 'Archived' },
   ]
 
   return (
@@ -956,6 +1009,17 @@ export default function InboxScreen() {
               <TouchableOpacity
                 style={styles.convRow}
                 onPress={() => openChat(item)}
+                onLongPress={() => {
+                  const archived = archivedIds.has(item.id)
+                  Alert.alert(
+                    archived ? 'Unarchive Chat' : 'Archive Chat',
+                    archived ? `Move "${title}" back to your Inbox?` : `Archive "${title}" from your Inbox?`,
+                    [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: archived ? 'Unarchive' : 'Archive', onPress: () => handleToggleArchiveConversation(item.id) },
+                    ]
+                  )
+                }}
                 activeOpacity={0.7}
               >
                 {/* Avatar */}
@@ -1002,6 +1066,18 @@ export default function InboxScreen() {
                         <Text style={styles.unreadText}>{unread > 99 ? '99+' : unread}</Text>
                       </View>
                     )}
+                    <TouchableOpacity
+                      onPress={() => handleToggleArchiveConversation(item.id)}
+                      hitSlop={8}
+                      style={{ padding: 4 }}
+                      accessibilityLabel={archivedIds.has(item.id) ? 'Unarchive conversation' : 'Archive conversation'}
+                    >
+                      {archivedIds.has(item.id) ? (
+                        <ArchiveRestore size={15} color={VIOLET_LIGHT} />
+                      ) : (
+                        <Archive size={15} color={MUTED} />
+                      )}
+                    </TouchableOpacity>
                   </View>
                 </View>
               </TouchableOpacity>
