@@ -612,28 +612,20 @@ export default function RegisterScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Age Screening */}
+          {/* Combined 18+ Age & Terms/Privacy Consent */}
           <TouchableOpacity
             style={styles.consentRow}
-            onPress={() => setHasConfirmedAge(!hasConfirmedAge)}
+            onPress={() => {
+              const next = !(hasConfirmedAge && hasConsented)
+              setHasConfirmedAge(next)
+              setHasConsented(next)
+            }}
           >
-            <View style={[styles.checkbox, hasConfirmedAge && styles.checkboxActive]}>
-              {hasConfirmedAge && <Check size={14} color="#fff" />}
+            <View style={[styles.checkbox, hasConfirmedAge && hasConsented && styles.checkboxActive]}>
+              {hasConfirmedAge && hasConsented && <Check size={14} color="#fff" />}
             </View>
             <Text style={styles.consentText}>
-              I confirm that I am at least <Text style={{ fontWeight: '700' }}>18 years old</Text>.
-            </Text>
-          </TouchableOpacity>
-
-          {/* Consent */}
-          <TouchableOpacity
-            style={styles.consentRow}
-            onPress={() => setHasConsented(!hasConsented)}
-          >
-            <View style={[styles.checkbox, hasConsented && styles.checkboxActive]}>
-              {hasConsented && <Check size={14} color="#fff" />}
-            </View>
-            <Text style={styles.consentText}>
+              I confirm that I am at least <Text style={{ fontWeight: '700' }}>18 years old</Text>.{'\n'}
               I have read and agree to the <Text style={{ fontWeight: '700' }}>Terms & Conditions</Text> and{' '}
               <Text style={{ fontWeight: '700' }}>Privacy Policy</Text> of Private Voices.
             </Text>

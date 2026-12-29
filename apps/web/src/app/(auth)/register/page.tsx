@@ -917,45 +917,42 @@ function RegisterForm() {
           </div>
         )}
 
-        {/* Age Screening & Consent Checkboxes */}
-        <div className="pt-2 space-y-2.5">
+        {/* Combined 18+ Age & Terms/Privacy Consent Checkbox */}
+        <div className="pt-2">
           <label className="flex items-start gap-3 cursor-pointer group">
             <input
               type="checkbox"
-              checked={hasConfirmedAge}
-              onChange={(e) => setHasConfirmedAge(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
+              checked={hasConfirmedAge && hasConsented}
+              onChange={(e) => {
+                const checked = e.target.checked
+                setHasConfirmedAge(checked)
+                setHasConsented(checked)
+              }}
+              className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 cursor-pointer shrink-0"
             />
-            <span className="text-xs text-gray-600 leading-normal">
-              I confirm that I am at least <strong>18 years old</strong>.
-            </span>
-          </label>
-
-          <label className="flex items-start gap-3 cursor-pointer group">
-            <input
-              type="checkbox"
-              checked={hasConsented}
-              onChange={(e) => setHasConsented(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
-            />
-            <span className="text-xs text-gray-600 leading-normal">
-              I have read and agree to the{' '}
-              <button
-                type="button"
-                onClick={() => setLegalModal('terms')}
-                className="text-brand-600 hover:underline font-bold"
-              >
-                Terms & Conditions
-              </button>{' '}
-              and{' '}
-              <button
-                type="button"
-                onClick={() => setLegalModal('privacy')}
-                className="text-brand-600 hover:underline font-bold"
-              >
-                Privacy Policy
-              </button>{' '}
-              of Private Voices.
+            <span className="text-xs text-gray-600 leading-normal space-y-1 block">
+              <span className="block">
+                I confirm that I am at least <strong>18 years old</strong>.
+              </span>
+              <span className="block">
+                I have read and agree to the{' '}
+                <button
+                  type="button"
+                  onClick={() => setLegalModal('terms')}
+                  className="text-brand-600 hover:underline font-bold"
+                >
+                  Terms & Conditions
+                </button>{' '}
+                and{' '}
+                <button
+                  type="button"
+                  onClick={() => setLegalModal('privacy')}
+                  className="text-brand-600 hover:underline font-bold"
+                >
+                  Privacy Policy
+                </button>{' '}
+                of Private Voices.
+              </span>
             </span>
           </label>
         </div>
